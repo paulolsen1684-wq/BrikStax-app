@@ -305,6 +305,7 @@ async function runCheck(env) {
     if (!brikstaxResult.ok) {
       await postDiscord(env, `⚠️ BrikStax push failed to send: ${brikstaxResult.reason ?? JSON.stringify(brikstaxResult.body)}`);
     }
+    await publishNtfy(env, title, compactChangesBody(notifyWorthy), clickUrl);
   }
   const expiringItems = isBaseline ? [] : getExpiringItems(current, previous);
   if (expiringItems.length) {
@@ -321,6 +322,7 @@ async function runCheck(env) {
     if (!brikstaxResult.ok) {
       await postDiscord(env, `⚠️ Expiring items BrikStax push failed: ${brikstaxResult.reason ?? JSON.stringify(brikstaxResult.body)}`);
     }
+    await publishNtfy(env, expiringTitle, compactExpiringBody(expiringItems), expiringClickUrl);
   }
   for (const item of expiringItems) {
     current[item.id].wasExpirationAlerted = true;
@@ -359,6 +361,26 @@ function changeLabel(c) {
   return "\u{1F504} Changed";
 }
 __name(changeLabel, "changeLabel");
+// 2026-11-20 (Paul: "ignore my phone being quiet"): every alert also goes
+// to the NTFY_TOPIC topic (the var existed but nothing published to it).
+// cliffserver's labbrief/lego_alarm.py follows the topic and re-sends each
+// one through Home Assistant's alarm_stream channel, which rings even on
+// silent -- a Worker can't reach HA on the home LAN itself. Failures post
+// to Discord like the other channels.
+async function publishNtfy(env, title, message, clickUrl) {
+  if (!env.NTFY_TOPIC) return;
+  try {
+    const res = await fetch("https://ntfy.sh/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic: env.NTFY_TOPIC, title, message, priority: 5, ...(clickUrl ? { click: clickUrl } : {}) })
+    });
+    if (!res.ok) await postDiscord(env, `⚠️ ntfy alert failed: HTTP ${res.status}`);
+  } catch (e) {
+    await postDiscord(env, `⚠️ ntfy alert failed: ${e.message}`);
+  }
+}
+__name(publishNtfy, "publishNtfy");
 __name(isNotifyWorthy, "isNotifyWorthy");
 __name2(isNotifyWorthy, "isNotifyWorthy");
 function getExpiringItems(current, previous) {
