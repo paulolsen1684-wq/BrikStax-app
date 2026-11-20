@@ -339,18 +339,26 @@ async function runCheck(env) {
 }
 __name(runCheck, "runCheck");
 __name2(runCheck, "runCheck");
+// 2026-11-20 (Paul): alert on EVERY status change, including going out of
+// stock. Before this only added/removed/restock (0 -> N)/newly-expiring
+// changes alerted, so e.g. a reward selling out (N -> 0), a points change or
+// an expiry change was stored on /status but never sent anywhere. LEGO's
+// quantity field doesn't tick down per redemption (history only ever shows
+// 100 / 0 / null), so this doesn't turn into a stream of tiny alerts.
 function isNotifyWorthy(change) {
-  if (change.kind === "added") return true;
-  if (change.kind === "removed") return true;
-  if (change.kind === "changed") {
-    if (change.before.quantity === 0 && change.after.quantity !== 0) return true;
-    if (change.after.endDate && !change.before.endDate) {
-      const expiresIn = new Date(change.after.endDate) - Date.now();
-      if (expiresIn > 0 && expiresIn < 7 * 24 * 60 * 60 * 1e3) return true;
-    }
-  }
-  return false;
+  return true;
 }
+// One label per change, shared by the email/Discord text, the push body and
+// /status. A null/undefined quantity means "unknown", not out of stock.
+function changeLabel(c) {
+  if (c.kind === "added") return "\u{1F195} New reward listed";
+  if (c.kind === "removed") return "\u{1F5D1}️ Removed from rewards";
+  const b = c.before?.quantity, a = c.after?.quantity;
+  if (a === 0 && b !== 0) return "\u{1F6AB} Out of stock";
+  if (b === 0 && a !== 0 && a != null) return "\u{1F4E6} Back in stock";
+  return "\u{1F504} Changed";
+}
+__name(changeLabel, "changeLabel");
 __name(isNotifyWorthy, "isNotifyWorthy");
 __name2(isNotifyWorthy, "isNotifyWorthy");
 function getExpiringItems(current, previous) {
@@ -426,7 +434,7 @@ function formatChanges(changes) {
       return `\u{1F195} New reward listed: **${c.after.title}** — ${c.after.pointValue} pts, qty ${c.after.quantity ?? "—"}${expiration}
 ${url}`;
     }
-    return `\u{1F4E6} Back in stock: **${c.after.title}** — qty ${c.before.quantity} → ${c.after.quantity}, ${c.after.pointValue} pts${expiration}
+    return `${changeLabel(c)}: **${c.after.title}** — ${c.fields.join(", ")} (${c.after.pointValue} pts)${expiration}
 ${url}`;
   });
   return `LEGO Insiders Rewards alert:
@@ -497,7 +505,7 @@ function compactChangesBody(notifyWorthy) {
   if (notifyWorthy.length === 1) {
     const c = notifyWorthy[0];
     if (c.kind === "removed") return `${c.before.title} — removed from rewards`;
-    return c.kind === "added" ? `${c.after.title} — ${c.after.pointValue} pts, qty ${c.after.quantity ?? "—"}` : `${c.after.title} — back in stock (qty ${c.before.quantity} → ${c.after.quantity})`;
+    return c.kind === "added" ? `${c.after.title} — ${c.after.pointValue} pts, qty ${c.after.quantity ?? "—"}` : `${c.after.title} — ${changeLabel(c).replace(/^\S+\s/, "").toLowerCase()} (${c.fields.join(", ")})`;
   }
   // .before covers "removed" (no .after exists); every other kind has .after.
   return notifyWorthy.map((c) => (c.after ?? c.before).title).join(", ");
@@ -582,7 +590,9 @@ async function storeChanges(env, changes, rewards) {
       quantity: change.after?.quantity ?? change.before?.quantity,
       pointValue: change.after?.pointValue ?? change.before?.pointValue,
       beforeQty: change.before?.quantity,
-      afterQty: change.after?.quantity
+      afterQty: change.after?.quantity,
+      label: changeLabel(change),
+      fields: change.fields
     });
   }
   history = history.slice(0, MAX_STORED_CHANGES);
@@ -817,8 +827,10 @@ async function handleStatus(env) {
     let badgeClass = "badge-new";
     let badgeText = "\u{1F195} New";
     if (item.kind === "changed") {
-      badgeClass = "badge-restock";
-      badgeText = "\u{1F4E6} Restock";
+      // Older entries have no label; they were all restocks (the only
+      // "changed" kind that used to alert).
+      badgeText = item.label || "\u{1F4E6} Back in stock";
+      badgeClass = badgeText.includes("Out of stock") ? "badge-removed" : badgeText.includes("Changed") ? "badge-expire" : "badge-restock";
     } else if (item.kind === "removed") {
       badgeClass = "badge-removed";
       badgeText = "\u{1F5D1}️ Removed";
@@ -830,7 +842,7 @@ async function handleStatus(env) {
     const url = rewardUrl(item.slug, item.rewardId);
     let metaLine;
     if (item.kind === "changed") {
-      metaLine = `<span>qty: ${item.beforeQty} → <strong>${item.afterQty}</strong></span>`;
+      metaLine = item.fields?.length ? `<span>${item.fields.join("<br>")}</span>` : `<span>qty: ${item.beforeQty} → <strong>${item.afterQty}</strong></span>`;
     } else if (item.kind === "expiring") {
       const daysLeft = Math.ceil((new Date(item.endDate).getTime() - Date.now()) / (24 * 60 * 60 * 1e3));
       metaLine = `<span>expires in <strong>${daysLeft}</strong> day${daysLeft !== 1 ? "s" : ""}</span>`;
