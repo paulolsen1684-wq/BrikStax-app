@@ -69,8 +69,15 @@ var CHANGES_KEY = "rewards_changes_history";
 var MAX_PAGES = 20;
 var MAX_STORED_CHANGES = 50;
 var worker_default = {
+  // The cron fires every minute (2026-11-21). A full check runs every 15 min
+  // as before, and every minute from 2 min before to 20 min after a known
+  // release time, since drops sell out within minutes. The off-minutes
+  // cost one KV read and no LEGO requests.
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runCheck(env));
+    ctx.waitUntil((async () => {
+      const t = new Date(event.scheduledTime ?? Date.now());
+      if (t.getUTCMinutes() % 15 === 0 || await nearRelease(env, t.getTime())) await runCheck(env);
+    })());
   },
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -272,7 +279,8 @@ async function runCheck(env) {
       new: r.new,
       slug: r.urlTitleSlug,
       rewardId: r.rewardId,
-      endDate: r.endDate
+      endDate: r.endDate,
+      startDate: r.startDate
     };
   }
   await backfillHistoryRewardIds(env, current);
@@ -282,6 +290,19 @@ async function runCheck(env) {
   for (const id in current) {
     if (previous[id]?.wasExpirationAlerted === true) {
       current[id].wasExpirationAlerted = true;
+    }
+    // Carry the release flags forward unless the release time moved (then
+    // the new time gets its own heads-up / live alarm).
+    if (previous[id]?.startDate === current[id].startDate) {
+      if (previous[id]?.headsUpAlerted) current[id].headsUpAlerted = true;
+      if (previous[id]?.liveAlerted) current[id].liveAlerted = true;
+    }
+  }
+  // Items that were already live before this field existed must not fire a
+  // "live now" alarm on the first run after the deploy.
+  if (!isBaseline && !Object.values(previous).some((p) => "startDate" in p)) {
+    for (const id in current) {
+      if (!isFuture(current[id].startDate)) current[id].liveAlerted = true;
     }
   }
   const changes = diff(previous, current);
@@ -327,6 +348,7 @@ async function runCheck(env) {
   for (const item of expiringItems) {
     current[item.id].wasExpirationAlerted = true;
   }
+  if (!isBaseline) await releaseAlerts(env, current);
   await env.REWARDS_KV.put(SNAPSHOT_KEY, JSON.stringify(current));
   return {
     ok: true,
@@ -356,6 +378,10 @@ function changeLabel(c) {
   if (c.kind === "added") return "\u{1F195} New reward listed";
   if (c.kind === "removed") return "\u{1F5D1}️ Removed from rewards";
   const b = c.before?.quantity, a = c.after?.quantity;
+  // Before release LEGO lists a reward with quantity 0; that's "coming
+  // soon", not sold out (Dragonfly Garden, Grey Castle, Fantasy Adventure
+  // Ride: listed 11-17, live 11-20 11 PM, sold out between two checks).
+  if (isFuture(c.after?.startDate)) return `\u{1F55A} Coming ${fmtCentral(c.after.startDate)}`;
   if (a === 0 && b !== 0) return "\u{1F6AB} Out of stock";
   if (b === 0 && a !== 0 && a != null) return "\u{1F4E6} Back in stock";
   return "\u{1F504} Changed";
@@ -381,6 +407,67 @@ async function publishNtfy(env, title, message, clickUrl) {
   }
 }
 __name(publishNtfy, "publishNtfy");
+// Release tracking (2026-11-21, after Dragonfly Garden / Grey Castle /
+// Fantasy Adventure Ride went live at 11 PM and sold out between two
+// 15-minute checks with no alert at all).
+function isFuture(iso) {
+  return !!iso && new Date(iso).getTime() > Date.now();
+}
+function fmtCentral(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+var HEADS_UP_MS = 60 * 60 * 1e3;
+var LIVE_WINDOW_MS = 30 * 60 * 1e3;
+async function nearRelease(env, now) {
+  const raw = await env.REWARDS_KV.get(SNAPSHOT_KEY);
+  if (!raw) return false;
+  for (const item of Object.values(JSON.parse(raw))) {
+    if (!item.startDate) continue;
+    const d = new Date(item.startDate).getTime() - now;
+    if (d <= 2 * 60 * 1e3 && d >= -20 * 60 * 1e3) return true;
+    // Also catch the heads-up minute if it falls between 15-min checks.
+    if (!item.headsUpAlerted && d > 0 && d <= HEADS_UP_MS) return true;
+  }
+  return false;
+}
+async function sendAllChannels(env, title, longText, shortText, clickUrl) {
+  await postDiscord(env, longText);
+  const emailResult = await sendEmail(env, title, longText);
+  if (!emailResult.ok) await postDiscord(env, `⚠️ Email alert failed to send: ${emailResult.reason ?? JSON.stringify(emailResult.body)}`);
+  const pushResult = await sendBrikStaxPush(env, title, shortText, clickUrl);
+  if (!pushResult.ok) await postDiscord(env, `⚠️ BrikStax push failed to send: ${pushResult.reason ?? JSON.stringify(pushResult.body)}`);
+  await publishNtfy(env, title, shortText, clickUrl);
+}
+async function releaseAlerts(env, current) {
+  const now = Date.now();
+  const soon = [], live = [];
+  for (const [id, item] of Object.entries(current)) {
+    if (!item.startDate) continue;
+    const d = new Date(item.startDate).getTime() - now;
+    if (d > 0 && d <= HEADS_UP_MS && !item.headsUpAlerted) {
+      soon.push({ id, ...item });
+      item.headsUpAlerted = true;
+    }
+    if (d <= 0 && !item.liveAlerted) {
+      if (-d < LIVE_WINDOW_MS) live.push({ id, ...item });
+      item.liveAlerted = true;
+    }
+  }
+  const one = (list) => list.length === 1 ? rewardUrl(list[0].slug, list[0].rewardId) : void 0;
+  if (soon.length) {
+    const title = `LEGO drop at ${fmtCentral(soon[0].startDate)}`;
+    const lines = soon.map((i) => `\u{23F0} **${i.title}** — ${i.pointValue} pts, live ${fmtCentral(i.startDate)}\n${rewardUrl(i.slug, i.rewardId)}`);
+    await sendAllChannels(env, title, `LEGO Insiders Rewards: going live within the hour\n${lines.join("\n")}`,
+      soon.map((i) => `${i.title} (${i.pointValue} pts)`).join(", ") + " — get ready", one(soon));
+  }
+  if (live.length) {
+    const title = `LEGO drop LIVE NOW: ${live.length} reward${live.length > 1 ? "s" : ""}`;
+    const lines = live.map((i) => `\u{1F7E2} **${i.title}** — ${i.pointValue} pts, qty ${i.quantity ?? "—"}\n${rewardUrl(i.slug, i.rewardId)}`);
+    await sendAllChannels(env, title, `LEGO Insiders Rewards: live now\n${lines.join("\n")}`,
+      live.map((i) => `${i.title} (${i.pointValue} pts)`).join(", "), one(live));
+  }
+}
 __name(isNotifyWorthy, "isNotifyWorthy");
 __name2(isNotifyWorthy, "isNotifyWorthy");
 function getExpiringItems(current, previous) {
@@ -432,6 +519,11 @@ function diff(previous, current) {
     if (before.endDate !== after.endDate) {
       fields.push(`expiration ${before.endDate ?? "—"} → ${after.endDate ?? "—"}`);
     }
+    // Snapshots from before 2026-11-21 have no startDate key; don't report
+    // every item as "changed" on the first run.
+    if ("startDate" in before && before.startDate !== after.startDate) {
+      fields.push(`release ${fmtCentral(before.startDate)} → ${fmtCentral(after.startDate)}`);
+    }
     if (fields.length) {
       changes.push({ kind: "changed", id, before, after, fields });
     }
@@ -453,7 +545,8 @@ function formatChanges(changes) {
     const url = rewardUrl(c.after.slug, c.after.rewardId);
     const expiration = c.after.endDate ? ` — expires ${new Date(c.after.endDate).toLocaleDateString()}` : "";
     if (c.kind === "added") {
-      return `\u{1F195} New reward listed: **${c.after.title}** — ${c.after.pointValue} pts, qty ${c.after.quantity ?? "—"}${expiration}
+      const avail = isFuture(c.after.startDate) ? `goes live ${fmtCentral(c.after.startDate)}` : `qty ${c.after.quantity ?? "—"}`;
+      return `\u{1F195} New reward listed: **${c.after.title}** — ${c.after.pointValue} pts, ${avail}${expiration}
 ${url}`;
     }
     return `${changeLabel(c)}: **${c.after.title}** — ${c.fields.join(", ")} (${c.after.pointValue} pts)${expiration}
@@ -527,7 +620,7 @@ function compactChangesBody(notifyWorthy) {
   if (notifyWorthy.length === 1) {
     const c = notifyWorthy[0];
     if (c.kind === "removed") return `${c.before.title} — removed from rewards`;
-    return c.kind === "added" ? `${c.after.title} — ${c.after.pointValue} pts, qty ${c.after.quantity ?? "—"}` : `${c.after.title} — ${changeLabel(c).replace(/^\S+\s/, "").toLowerCase()} (${c.fields.join(", ")})`;
+    return c.kind === "added" ? `${c.after.title} — ${c.after.pointValue} pts, ${isFuture(c.after.startDate) ? `goes live ${fmtCentral(c.after.startDate)}` : `qty ${c.after.quantity ?? "—"}`}` : `${c.after.title} — ${changeLabel(c).replace(/^\S+\s/, "").toLowerCase()} (${c.fields.join(", ")})`;
   }
   // .before covers "removed" (no .after exists); every other kind has .after.
   return notifyWorthy.map((c) => (c.after ?? c.before).title).join(", ");

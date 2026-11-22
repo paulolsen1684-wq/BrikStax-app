@@ -36,7 +36,7 @@ workers_dev = true
 # cloudflare-worker/wrangler.toml includes this trigger as one of the "at
 # least one on the separate lego-rewards-watcher Worker" slots. Confirmed
 # live via the Cloudflare API's .../schedules endpoint.
-crons = ["*/15 * * * *"]
+crons = ["* * * * *"]  # every minute; scheduled() runs the full check every 15 min, or every minute near a release (2026-11-21)
 
 [[kv_namespaces]]
 binding = "REWARDS_KV"
