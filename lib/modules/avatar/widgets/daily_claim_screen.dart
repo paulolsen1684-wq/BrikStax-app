@@ -4,6 +4,7 @@ import '../models/loot_roll.dart';
 import '../services/loot_service.dart';
 import 'brik_shop.dart';
 import 'loot_roll_widget.dart';
+import 'market_rewards.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
 import '../../../utils/haptics.dart';
@@ -21,6 +22,7 @@ class _State extends State<DailyClaimScreen> {
   @override
   Widget build(BuildContext context) {
     final bt     = context.bt;
+    if (bt.flat) return const MarketDailyReward(); // Concept 2 redesign
     final svc    = LootService.instance;
     final streak = svc.streak;
 

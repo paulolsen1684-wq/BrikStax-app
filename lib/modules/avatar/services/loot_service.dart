@@ -357,36 +357,50 @@ class LootService extends ChangeNotifier {
     return true;
   }
 
+  // ── Daily odds and streak days (also shown on the Daily Reward screen) ───
+  /// Percent chance per rarity, common to legendary, for each brick tier.
+  static const _odds = {
+    BrickTier.common: [50.0, 30.0, 14.0, 5.0, 1.0],
+    BrickTier.rare:   [0.0, 10.0, 40.0, 38.0, 12.0],
+    BrickTier.epic:   [0.0, 0.0, 0.0, 25.0, 75.0],
+  };
+
+  static bg.CosmeticRarity? _guaranteeFor(int day) => switch (day) {
+    7   => bg.CosmeticRarity.rare,
+    30  => bg.CosmeticRarity.epic,
+    100 => bg.CosmeticRarity.legendary,
+    _   => null,
+  };
+
+  /// Real odds for a claim on [day] of a streak, milestone floor included.
+  static List<double> oddsForDay(int day) {
+    final odds = [..._odds[DailyStreak.tierForStreak(day - 1)]!];
+    final floor = _guaranteeFor(day)?.index ?? 0;
+    for (var i = 0; i < floor; i++) {
+      odds[floor] += odds[i];
+      odds[i] = 0;
+    }
+    return odds;
+  }
+
+  /// The streak day a claim at [now] counts as: 1 after a missed day.
+  static int claimDay(DailyStreak s, DateTime now) {
+    final last = s.lastClaim;
+    if (last == null) return 1;
+    // Built from the date, not "24 hours ago": a day is 23 or 25 hours long
+    // when the clocks change, which used to break the streak.
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    return DateTime(last.year, last.month, last.day) == yesterday
+        ? s.streak + 1 : 1;
+  }
+
   // ── Daily claim ──────────────────────────────────────────────────────────
   Future<ClaimResult?> claimDaily() async {
     if (!_streak.canClaim) return null;
 
     final now     = DateTime.now();
-    final lastDay = _streak.lastClaim != null
-        ? DateTime(_streak.lastClaim!.year, _streak.lastClaim!.month, _streak.lastClaim!.day)
-        : null;
-    final today   = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-
-    // Determine new streak
-    int newStreak;
-    if (lastDay == null) {
-      newStreak = 1;
-    } else if (lastDay == yesterday) {
-      newStreak = _streak.streak + 1; // consecutive
-    } else {
-      newStreak = 1; // broke streak
-    }
-
-    // Streak milestone guarantees
-    bg.CosmeticRarity? minRarity;
-    if (newStreak == 100) {
-      minRarity = bg.CosmeticRarity.legendary;
-    } else if (newStreak == 30) {
-      minRarity = bg.CosmeticRarity.epic;
-    } else if (newStreak == 7) {
-      minRarity = bg.CosmeticRarity.rare;
-    }
+    final newStreak = claimDay(_streak, now);
+    final minRarity = _guaranteeFor(newStreak);
 
     final tier = DailyStreak.tierForStreak(newStreak - 1);
     final roll = _maybeSecretDrop() ?? _rollLoot(tier, minRarity: minRarity);
@@ -424,27 +438,14 @@ class LootService extends ChangeNotifier {
   String _rollLoot(BrickTier tier, {bg.CosmeticRarity? minRarity}) {
     final double roll = _rng.nextDouble();
 
-    // Five-tier odds. Each brick tier has its own distribution.
-    bg.CosmeticRarity target;
-    switch (tier) {
-      case BrickTier.epic:
-        // 75% legendary / 25% epic
-        target = roll < 0.75 ? bg.CosmeticRarity.legendary : bg.CosmeticRarity.epic;
+    var target = bg.CosmeticRarity.legendary;
+    var sum = 0.0;
+    for (final (i, p) in _odds[tier]!.indexed) {
+      sum += p;
+      if (roll * 100 < sum) {
+        target = bg.CosmeticRarity.values[i];
         break;
-      case BrickTier.rare:
-        // 10% uncommon / 40% rare / 38% epic / 12% legendary
-        if (roll < 0.10)      target = bg.CosmeticRarity.uncommon;
-        else if (roll < 0.50) target = bg.CosmeticRarity.rare;
-        else if (roll < 0.88) target = bg.CosmeticRarity.epic;
-        else                  target = bg.CosmeticRarity.legendary;
-        break;
-      case BrickTier.common:
-        // 50% common / 30% uncommon / 14% rare / 5% epic / 1% legendary
-        if (roll < 0.50)      target = bg.CosmeticRarity.common;
-        else if (roll < 0.80) target = bg.CosmeticRarity.uncommon;
-        else if (roll < 0.94) target = bg.CosmeticRarity.rare;
-        else if (roll < 0.99) target = bg.CosmeticRarity.epic;
-        else                  target = bg.CosmeticRarity.legendary;
+      }
     }
 
     // Apply streak milestone guarantee: never roll below minRarity

@@ -10,7 +10,9 @@ import '../data/background_cosmetics.dart' as bg;
 import '../models/loot_roll.dart';
 import '../services/achievement_service.dart';
 import 'avatar_widget.dart';
+import 'market_rewards.dart';
 import '../../../theme/app_theme.dart';
+import '../../../theme/app_themes.dart';
 import '../../../widgets/brick_burst.dart';
 import '../../../widgets/brik_icon.dart';
 
@@ -90,6 +92,10 @@ class LootRollWidget extends StatefulWidget {
     int  briksEarned = 0,
     bool wasDupe = false,
   }) async {
+    if (context.bt.flat) { // Concept 2 redesign
+      return MarketReveal.show(context, roll.cosmeticId,
+          briksEarned: briksEarned, wasDupe: wasDupe);
+    }
     await showDialog(
       context: context,
       barrierDismissible: false,

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/background_cosmetics.dart' as bg;
 import '../services/loot_service.dart';
 import 'loot_roll_widget.dart';
+import 'market_rewards.dart';
 import '../../../theme/app_theme.dart';
+import '../../../theme/app_themes.dart';
 import '../../../widgets/brik_icon.dart';
 
 /// The Brik Shop — spend Briks on a guaranteed roll of a chosen rarity.
@@ -13,6 +15,7 @@ class BrikShop extends StatefulWidget {
   const BrikShop({super.key});
 
   static Future<void> show(BuildContext context) async {
+    if (context.bt.flat) return MarketBrikShop.show(context); // Concept 2
     await showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,

@@ -20,6 +20,7 @@ import '../../theme/app_themes.dart';
 import '../../theme/tokens.dart';
 import '../market.dart';
 import '../set_image.dart';
+import '../spotlight.dart';
 import 'brand_mark.dart';
 import 'photo_backdrop.dart';
 
@@ -177,7 +178,7 @@ class SetShareCard extends StatelessWidget {
           colors: [Color(0xFF3B4B60), Color(0xFF1B2430), Color(0xFF0F141A)],
           stops: [0, .58, 1],
         ))),
-        CustomPaint(painter: _SpotlightPainter(standY, pedestal: onStand)),
+        CustomPaint(painter: SpotlightPainter(standY, pedestal: onStand)),
         if (onStand)
           Positioned(left: 34, right: 34, top: 66, height: standY + 34 - 66,
               child: _Art(art, alignment: Alignment.bottomCenter))
@@ -443,39 +444,4 @@ class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LinePainter o) => true;
-}
-
-class _SpotlightPainter extends CustomPainter {
-  final double standY;
-  final bool pedestal;
-  _SpotlightPainter(this.standY, {required this.pedestal});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final mid = size.width / 2, floor = standY + 30;
-    final beam = Path()
-      ..moveTo(mid - 46, -30)..lineTo(mid + 46, -30)
-      ..lineTo(mid + 190, floor)..lineTo(mid - 190, floor)
-      ..close();
-    canvas.drawPath(beam, Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7)
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0x2AFFE6A6), Color(0x00FFE6A6)],
-      ).createShader(Rect.fromLTWH(0, -30, size.width, floor + 30)));
-    if (!pedestal) return;
-    final top = Rect.fromLTWH(28, standY, size.width - 56, 58);
-    canvas.drawOval(top.shift(const Offset(0, 13)),
-        Paint()..color = _c.primary.withValues(alpha: .4));
-    canvas.drawOval(top.shift(const Offset(0, 11.5)),
-        Paint()..color = const Color(0xFF0D131A));
-    canvas.drawOval(top, Paint()..shader = const LinearGradient(
-      begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0xFF2B3747), Color(0xFF141B24)],
-    ).createShader(top));
-  }
-
-  @override
-  bool shouldRepaint(_SpotlightPainter o) =>
-      o.standY != standY || o.pedestal != pedestal;
 }

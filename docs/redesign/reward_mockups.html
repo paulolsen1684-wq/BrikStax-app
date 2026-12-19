@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>BrikStax reward mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block" rel="stylesheet">
+<style>
+:root{--bg:#0F141A;--s1:#161D26;--s2:#1E2733;--line:#263241;--gold:#F5B942;--tx:#F2F5F9;--tx2:#8A99AD;--com:#8A99AD;--unc:#2ECC71;--rare:#5B9BD5;--epic:#A78BFA;--leg:#F5B942}
+html{overflow:hidden}*{box-sizing:border-box;margin:0}body{background:#080B0F;color:var(--tx);font-family:Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;padding:44px;width:1320px}
+.board{display:grid;grid-template-columns:repeat(3,380px);gap:46px}
+h2{font-size:23px;font-weight:700;margin-bottom:6px}.cap{color:var(--tx2);font-size:16px;line-height:1.4;height:68px}
+.phone{width:380px;height:800px;position:relative;overflow:hidden;background:var(--bg);border-radius:34px;border:2px solid #2d3947}
+.abs{position:absolute}.row{display:flex;align-items:center}.sb{justify-content:space-between}.dim{color:var(--tx2)}
+.head{left:20px;right:20px;top:24px}.head b{font-size:21px}
+.pill{background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:14px;font-weight:600;gap:6px}.pill img{width:16px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:16px}
+.btn{background:var(--gold);color:#17120a;border-radius:12px;text-align:center;font-weight:700;font-size:17px;height:52px;line-height:52px}
+.tag{font-size:12px;font-weight:700;border-radius:8px;padding:4px 10px}
+.stage{left:0;right:0;top:72px;height:290px;background:radial-gradient(ellipse 230px 190px at 50% 48%,#3b4b60 0,#1b2430 60%,#0F141A00 100%)}
+.beam{left:50%;top:0;width:360px;height:290px;margin-left:-180px;clip-path:polygon(37% 0,63% 0,100% 100%,0 100%);filter:blur(7px)}
+.ped{left:80px;top:196px;width:220px;height:44px;border-radius:50%;background:linear-gradient(180deg,#2b3747,#141b24)}
+.odds{height:10px;gap:3px;border-radius:5px;overflow:hidden}.odds i{height:10px}
+.leg{font-size:12.5px;gap:5px;white-space:nowrap}.leg i{width:8px;height:8px;border-radius:50%}
+.day{width:38px;text-align:center;font-size:12px;color:var(--tx2)}.day span{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;background:var(--s2);border:1px solid var(--line);margin-bottom:6px}
+.day.done span{background:#F5B94226;border-color:#F5B94266}.day.now span{border:2px solid var(--gold)}.day.now{color:var(--tx);font-weight:600}
+.fig{position:absolute;width:96px;height:182px;transform-origin:0 100%}.fig img{position:absolute;left:0;top:0;width:96px;height:182px;image-rendering:pixelated}
+.offer{padding:12px 14px;margin-bottom:10px;gap:13px}.sw{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center}.sw img{width:28px}
+.price{border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px;gap:6px}.price img{width:15px}
+</style>
+<body><div class="board">
+ <section><h2>1. Daily reward</h2><p class="cap">Today's brick on a lit stand, the real odds, and one clear week to aim for.</p>
+  <div class="phone">
+   <div class="abs stage"><div class="abs beam" style="background:linear-gradient(180deg,#FFE6A62e,#FFE6A600 92%)"></div><div class="abs ped" style="box-shadow:0 9px 0 #0d131a,0 10px 0 1px #F5B94266"></div><img class="abs" data-b style="left:124px;top:106px;width:132px"></div>
+   <div class="abs row sb head"><div class="row" style="gap:12px"><span class="dim" style="font-size:22px">←</span><b>Daily reward</b></div><div class="row pill"><img data-b>18 Briks</div></div>
+   <div class="abs" style="left:0;right:0;top:334px;text-align:center"><div style="font-size:26px;font-weight:800;letter-spacing:-.02em">Common Brick</div></div>
+   <div class="abs card" style="left:20px;right:20px;top:382px"><div style="font-size:14px;font-weight:600;margin-bottom:10px">What could be inside</div>
+    <div class="row odds"><i style="flex:50;background:var(--com)"></i><i style="flex:30;background:var(--unc)"></i><i style="flex:14;background:var(--rare)"></i><i style="flex:5;background:var(--epic)"></i><i style="flex:1.6;background:var(--leg)"></i></div>
+    <div style="display:grid;grid-template-columns:repeat(3,auto);gap:7px 4px;margin-top:12px"><div class="row leg"><i style="background:var(--com)"></i>Common 50%</div><div class="row leg"><i style="background:var(--unc)"></i>Uncommon 30%</div><div class="row leg"><i style="background:var(--rare)"></i>Rare 14%</div><div class="row leg"><i style="background:var(--epic)"></i>Epic 5%</div><div class="row leg"><i style="background:var(--leg)"></i>Legendary 1%</div></div></div>
+   <div class="abs card" style="left:20px;right:20px;top:530px"><div class="row sb" style="margin-bottom:12px"><span style="font-size:15px;font-weight:700">4 day streak 🔥</span><span style="font-size:13px;color:var(--rare);font-weight:600">2 days to Rare Brick</span></div>
+    <div class="row sb" id="week"></div></div>
+   <div class="abs btn" style="left:20px;right:20px;top:668px">Crack the brick</div>
+   <div class="abs row sb" style="left:20px;right:20px;top:738px;font-size:15px"><span class="dim">Best streak: 11 days</span><span style="color:var(--gold);font-weight:600">Brik Shop</span></div>
+  </div></section>
+ <section><h2>2. The reveal</h2><p class="cap">Full screen, lit in the rarity's color, with your avatar already wearing it.</p>
+  <div class="phone" style="background:radial-gradient(circle at 50% 40%,#23415e 0,#152331 45%,#0F141A 78%)">
+   <svg class="abs" id="rays" style="left:-110px;top:20px" width="600" height="600" viewBox="-300 -300 600 600"></svg>
+   <div class="abs" style="left:0;right:0;top:56px;text-align:center"><div style="font-size:16px;font-weight:600;color:var(--tx2)">You got</div><div style="font-size:28px;font-weight:800;letter-spacing:-.02em;margin:4px 0 12px">Skyfarer's Goggle Cap</div><span class="tag" style="color:var(--rare);background:#5B9BD526;border:1px solid #5B9BD58c">Rare</span></div>
+   <div class="abs" style="left:70px;top:512px;width:240px;height:48px;border-radius:50%;background:linear-gradient(180deg,#2b3747,#141b24);box-shadow:0 10px 0 #0d131a,0 11px 0 1px #5B9BD599"></div>
+   <div class="fig" style="left:102px;bottom:262px;transform:scale(1.84)" id="fig"></div>
+   <div class="abs row" style="left:0;right:0;top:600px;justify-content:center;gap:8px;font-size:16px;font-weight:600"><img data-b style="width:20px">+1 Brik for today's claim</div>
+   <div class="abs btn" style="left:20px;right:20px;top:652px">Wear it</div>
+   <div class="abs" style="left:20px;right:20px;top:722px;text-align:center;font-size:16px;font-weight:600">Keep for later</div>
+  </div></section>
+ <section><h2>3. Brik Shop</h2><p class="cap">Same prices and rules as today. What you can't afford yet shows how far off it is.</p>
+  <div class="phone"><div class="abs" style="inset:0;opacity:.2"><div class="abs stage"><img class="abs" data-b style="left:124px;top:106px;width:132px"></div><div class="abs row sb head"><div class="row" style="gap:12px"><span style="font-size:22px">←</span><b>Daily reward</b></div></div></div>
+   <div class="abs" style="left:0;right:0;bottom:0;top:214px;background:var(--bg);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:12px 20px"><div style="width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px"></div>
+    <div class="row sb"><b style="font-size:21px">Brik Shop</b><div class="row pill"><img data-b>12 Briks</div></div><div class="dim" style="font-size:14px;margin:6px 0 16px">Every roll is something you don't own yet.</div>
+    <div id="shop"></div><div class="dim" style="font-size:13px;text-align:center;margin-top:16px;line-height:1.5">Earn Briks by claiming daily and from duplicate rewards.</div></div>
+  </div></section>
+</div>
+<script>
+const B='../../assets/blocks/block1.png',A='../../assets/avatar_base/';
+document.getElementById('week').innerHTML=[1,2,3,4,5,6,7].map(d=>`<div class="day ${d<5?'done':d==5?'now':''}"><span ${d==7?'style="border-color:#5B9BD5;background:#5B9BD526"':''}>${d<5?'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="#F5B942" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':`<img data-b style="width:${d==5||d==7?24:18}px;opacity:${d==6?.45:1}">`}</span>${d==5?'Today':d==7?'<b style="color:#5B9BD5">Rare</b>':'Day '+d}</div>`).join('');
+let R='';for(let i=0;i<16;i++)R+=`<path d="M0 0L-22 -300L22 -300Z" transform="rotate(${i*22.5})" fill="#5B9BD5" opacity=".08"/>`;document.getElementById('rays').innerHTML=R;
+document.getElementById('fig').innerHTML=`<img src="${A}legs_scout.png"><img src="${A}torso_builder.png"><img src="${A}head_01.png" style="clip-path:inset(47px 0 0 0)"><img src="${A}hat_goggle.png">`;
+document.getElementById('shop').innerHTML=[['Uncommon','#2ECC71',2,14],['Rare','#5B9BD5',4,11],['Epic','#A78BFA',8,9],['Legendary','#F5B942',16,6]].map(([n,c,p,l])=>{const ok=p<=12;return `<div class="card row offer" style="${ok?'':'opacity:.72'}"><div class="sw" style="background:${c}26;border:1px solid ${c}8c"><img data-b></div><div style="flex:1"><div style="font-size:16px;font-weight:700">${n} roll</div><div class="dim" style="font-size:13px;margin-top:2px">${ok?l+' left to collect':'4 more Briks needed'}</div></div><div class="row price" style="${ok?'background:#F5B942;color:#17120a':'background:#1E2733;color:#8A99AD;border:1px solid #263241'}"><img data-b>${p}</div></div>`}).join('');
+document.querySelectorAll('[data-b]').forEach(e=>e.src=B);
+</script>
