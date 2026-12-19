@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../../providers/collection.dart';
 import '../data/achievements.dart';
 import '../data/pixel_cosmetics.dart';
+import '../data/trophy_sets.dart';
 import '../data/background_cosmetics.dart' as bg;
 import '../models/avatar_state.dart';
 import 'avatar_storage.dart';
@@ -28,6 +29,30 @@ class AchievementService extends ChangeNotifier {
 
   final List<String> _pendingUnlocks = [];
   List<String> get pendingUnlocks => List.unmodifiable(_pendingUnlocks);
+
+  /// Trophy set pieces just handed over, not shown to the player yet.
+  final List<String> _pendingPieces = [];
+  List<String> get pendingPieces => List.unmodifiable(_pendingPieces);
+  void dismissPiece(String id) {
+    _pendingPieces.remove(id);
+    notifyListeners();
+  }
+
+  /// Looks at every earned trophy, not just new ones, so anyone who earned
+  /// them before the sets existed gets their pieces too.
+  Future<void> _grantTrophyPieces() async {
+    if (!trophyPiecesOn) return;
+    final fresh = [
+      for (final e in trophyPieces.entries)
+        if (_state.earnedIds.contains(e.key) &&
+            !_state.unlockedIds.contains(e.value.id)) e.value.id,
+    ];
+    if (fresh.isEmpty) return;
+    _state = _state.copyWith(unlockedIds: {..._state.unlockedIds, ...fresh});
+    _pendingPieces.addAll(fresh);
+    await AvatarStorage.instance.save(_state);
+    notifyListeners();
+  }
 
   Future<void> init() async {
     _state = await AvatarStorage.instance.load();
@@ -65,7 +90,10 @@ class AchievementService extends ChangeNotifier {
       if (_state.earnedIds.contains(achievement.id)) continue;
       if (_meetsCondition(achievement.id, col)) newlyEarned.add(achievement.id);
     }
-    if (newlyEarned.isEmpty) return [];
+    if (newlyEarned.isEmpty) {
+      await _grantTrophyPieces();
+      return [];
+    }
 
     final newUnlocked = Set<String>.from(_state.unlockedIds);
     final newEarned   = Set<String>.from(_state.earnedIds);
@@ -108,6 +136,7 @@ class AchievementService extends ChangeNotifier {
 
     await AvatarStorage.instance.save(_state);
     notifyListeners();
+    await _grantTrophyPieces();
     return newlyEarned;
   }
 

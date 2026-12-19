@@ -627,6 +627,58 @@ const List<PixelCosmetic> allPixelCosmetics = [
     assetPath: 'assets/avatar_pixel/torsos/torso_quest_genconshirt_alt.png',
     offsetX: 0.00, offsetY: 3.00, scale: 1.180,
   ),
+
+  // Trophy sets: only from Den trophies (trophy_sets.dart), so they're kept
+  // out of the random pools with isQuestExclusive. Redrawn art only; there is
+  // no old-style version, so assetPath is just the wardrobe picture.
+  PixelCosmetic(
+    id: 'px_hat_neon', name: 'Neon Visor', slot: PixelSlot.hat,
+    rarity: PixelRarity.legendary, isQuestExclusive: true,
+    description: "Insert coin to continue.",
+    assetPath: 'assets/avatar_base/thumb_hat_neon.png',
+  ),
+  PixelCosmetic(
+    id: 'px_torso_neon', name: 'Neon Jacket', slot: PixelSlot.torso,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "Never walks home in the dark.",
+    assetPath: 'assets/avatar_base/thumb_torso_neon.png',
+  ),
+  PixelCosmetic(
+    id: 'px_legs_neon', name: 'Neon Runners', slot: PixelSlot.legs,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "Every step lights up.",
+    assetPath: 'assets/avatar_base/thumb_legs_neon.png',
+  ),
+  PixelCosmetic(
+    id: 'px_item_arcade', name: 'Brik Arcade', slot: PixelSlot.item,
+    rarity: PixelRarity.legendary, isQuestExclusive: true,
+    description: "One more game. Just one.",
+    assetPath: 'assets/avatar_base/thumb_item_arcade.png',
+  ),
+  PixelCosmetic(
+    id: 'px_hat_storm', name: 'Grumpy Cloud', slot: PixelSlot.hat,
+    rarity: PixelRarity.legendary, isQuestExclusive: true,
+    description: "Follows you everywhere. Not happy about it.",
+    assetPath: 'assets/avatar_base/thumb_hat_storm.png',
+  ),
+  PixelCosmetic(
+    id: 'px_torso_storm', name: 'Storm Coat', slot: PixelSlot.torso,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "Built for every forecast.",
+    assetPath: 'assets/avatar_base/thumb_torso_storm.png',
+  ),
+  PixelCosmetic(
+    id: 'px_legs_storm', name: 'Puddle Boots', slot: PixelSlot.legs,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "Bring your own puddle.",
+    assetPath: 'assets/avatar_base/thumb_legs_storm.png',
+  ),
+  PixelCosmetic(
+    id: 'px_item_stormjar', name: 'Lightning Jar', slot: PixelSlot.item,
+    rarity: PixelRarity.legendary, isQuestExclusive: true,
+    description: "Do not open indoors.",
+    assetPath: 'assets/avatar_base/thumb_item_stormjar.png',
+  ),
 ];
 
 List<PixelCosmetic> pixelCosmeticsForSlot(PixelSlot slot) =>

@@ -360,15 +360,16 @@ class MarketReveal extends StatefulWidget {
   final String id;
   final int briksEarned;
   final bool wasDupe;
+  final String? reason; // replaces "You got"
   const MarketReveal({super.key, required this.id, this.briksEarned = 0,
-      this.wasDupe = false});
+      this.wasDupe = false, this.reason});
 
   static Future<void> show(BuildContext context, String id,
-          {int briksEarned = 0, bool wasDupe = false}) =>
+          {int briksEarned = 0, bool wasDupe = false, String? reason}) =>
       Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (_, __, ___) => MarketReveal(id: id,
-            briksEarned: briksEarned, wasDupe: wasDupe),
+            briksEarned: briksEarned, wasDupe: wasDupe, reason: reason),
         transitionsBuilder: (_, a, __, child) =>
             FadeTransition(opacity: a, child: child),
       ));
@@ -475,7 +476,7 @@ class _MarketRevealState extends State<MarketReveal>
         padding: const EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.xl,
             BrikSpace.lg, BrikSpace.lg),
         child: Column(children: [
-          Text(widget.wasDupe ? 'You already own' : 'You got',
+          Text(widget.wasDupe ? 'You already own' : widget.reason ?? 'You got',
               style: BrikType.ui(size: 16, color: bt.tx2,
                   weight: FontWeight.w600)),
           const SizedBox(height: 4),

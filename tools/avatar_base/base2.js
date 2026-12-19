@@ -23,7 +23,7 @@ const BASE = {
   shoeR: [[2.5, 139], [16.5, 139], [18.5, 143], [22.5, 147], [24, 150], [24, 153], [2.5, 153]],
 };
 const Z = { neck: 1, legL: 2, legR: 2, shoeL: 3, shoeR: 3, body: 5, handL: 6, handR: 6, armL: 7, armR: 7, cuffL: 8, cuffR: 8, padL: 9, padR: 9, skirt: 4, collar: 10, ear: 11, head: 12, hat: 13, brim: 14, held: 15 };
-const SOFT = new Set(['smoke', 'fire', 'smokeFront', 'glow', 'jet']); // glow and smoke: never outlined
+const SOFT = new Set(['smoke', 'fire', 'smokeFront', 'glow', 'jet', 'puddle', 'rain', 'bolt', 'floor']); // glow and smoke: never outlined
 Object.assign(Z, { pad: 1, smoke: 2, fire: 3, rocket: 4, smokeFront: 5 });
 const mir = pts => pts.map(([x, y]) => [-x, y]);
 const both = right => [...right, ...mir(right).reverse()];

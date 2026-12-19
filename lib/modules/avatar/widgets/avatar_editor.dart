@@ -24,6 +24,7 @@ import 'den_scene.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
 import 'base_avatar_figure.dart';
+import '../data/trophy_sets.dart';
 
 class AvatarEditorScreen extends StatefulWidget {
   const AvatarEditorScreen({super.key});
@@ -222,7 +223,8 @@ class _EditorState extends State<AvatarEditorScreen>
   // equipped so they skip it. Everything else groups Unlocked/Locked then
   // by rarity tier, same shape as _bgGrid/_bgTierSection below.
   Widget _pixelGrid(BrikStaxColors bt, PixelSlot slot, AchievementService svc, AvatarState avatarState) {
-    final items = pixelCosmeticsForSlot(slot);
+    final items = pixelCosmeticsForSlot(slot)
+        .where((c) => !trophyPieceHidden(c.id)).toList();
     final equippedId = _equippedIdForSlot(avatarState, slot);
     final optional = slot == PixelSlot.hat || slot == PixelSlot.item;
     final unlockedIds = svc.state.unlockedIds;
@@ -508,9 +510,17 @@ class _PixelTile extends StatelessWidget {
               child: unlocked
                   ? Image.asset(BaseAvatarFigure.thumbFor(cosmetic.id) ?? cosmetic.assetPath,
                       fit: BoxFit.contain, filterQuality: FilterQuality.medium)
-                  : Center(child: Icon(
-                      hideSecret ? Icons.auto_awesome : Icons.lock_outline,
-                      color: bt.txMuted, size: 32)),
+                  : Column(mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                      Icon(hideSecret ? Icons.auto_awesome : Icons.lock_outline,
+                          color: bt.txMuted, size: 32),
+                      if (trophyPieceById[cosmetic.id] case final p?) ...[
+                        const SizedBox(height: 10),
+                        Text('${p.trophy}\n${p.goal}',
+                            textAlign: TextAlign.center,
+                            style: BT.body(size: 12, color: bt.tx2)),
+                      ],
+                    ]),
             ),
           ),
           Positioned(

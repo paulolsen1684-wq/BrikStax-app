@@ -9,6 +9,8 @@ import '../services/achievement_service.dart';
 import '../services/loot_service.dart';
 import 'achievement_popup.dart';
 import 'bundle_popup.dart';
+import 'market_rewards.dart';
+import '../data/trophy_sets.dart';
 
 class RewardPopupHost extends StatefulWidget {
   final Widget child;
@@ -37,7 +39,9 @@ class _RewardPopupHostState extends State<RewardPopupHost> {
   }
 
   bool get _hasPending =>
-      _achievements.pendingUnlocks.isNotEmpty || _loot.pendingBundles.isNotEmpty;
+      _achievements.pendingUnlocks.isNotEmpty ||
+      _achievements.pendingPieces.isNotEmpty ||
+      _loot.pendingBundles.isNotEmpty;
 
   void _onChange() {
     if (_showing || !mounted || !_hasPending) return;
@@ -53,6 +57,11 @@ class _RewardPopupHostState extends State<RewardPopupHost> {
         if (ids.isNotEmpty) {
           _achievements.dismissUnlock(ids.first);
           await AchievementPopup.show(context, ids.first, _achievements.state);
+        } else if (_achievements.pendingPieces.isNotEmpty) {
+          final id = _achievements.pendingPieces.first;
+          _achievements.dismissPiece(id);
+          await MarketReveal.show(context, id,
+              reason: '${trophyPieceById[id]!.trophy} reward');
         } else {
           final bundle = _loot.pendingBundles.first;
           await BundlePopup.show(context, bundle);

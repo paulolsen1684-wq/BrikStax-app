@@ -12,6 +12,8 @@ import 'package:provider/provider.dart';
 import '../../../providers/collection.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
+import '../data/pixel_cosmetics.dart' show pixelCosmeticsById;
+import '../data/trophy_sets.dart';
 import '../services/achievement_service.dart';
 import 'avatar_widget.dart';
 import '../data/backgrounds_art.dart' as bgArt;
@@ -302,6 +304,11 @@ class _DenSceneContentState extends State<DenSceneContent>
                         'Next: ${f.goldHint} → Gold',
                     _Tier.gold => 'Maxed out!',
                   };
+                  final prize = trophyPiecesOn ? trophyPieces[switch (tier) {
+                    _Tier.none   => f.bronzeId,
+                    _Tier.bronze => f.silverId,
+                    _ => f.goldId,
+                  }] : null;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
@@ -345,6 +352,9 @@ class _DenSceneContentState extends State<DenSceneContent>
                               style: BT.body(size: 14, color: bt.tx)),
                           Text(next,
                               style: BT.mono(size: 9, color: bt.tx3)),
+                          if (prize != null && tier != _Tier.gold)
+                            Text('Reward: ${pixelCosmeticsById[prize.id]!.name}',
+                                style: BT.mono(size: 9, color: bt.primary)),
                         ],
                       )),
                       Container(
@@ -361,7 +371,7 @@ class _DenSceneContentState extends State<DenSceneContent>
                         child: Text(_tierLabel(tier),
                             style: BT.mono(size: 9,
                                 color: tier == _Tier.none
-                                    ? bt.txMuted : BT.ink)),
+                                    ? bt.txMuted : bt.flat ? color : BT.ink)),
                       ),
                     ]),
                   );

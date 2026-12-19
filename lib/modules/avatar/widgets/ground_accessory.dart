@@ -15,6 +15,7 @@
 // rest of that figure system.
 import 'package:flutter/material.dart';
 import '../data/pixel_cosmetics.dart';
+import '../data/trophy_sets.dart';
 import '../models/avatar_state.dart';
 import 'avatar_widget.dart';
 import 'base_avatar_figure.dart';
@@ -25,7 +26,8 @@ import 'base_avatar_figure.dart';
 /// file header), so there's no placement-type filtering the way the old
 /// sprite catalog needed.
 PixelCosmetic? groundAccessoryOf(AvatarState state) =>
-    state.itemId == null ? null : pixelCosmeticsById[state.itemId];
+    state.itemId == null || trophyPieceHidden(state.itemId)
+        ? null : pixelCosmeticsById[state.itemId];
 
 // ── Tunable Den placement ───────────────────────────────────────────────
 //

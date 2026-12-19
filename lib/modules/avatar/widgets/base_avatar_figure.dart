@@ -101,6 +101,14 @@ class BaseAvatarFigure extends StatelessWidget {
     'px_legs_emberbattle': 'legs_ember',
     'px_legs_frontierscout': 'legs_scout',
     'px_legs_icetrooper': 'legs_frost',
+    'px_hat_neon': 'hat_neon',
+    'px_torso_neon': 'torso_neon',
+    'px_legs_neon': 'legs_neon',
+    'px_item_arcade': 'item_arcade',
+    'px_hat_storm': 'hat_storm',
+    'px_torso_storm': 'torso_storm',
+    'px_legs_storm': 'legs_storm',
+    'px_item_stormjar': 'item_stormjar',
   };
 
   // Canvas row above which the head is hidden, so hair can't poke out
@@ -132,6 +140,8 @@ class BaseAvatarFigure extends StatelessWidget {
   static const _animated = {
     'hat_chrome': 16, 'torso_chrome': 16, 'item_chrometrophy': 16,
     'item_rocket': 56, 'item_starfighter': 40,
+    'hat_neon': 32, 'torso_neon': 32, 'legs_neon': 32, 'item_arcade': 32,
+    'hat_storm': 32, 'torso_storm': 32, 'legs_storm': 32, 'item_stormjar': 32,
   };
 
   /// Ground items' own canvas, in the same pixels as the figure.
@@ -139,6 +149,8 @@ class BaseAvatarFigure extends StatelessWidget {
     'item_chrometrophy': Size(50, 64),
     'item_rocket': Size(52, 204),
     'item_starfighter': Size(70, 76),
+    'item_arcade': Size(58, 106),
+    'item_stormjar': Size(50, 66),
   };
 
   final bool animated;

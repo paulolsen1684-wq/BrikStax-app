@@ -177,6 +177,8 @@
 // evenly-paced, not one skipping steps to match the other's count).
 import 'package:flutter/material.dart';
 import '../data/pixel_cosmetics.dart';
+import '../data/trophy_sets.dart';
+import '../models/avatar_state.dart';
 import '../services/dev_mode.dart';
 import 'base_avatar_figure.dart';
 
@@ -266,9 +268,17 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
   // ticker at a time regardless.
   AnimationController? _ctrl;
 
-  PixelCosmetic? _resolve(String? id) => id == null
-      ? null
-      : (widget.overrides?[id] ?? pixelCosmeticsById[id]);
+  PixelCosmetic? _resolve(String? id) {
+    if (id == null) return null;
+    final c = widget.overrides?[id] ?? pixelCosmeticsById[id];
+    if (!trophyPieceHidden(id)) return c;
+    // No old-style art exists for these: fall back to the starter clothes.
+    return switch (c?.slot) {
+      PixelSlot.torso => pixelCosmeticsById[AvatarState.defaults.torsoId],
+      PixelSlot.legs  => pixelCosmeticsById[AvatarState.defaults.legsId],
+      _ => null,
+    };
+  }
 
   bool _anyAnimated() => [
     _resolve(widget.state.headId), _resolve(widget.state.hatId),
