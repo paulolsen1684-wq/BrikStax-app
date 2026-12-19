@@ -442,21 +442,31 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
     final redraw = DevMode.instance.isOn && widget.overrides == null
         ? BaseAvatarFigure.of(
             headId: widget.state.headId, hatId: widget.state.hatId,
-            torsoId: widget.state.torsoId, legsId: widget.state.legsId)
+            torsoId: widget.state.torsoId, legsId: widget.state.legsId,
+            animated: widget.animated)
         : null;
     if (redraw != null) {
+      final newItem = BaseAvatarFigure.groundItem(widget.state.itemId,
+          animated: widget.animated);
+      final cell = BaseAvatarFigure.cellFor(size);
       return SizedBox(
         width: totalW * unit,
         height: topPad + size,
-        child: Stack(children: [
+        // The rocket flies out of the figure's own box.
+        child: Stack(clipBehavior: Clip.none, children: [
           Positioned(
             left: 0, width: PixelAvatarWidget._canvasW * unit,
             top: 0, bottom: 0,
             child: Align(alignment: Alignment.bottomCenter,
                 child: SizedBox(height: 117.5 * unit, child: redraw)),
           ),
-          for (final l in layers)
-            if (l.$2 == 4) l.$3, // held items aren't redrawn yet
+          if (newItem != null)
+            Positioned(right: 0, bottom: 0,
+                width: newItem.size.width * cell,
+                height: newItem.size.height * cell, child: newItem.child)
+          else
+            for (final l in layers)
+              if (l.$2 == 4) l.$3, // held item not redrawn yet: old art
         ]),
       );
     }

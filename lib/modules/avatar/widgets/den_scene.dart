@@ -241,7 +241,8 @@ class _DenSceneContentState extends State<DenSceneContent>
                 ),
               ),
               if (groundAccessoryOf(state) case final acc?)
-                groundAccessoryWidget(accessory: acc, pxd: pxd),
+                groundAccessoryWidget(
+                    accessory: acc, pxd: pxd, animated: true),
             ]),
           ))),
 

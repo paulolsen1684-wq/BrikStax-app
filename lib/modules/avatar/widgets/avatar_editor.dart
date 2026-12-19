@@ -23,6 +23,7 @@ import '../widgets/pixel_avatar_widget.dart';
 import 'den_scene.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
+import 'base_avatar_figure.dart';
 
 class AvatarEditorScreen extends StatefulWidget {
   const AvatarEditorScreen({super.key});
@@ -505,7 +506,7 @@ class _PixelTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: unlocked
-                  ? Image.asset(cosmetic.assetPath,
+                  ? Image.asset(BaseAvatarFigure.thumbFor(cosmetic.id) ?? cosmetic.assetPath,
                       fit: BoxFit.contain, filterQuality: FilterQuality.medium)
                   : Center(child: Icon(
                       hideSecret ? Icons.auto_awesome : Icons.lock_outline,
@@ -514,7 +515,8 @@ class _PixelTile extends StatelessWidget {
           ),
           Positioned(
             bottom: 6, left: 10, right: 10,
-            child: Text(hideSecret ? '???' : cosmetic.name,
+            child: Text(hideSecret ? '???'
+                : BaseAvatarFigure.nameFor(cosmetic.id) ?? cosmetic.name,
                 style: BT.body(size: 12, color: unlocked ? bt.tx : bt.txMuted),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
@@ -635,7 +637,7 @@ class _BgTile extends StatelessWidget {
           ),
           Positioned(
             bottom: 6, left: 10, right: 10,
-            child: Text(cosmetic.name,
+            child: Text(BaseAvatarFigure.nameFor(cosmetic.id) ?? cosmetic.name,
                 style: BT.body(size: 12, color: unlocked ? bt.tx : bt.txMuted),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
           ),

@@ -23,6 +23,8 @@ const BASE = {
   shoeR: [[2.5, 139], [16.5, 139], [18.5, 143], [22.5, 147], [24, 150], [24, 153], [2.5, 153]],
 };
 const Z = { neck: 1, legL: 2, legR: 2, shoeL: 3, shoeR: 3, body: 5, handL: 6, handR: 6, armL: 7, armR: 7, cuffL: 8, cuffR: 8, padL: 9, padR: 9, skirt: 4, collar: 10, ear: 11, head: 12, hat: 13, brim: 14, held: 15 };
+const SOFT = new Set(['smoke', 'fire', 'smokeFront', 'glow', 'jet']); // glow and smoke: never outlined
+Object.assign(Z, { pad: 1, smoke: 2, fire: 3, rocket: 4, smokeFront: 5 });
 const mir = pts => pts.map(([x, y]) => [-x, y]);
 const both = right => [...right, ...mir(right).reverse()];
 const inside = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [d, e] = pts[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
@@ -32,7 +34,7 @@ const inside = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 
 const BODIES = { big: { head: 1, torso: 1, leg: 1 }, mid: { head: .86, torso: 1.06, leg: 1.30 }, tall: { head: .70, torso: 1.14, leg: 1.66 } };
 let body = BODIES.mid; // chosen 2026-12-19
 const setBody = n => { body = BODIES[n]; };
-const HEADISH = new Set(['head', 'ear', 'hat', 'brim']);
+const HEADISH = new Set(['head', 'ear', 'hat', 'brim', 'hood', 'helm', 'furr', 'lens', 'visor', 'bow']);
 const warp = (part, [x, y]) => { if (HEADISH.has([].concat(part)[0])) return [x * body.head, 63 + (y - 63) * body.head];
   const hip = 68 + 36 * body.torso; if (y <= 68) return [x, y]; if (y <= 104) return [x, 68 + (y - 68) * body.torso]; const ankle = hip + 35 * body.leg; return [x, y <= 139 ? hip + (y - 104) * body.leg : ankle + y - 139]; };
 const warpAll = (part, pts) => pts.map(p => warp(part, p));
@@ -48,6 +50,8 @@ class Fig {
     this.each(pts, (x, y, X, Y) => { const [a, b] = rows[y], u = (x - a + .5) / (b - a + 1), v = (Y - y0) / (y1 - y0), w = Math.sin(v * 5 + (o.seed || 0)) * .05;
       const lit = (o.lit ?? .24) - v * .10 + w, sh = (o.sh ?? .80) - v * .16 + w; let t = u < lit ? 1 : u > sh + .14 ? 3.6 : u > sh ? 3 : 2; if (o.flat) t = o.flat;
       this.p[y * W + x] = { part, r, t: Math.round(t) }; }); return this; }
+  /** Open a window (visor, hood) so the layer below shows through. */
+  cut(parts, pts) { pts = warpAll(parts, pts); const s = new Set([].concat(parts)); this.each(pts, (x, y) => { const q = this.at(x, y); if (q && s.has(q.part)) this.p[y * W + x] = null; }); return this; }
   /** Recolour (keeping light) and/or shift light inside pts, only over `parts`. */
   on(parts, pts, { r, d = 0, t } = {}) { pts = warpAll(parts, pts); const s = new Set([].concat(parts)); this.each(pts, (x, y) => { const q = this.at(x, y); if (q && s.has(q.part)) { if (r) q.r = r; q.t = Math.max(0, Math.min(4, t ?? q.t + d)); } }); return this; }
   dot(x, y, r, t = 2, parts) { [x, y] = warp(parts || (this.face ? 'head' : 'body'), [x, y]); return this.raw(x, y, r, t, parts); }
@@ -58,8 +62,8 @@ class Fig {
   rgba() { const o = Buffer.alloc(W * H * 4), put = (x, y, c) => { const i = (y * W + x) * 4; o[i] = c[0]; o[i + 1] = c[1]; o[i + 2] = c[2]; o[i + 3] = 255; };
     const N4 = [[-1, 0], [1, 0], [0, -1], [0, 1]], RING = []; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (u * u + v * v <= 2 && (u || v)) RING.push([u, v]);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = this.at(x, y);
-      if (!q) { if (RING.some(([u, v]) => this.at(x + u, y + v))) put(x, y, INK); continue; }
-      const over = N4.some(([u, v]) => { const n = this.at(x + u, y + v); return n && n.part !== q.part && Z[n.part] > Z[q.part]; });
+      if (!q) { if (RING.some(([u, v]) => { const n = this.at(x + u, y + v); return n && !SOFT.has(n.part); })) put(x, y, INK); continue; }
+      const over = N4.some(([u, v]) => { const n = this.at(x + u, y + v); return n && n.part !== q.part && !SOFT.has(n.part) && Z[n.part] > Z[q.part]; });
       put(x, y, over ? mix(q.r[4], INK, .55) : q.r[q.t]); } return o; }
 }
 
@@ -74,13 +78,14 @@ function head(f, o = {}) { f.face = true; const hair = ramp(o.hair || '#7A5548 #
   f.on('head', [[-24, 10], [24, 10], [24, 41], [21.5, 43], [20, 36], [18, 32], [9, 31], [-13, 31], [-18.5, 33], [-20, 37], [-21.5, 43], [-24, 41]], { r: hair });
   f.on('head', [[-13, 21], [-4, 19], [-2, 22], [-10, 25], [-15, 28]], { t: 1 });
   f.on('head', [[10, 17], [24, 20], [24, 42], [19, 34], [13, 30]], { t: 3 });
+  if (o.calm) { f.on('head', [[-24, 10], [24, 10], [24, 34], [-24, 34]], { r: hair }); f.on('head', [[-24, 31.6], [24, 31.6], [24, 34], [-24, 34]], { r: hair, t: 3 }); }
   // Features are placed pixel by pixel (after scaling) so they stay symmetric.
   const ey = Math.round(warp('head', [0, 44])[1]), px = (x, y, r, t) => f.raw(x, y, r, t, ['head']), K = [INK, INK, INK, INK, INK], Wt = ramp('#FFFFFF');
   for (const x0 of [-11, 8]) { for (let j = -3; j <= 2; j++) for (let i = 0; i < 3; i++) px(x0 + i, ey + j, K, 2); px(x0, ey - 3, Wt, 0); px(x0, ey - 2, Wt, 0); }
   for (let i = 0; i < 5; i++) { const y = ey - 6 - (i === 1 || i === 2 || i === 3 ? 1 : 0); px(-12 + i, y, hair, 2); px(11 - i, y, hair, 2); }
-  for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) { px(-15 + i, ey + 4 + j, ramp('#F0A07C'), 2); px(12 + i, ey + 4 + j, ramp('#E58F6C'), 2); }
+  if (!o.calm) for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) { px(-15 + i, ey + 4 + j, ramp('#F0A07C'), 2); px(12 + i, ey + 4 + j, ramp('#E58F6C'), 2); }
   px(-1, ey + 3, SKIN, 3); px(0, ey + 3, SKIN, 3); px(0, ey + 2, SKIN, 3);
-  for (let x = -3; x <= 2; x++) px(x, ey + 8, SKIN, 4); px(-4, ey + 7, SKIN, 4); px(3, ey + 7, SKIN, 4); px(-1, ey + 10, SKIN, 3); px(0, ey + 10, SKIN, 3); f.face = false; }
+  for (let x = -3; x <= 2; x++) px(x, ey + 8, SKIN, 4); if (!o.calm) { px(-4, ey + 7, SKIN, 4); px(3, ey + 7, SKIN, 4); } px(-1, ey + 10, SKIN, 3); px(0, ey + 10, SKIN, 3); f.face = false; }
 /** Call before drawing a hat: removes hair above row y. */
 const capRow = y => Math.round(warp('head', [0, y])[1]) + OY;
 const capHair = (f, y) => { for (let i = 0; i < capRow(y) * W; i++) if (f.p[i] && f.p[i].part === 'head') f.p[i] = null; };
@@ -104,4 +109,5 @@ const shoes = (f, kind, r, sole) => each2((s, m) => { const S = R('shoe', s);
   if (kind === 'boot') { f.on(S, m([[2, 128], [20, 128], [20, 130.4], [2, 130.4]]), { d: -1 }); f.line(S, m([[2.6, 131], [18, 131]]), null, 1); f.line(S, m([[3, 143], [12, 140], [18, 143]]), null, 2); f.line(S, m([[4, 147], [13, 143.5], [20, 146]]), null, 2); f.on(S, m([[12, 146], [20, 147], [21, 149], [13, 149]]), { d: -1 }); f.line(S, m([[3, 137], [17, 136]]), null, 1); }
   if (kind === 'sneaker') { f.line(S, m([[6, 142], [13, 141]]), null, 2); f.line(S, m([[7, 144.5], [15, 143.5]]), null, 2); f.line(S, m([[9, 147], [17, 146]]), null, 2); f.line(S, m([[15, 150], [23, 149]]), null, 1); }
   if (kind === 'plain') f.on(S, m([[12, 143], [18, 144], [20, 147], [13, 147]]), { d: -1 }); });
-module.exports = { setBody, BODIES, capRow, capHair, W, H, CX, OY, ramp, SKIN, INK, BASE, Fig, head, neck, skinArms, hand, sleeve, legsBase, pants, shoes, both, mir, each2, R, Z };
+const HEAD2 = { hair: '#57504E #443C3B #332C2D #241F22 #17141A', calm: true }; // cropped dark hair, level mouth
+module.exports = { HEAD2, setBody, BODIES, capRow, capHair, W, H, CX, OY, ramp, SKIN, INK, BASE, Fig, head, neck, skinArms, hand, sleeve, legsBase, pants, shoes, both, mir, each2, R, Z };

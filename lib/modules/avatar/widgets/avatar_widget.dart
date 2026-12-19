@@ -35,6 +35,9 @@ class AvatarWidget extends StatelessWidget {
   final bool showBackground;
   final bool showGroundAccessory;
 
+  /// Figure height as a share of the badge (see the note in build).
+  static const double figureScale = 0.735;
+
   const AvatarWidget({
     super.key,
     required this.state,
@@ -64,7 +67,7 @@ class AvatarWidget extends StatelessWidget {
         // whole figure -- still comfortably inside the badge (~84% of its
         // height, ~62% of its width even with an item equipped) so nothing
         // clips against the rounded corners.
-        size: size * 0.735,
+        size: size * figureScale,
         animated: animated,
         state: PixelAvatarState(
           headId: state.headId,

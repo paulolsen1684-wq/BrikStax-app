@@ -16,6 +16,8 @@
 import 'package:flutter/material.dart';
 import '../data/pixel_cosmetics.dart';
 import '../models/avatar_state.dart';
+import 'avatar_widget.dart';
+import 'base_avatar_figure.dart';
 
 /// Resolves the equipped item to its cosmetic entry, or null if nothing's
 /// equipped. Every pixel item renders as a Den floor object this way (none
@@ -95,14 +97,12 @@ class DenLayoutTuning {
 
 /// The equipped item's box in the Den scene, positioned against the
 /// shelf/table in the background art independent of avatarSize -- resizing
-/// the figure doesn't drag the item along with it. [frame] is accepted for
-/// call-site compatibility with the old sprite-animation cadence
-/// (den_scene.dart's _accFrame) but unused: pixel items are single static
-/// images, no per-frame animation exists for this catalog yet.
+/// the figure doesn't drag the item along with it. Old-art items are a single
+/// still here; redrawn ones (dev mode) animate when [animated] is true.
 Widget groundAccessoryWidget({
   required PixelCosmetic accessory,
   required double pxd,
-  int frame = 0,
+  bool animated = false,
 }) {
   final baseLeft = pxd * 30, baseTop = pxd * 30;
   final baseW = pxd * 19.5, baseH = pxd * 16.5;
@@ -112,6 +112,19 @@ Widget groundAccessoryWidget({
   final offsetY = DenLayoutTuning.itemOffsetY ?? _denItemOffsetY;
 
   final w = baseW * scale, h = baseH * scale;
+
+  // Redrawn art: same centre and floor line, at the figure's own pixel size.
+  final redraw = BaseAvatarFigure.groundItem(accessory.id, animated: animated);
+  if (redraw != null) {
+    final cell = BaseAvatarFigure.cellFor(
+        denAvatarRect(pxd).size * AvatarWidget.figureScale) * scale;
+    final rw = redraw.size.width * cell, rh = redraw.size.height * cell;
+    return Positioned(
+      left: baseLeft + baseW / 2 - rw / 2 + offsetX * pxd,
+      top: baseTop + (baseH + h) / 2 - rh + offsetY * pxd,
+      width: rw, height: rh, child: redraw.child,
+    );
+  }
   return Positioned(
     left: baseLeft - (w - baseW) / 2 + offsetX * pxd,
     top:  baseTop  - (h - baseH) / 2 + offsetY * pxd,

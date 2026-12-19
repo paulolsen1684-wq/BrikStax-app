@@ -516,7 +516,7 @@ const List<PixelCosmetic> allPixelCosmetics = [
   // SecretItemCodes.byCode (secret_item_service.dart) -- not done yet,
   // deliberately, since the reveal timing is the point.
   PixelCosmetic(
-    id: 'px_item_secretshuttle', name: 'Space Shuttle', slot: PixelSlot.item,
+    id: 'px_item_secretshuttle', name: 'Rocket', slot: PixelSlot.item,
     rarity: PixelRarity.legendary, isSecret: true,
     description: "Docked quietly in orbit, waiting for someone to notice it.",
     assetPath: 'assets/avatar_pixel/items/secret_shuttle_f1.png',
