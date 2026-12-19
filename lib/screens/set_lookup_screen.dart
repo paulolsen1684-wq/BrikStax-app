@@ -10,7 +10,7 @@
 // "discovery" reward idea: looking up an unowned set is the exact action
 // that idea was designed around, achievement hook not wired yet.
 //
-// Self-contained, no new packages (mirrors deal_check_screen.dart's style).
+// Self-contained, no new packages.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';

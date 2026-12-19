@@ -895,36 +895,10 @@ class _NewsCard extends StatelessWidget {
 }
 
 // ── Avatar section ────────────────────────────────────────────────────────────
-class _AvatarSection extends StatefulWidget {
+class _AvatarSection extends StatelessWidget {
   const _AvatarSection();
-  @override State<_AvatarSection> createState() => _AvatarSectionState();
-}
-
-class _AvatarSectionState extends State<_AvatarSection> {
-  @override
-  void initState() {
-    super.initState();
-    AchievementService.instance.addListener(_onAchievementChange);
-  }
 
   @override
-  void dispose() {
-    AchievementService.instance.removeListener(_onAchievementChange);
-    super.dispose();
-  }
-
-  void _onAchievementChange() {
-    final pending = AchievementService.instance.pendingUnlocks;
-    if (pending.isEmpty || !mounted) return;
-    final id = pending.first;
-    AchievementService.instance.dismissUnlock(id);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      AchievementPopup.show(
-          context, id, AchievementService.instance.state);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const MinifigPreviewCard();
+  Widget build(BuildContext context) =>
+      const RewardPopupHost(child: MinifigPreviewCard());
 }

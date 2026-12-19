@@ -172,6 +172,3 @@ class _Cutouts {
     return true;
   }
 }
-
-@visibleForTesting
-Future<ui.Image> debugKnockOut(ui.Image src) => _Cutouts._cut(src);

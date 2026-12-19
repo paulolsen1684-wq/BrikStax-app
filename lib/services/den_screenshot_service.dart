@@ -46,28 +46,4 @@ class DenScreenshotService {
       return null;
     }
   }
-
-  /// Get the path to the cached den screenshot, if it exists.
-  /// Returns null if no cached screenshot is available.
-  Future<String?> getCachedDenPath() async {
-    try {
-      final cacheDir = await getTemporaryDirectory();
-      final file = File('${cacheDir.path}/$_cachedFileName');
-      if (await file.exists()) {
-        return file.path;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  /// Clear the cached den screenshot.
-  Future<void> clearCache() async {
-    try {
-      final cacheDir = await getTemporaryDirectory();
-      final file = File('${cacheDir.path}/$_cachedFileName');
-      if (await file.exists()) {
-        await file.delete();
-      }
-    } catch (_) {}
-  }
 }

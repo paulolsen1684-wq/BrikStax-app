@@ -475,7 +475,7 @@ class _DenPainter extends CustomPainter {
 
     // Badges, trophy shelf, trophies, and the legendary_all diamond used to
     // draw here as blocky pixel-grid shapes, then briefly as real PNG art
-    // (den_hud.dart's denHudWidgets, spliced into this scene's Stack) --
+    // spliced into this scene's Stack --
     // removed entirely 2026-08-25 rather than kept in either form: even the
     // real-art version still read as a pixel-art sticker pasted in front of
     // the avatar/scene rather than part of it, and there's no other style

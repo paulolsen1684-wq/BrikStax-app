@@ -96,10 +96,6 @@ dev_dependencies:
 
 flutter:
   assets:
-    - assets/avatar/hats/
-    - assets/avatar/heads/
-    - assets/avatar/outfits/
-    - assets/avatar/items/
     - assets/avatar/dens/
     - assets/avatar_base/
     - assets/avatar_pixel/heads/
@@ -107,7 +103,6 @@ flutter:
     - assets/avatar_pixel/torsos/
     - assets/avatar_pixel/legs/
     - assets/avatar_pixel/items/
-    - assets/den_hud/
     - assets/brand/
     - assets/blocks/
     - assets/chestani/

@@ -123,10 +123,6 @@ class ThemeService extends ChangeNotifier {
     );
   }
  
-  ThemeData get lightTheme => buildTheme(
-      BrikColors.forTheme(_theme).isDark ? BrikTheme.classic : _theme);
-  ThemeData get darkTheme  => buildTheme(
-      BrikColors.forTheme(_theme).isDark ? _theme : BrikTheme.darkBrick);
   ThemeData get activeTheme => buildTheme(_theme);
  
   /// Themes shown in the picker. The Concept 2 `slate` palette is a

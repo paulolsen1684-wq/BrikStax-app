@@ -316,16 +316,6 @@ class LegoSet {
     return (market - basis) / basis * 100;
   }
 
-  double? get vsRetail {
-    if (paid == null || retail == null) return null;
-    return paid! - retail!;
-  }
-
-  double? get sealedPremium {
-    if (ebaySealed == null || ebayOpen == null) return null;
-    return ebaySealed! - ebayOpen!;
-  }
-
   /// Trend % from first to last price point
   double? get trendPct {
     final ph = status == 'sealed' ? phSealed : phOpen;
@@ -341,8 +331,6 @@ class LegoSet {
     if (ebayFetchedAt == null) return true;
     return DateTime.now().difference(ebayFetchedAt!).inDays >= K.ebayStaleAfterDays;
   }
-
-  Color get themeColorValue => themeColor(theme);
 
   /// Months elapsed since this set retired, or null if we don't have a
   /// retirement date (never fetched from BrickSet) or it hasn't retired yet.

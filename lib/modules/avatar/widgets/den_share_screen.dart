@@ -693,8 +693,7 @@ class DenPainter extends CustomPainter {
     }
 
     // Badges, trophy shelf, trophies, and the legendary_all diamond used to
-    // draw here, then briefly as real PNG art (den_hud.dart's
-    // denHudWidgets) -- removed entirely 2026-08-25, same reasoning and
+    // draw here, then briefly as real PNG art -- removed entirely 2026-08-25, same reasoning and
     // same day as den_scene.dart's matching removal: the real-art version
     // still read as a pixel-art sticker pasted in front of the scene, and
     // there's no other style of this art to use instead. _denTopTrophies

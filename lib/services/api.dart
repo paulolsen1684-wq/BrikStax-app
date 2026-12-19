@@ -30,55 +30,6 @@ class Api {
 
   // ── Rebrickable ────────────────────────────────────────────────────────────
 
-  /// Look up a set by EAN/UPC barcode via BrickSet directly
-  Future<Map<String, dynamic>?> fetchSetByBarcode(String barcode) async {
-    // Try BrickSet EAN lookup via Worker proxy
-    final params = jsonEncode({'EAN': barcode, 'pageSize': 1});
-    final bsUrl  = 'https://brickset.com/api/v3.asmx/getSets'
-        '?apiKey=${Uri.encodeComponent(K.bsKey)}'
-        '&userHash='
-        '&params=${Uri.encodeComponent(params)}';
-
-    String? setNum = await _brickSetEanLookup(bsUrl);
-
-    // If not found, try with leading zero stripped (UPC vs EAN)
-    if (setNum == null && barcode.length == 12) {
-      final ean13 = '0$barcode';
-      final bsUrl2 = 'https://brickset.com/api/v3.asmx/getSets'
-          '?apiKey=${Uri.encodeComponent(K.bsKey)}'
-          '&userHash='
-          '&params=${Uri.encodeComponent(jsonEncode({'EAN': ean13, 'pageSize': 1}))}';
-      setNum = await _brickSetEanLookup(bsUrl2);
-    }
-
-    if (setNum == null) return null;
-
-    // Got the set number — fetch full details from Rebrickable
-    return await fetchSet(setNum);
-  }
-
-  Future<String?> _brickSetEanLookup(String bsUrl) async {
-    try {
-      final r = await _client
-          .get(Uri.parse(bsUrl))
-          .timeout(const Duration(seconds: 14));
-      if (r.statusCode != 200) return null;
-      final body = r.body;
-      final ji   = body.indexOf('{');
-      if (ji < 0) return null;
-      final d    = jsonDecode(body.substring(ji)) as Map<String, dynamic>;
-      if (d['status'] != 'success') return null;
-      final sets = d['sets'] as List?;
-      if (sets == null || sets.isEmpty) return null;
-      final s = sets[0] as Map<String, dynamic>;
-      final num = (s['number'] as String? ?? '')
-          .replaceAll(RegExp(r'-\d+$'), '');
-      return num.isNotEmpty ? num : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// Full set details including image, pieces, year, theme_id
   Future<Map<String, dynamic>?> fetchSet(String num) async {
     final sn = num.contains('-') ? num : '$num-1';
@@ -227,27 +178,6 @@ class Api {
   // ── Rebrickable minifigs ───────────────────────────────────────────────────
   // Catalog/identity data only -- free, embedded key, no gating needed
   // (unlike fetchMinifigValue below, which is scarce and Worker-proxied).
-
-  /// Single minifig lookup by Rebrickable's own fig_num (e.g. "fig-000001"
-  /// -- NOT BrickLink's "sw0001"-style scheme; the two catalogs use
-  /// different identifiers for the same physical minifig). Same
-  /// null-on-failure shape as fetchSet.
-  ///
-  /// figNum is encoded before reaching Uri.parse -- previously interpolated
-  /// raw, which meant a stray space/'#'/'?' in the id would either throw
-  /// (uncaught, since Uri.parse runs as an argument expression BEFORE _get's
-  /// own try/catch is ever entered -- Dart evaluates call arguments first)
-  /// or silently truncate the path. Not actually reachable from the search
-  /// screen below (users no longer type a fig_num by hand there), but this
-  /// method is still public API surface -- fixed regardless of what
-  /// currently calls it.
-  Future<Map<String, dynamic>?> fetchMinifig(String figNum) async {
-    final encoded = Uri.encodeComponent(figNum);
-    return await _get(
-      Uri.parse('https://rebrickable.com/api/v3/lego/minifigs/$encoded/'),
-      headers: {'Authorization': 'key ${K.rbKey}'},
-    );
-  }
 
   /// Every minifig that comes in a given set. Paginated like
   /// fetchUserCollection, though sets rarely have more than a handful.
@@ -588,20 +518,6 @@ class Api {
       rethrow;
     } catch (_) {
       throw ApiException('network_error');
-    }
-  }
-
-  // ── Check Worker cache without triggering a fetch ──────────────────────────
-  // Useful for showing stale indicators in the UI without spending quota.
-  Future<Map<String, dynamic>?> checkEbayCache(String num, String condition) async {
-    try {
-      final r = await _client.get(
-        Uri.parse('${K.workerUrl}ebay?num=$num&condition=$condition'),
-      ).timeout(const Duration(seconds: 8));
-      if (r.statusCode != 200) return null;
-      return jsonDecode(r.body) as Map<String, dynamic>;
-    } catch (_) {
-      return null;
     }
   }
 

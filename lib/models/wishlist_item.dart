@@ -57,13 +57,6 @@ class WishlistItem {
     return p;
   }
 
-  /// Dollars still needed to fall to reach target (>=0), or null.
-  double? get amountAboveTarget {
-    if (targetPrice == null || currentPrice == null) return null;
-    final diff = currentPrice! - targetPrice!;
-    return diff < 0 ? 0 : diff;
-  }
-
   /// % discount off retail at the current price.
   int? get percentOffRetail {
     if (retailPrice == null || currentPrice == null || retailPrice == 0) {

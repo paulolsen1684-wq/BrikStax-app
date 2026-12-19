@@ -80,22 +80,6 @@ class Storage {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<void> saveAll(List<LegoSet> sets) async {
-    final d = await db;
-    final batch = d.batch();
-    for (final s in sets) {
-      batch.insert('sets', {
-        'id':         s.id,
-        'num':        s.num,
-        'name':       s.name,
-        'theme':      s.theme,
-        'data':       jsonEncode(s.toJson()),
-        'updated_at': DateTime.now().millisecondsSinceEpoch,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await batch.commit(noResult: true);
-  }
-
   Future<void> delete(String id) async {
     final d = await db;
     await d.delete('sets', where: 'id = ?', whereArgs: [id]);
@@ -113,11 +97,6 @@ class Storage {
     final d = await db;
     await d.insert('prefs', {'key': key, 'value': value},
         conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  Future<void> deletePref(String key) async {
-    final d = await db;
-    await d.delete('prefs', where: 'key = ?', whereArgs: [key]);
   }
 
   // ── Theme cache ────────────────────────────────────────────────────────────

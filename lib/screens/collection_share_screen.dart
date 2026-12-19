@@ -301,8 +301,8 @@ class _PillToggle extends StatelessWidget {
   }
 }
 
-// ── The composed share card (fixed BT.* colors, same rule den_share_card.dart
-//    documents -- always looks the same regardless of the app's theme) ────────
+// ── The composed share card (fixed BT.* colors -- always looks the same
+//    regardless of the app's theme) ────────
 class _CollectionShareCard extends StatelessWidget {
   final _ShareScope scope;
   final bool showDollars;

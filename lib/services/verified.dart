@@ -20,14 +20,6 @@ const bool kScannerLive = true;
 bool get manualEntryDefaultVerified => !kScannerLive;
 
 extension VerifiedCounts on Iterable<LegoSet> {
-  /// Count of verified sets (respecting qty).
-  int get verifiedCount =>
-      where((s) => s.verified).fold(0, (sum, s) => sum + s.qty);
-
-  /// Count of unverified sets (respecting qty).
-  int get unverifiedCount =>
-      where((s) => !s.verified).fold(0, (sum, s) => sum + s.qty);
-
   /// Verified sets matching any of the given theme/subtheme substrings.
   int verifiedThemeCount(List<String> needles) => where((s) {
         if (!s.verified) return false;

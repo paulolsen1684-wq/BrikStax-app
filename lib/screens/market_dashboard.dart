@@ -87,7 +87,7 @@ class MarketDashboard extends StatelessWidget {
       const gap = SizedBox(height: BrikSpace.md);
       return ColoredBox(
         color: bt.surface,
-        child: _AchievementPopupHost(
+        child: RewardPopupHost(
           child: SafeArea(
             bottom: false,
             child: ListView(
@@ -569,40 +569,4 @@ class _EmptyState extends StatelessWidget {
       ]),
     );
   }
-}
-
-// ── Achievement unlock popups (same behavior as the classic dashboard's
-//    _AvatarSection, which this screen doesn't include) ─────────────────────
-class _AchievementPopupHost extends StatefulWidget {
-  final Widget child;
-  const _AchievementPopupHost({required this.child});
-  @override State<_AchievementPopupHost> createState() => _HostState();
-}
-
-class _HostState extends State<_AchievementPopupHost> {
-  @override
-  void initState() {
-    super.initState();
-    AchievementService.instance.addListener(_onChange);
-  }
-
-  @override
-  void dispose() {
-    AchievementService.instance.removeListener(_onChange);
-    super.dispose();
-  }
-
-  void _onChange() {
-    final pending = AchievementService.instance.pendingUnlocks;
-    if (pending.isEmpty || !mounted) return;
-    final id = pending.first;
-    AchievementService.instance.dismissUnlock(id);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      AchievementPopup.show(context, id, AchievementService.instance.state);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

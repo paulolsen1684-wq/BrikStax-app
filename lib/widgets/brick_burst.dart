@@ -2,8 +2,7 @@
 //
 // Shared "brick burst" celebration effect -- small rotating pixel-bricks
 // bursting outward from center with a fade-out, intensity/color tunable.
-// Originally private to deal_check_screen.dart (Deal Check's OK/Decent/Great
-// result reveal); extracted so loot_roll_widget.dart (rarer cosmetic
+// Shared so loot_roll_widget.dart (rarer cosmetic
 // reveals) and set_added_celebration.dart (new: celebrating adding a set,
 // scaled by its value) can reuse the same particle effect instead of each
 // hand-rolling their own painter.
@@ -69,9 +68,8 @@ class BrickBurstPainter extends CustomPainter {
 /// Self-contained one-shot burst: owns its own controller, plays forward
 /// once on mount, calls [onComplete] when finished. For call sites that
 /// just want "play a burst here" without wiring their own
-/// AnimationController -- deal_check_screen.dart still drives
-/// BrickBurstPainter off its own shared controller directly, since it syncs
-/// the burst with other reveal effects (text pop-in) on the same timeline.
+/// AnimationController. To sync the burst with other effects, drive
+/// BrickBurstPainter from your own controller instead.
 class BrickBurstOverlay extends StatefulWidget {
   final Color color;
   final double intensity;

@@ -12,11 +12,9 @@ class BT {
   static const cream3   = Color(0xFFDDD8CE);
   static const white    = Color(0xFFFFFFFF);
   static const yellow   = Color(0xFFFFCB00);
-  static const yellow2  = Color(0xFFFFD740);
   static const yellow3  = Color(0xFFE6B800);
   static const yellowBg = Color(0xFFFFFBEA);
   static const ink      = Color(0xFF0A0907);
-  static const ink2     = Color(0xFF1C1810);
   static const red      = Color(0xFFE3000B);
   static const redBg    = Color(0xFFFEEEF0);
   static const green    = Color(0xFF00A850);
@@ -35,7 +33,6 @@ class BT {
 
   static const shadow   = [BoxShadow(color: ink, offset: Offset(3, 3))];
   static const shadowSm = [BoxShadow(color: ink, offset: Offset(2, 2))];
-  static const shadowLg = [BoxShadow(color: ink, offset: Offset(5, 5))];
 
   static TextStyle display({double size = 24, Color color = ink}) =>
       GoogleFonts.bebasNeue(fontSize: size, color: color, letterSpacing: size * .04);

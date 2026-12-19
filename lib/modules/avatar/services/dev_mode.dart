@@ -101,8 +101,4 @@ class DevMode {
           svc.state.copyWith(unlockedIds: AvatarState.defaults.unlockedIds));
     }
   }
-
-  String get statusMessage => _on
-      ? '🔓 Dev mode ON — cosmetics, themes & scanner unlocked'
-      : '🔒 Dev mode OFF — reset to defaults';
 }

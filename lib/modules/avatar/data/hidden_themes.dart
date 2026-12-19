@@ -49,8 +49,6 @@ class HiddenTheme {
     required this.needles,
     required this.tiers,
   });
-
-  int get maxRequired => tiers.isEmpty ? 0 : tiers.last.required;
 }
 
 class HiddenThemes {

@@ -103,7 +103,8 @@ class LootService extends ChangeNotifier {
 
   Database? _db;
   DailyStreak _streak = DailyStreak.empty;
-  final Set<String> _unlockedBundles = {};
+  final Set<String> _unlockedBundles = {}; // condition met
+  final Set<String> _grantedBundles = {};  // pieces actually handed over
   int _briks = 0;
   final _rng = Random.secure();
 
@@ -150,8 +151,16 @@ class LootService extends ChangeNotifier {
     return _streak;
   }
 
-  Set<String> get unlockedBundles => Set.unmodifiable(_unlockedBundles);
   int get briks => _briks;
+
+  /// Earned bundles whose pieces haven't been handed over yet. Anything
+  /// earned before 2026-12-19 lands here too: the popup that grants the
+  /// pieces was never opened by anything, so those were recorded but never
+  /// given out.
+  List<CosmeticBundle> get pendingBundles => [
+    for (final b in AllBundles.all)
+      if (_unlockedBundles.contains(b.id) && !_grantedBundles.contains(b.id)) b,
+  ];
 
   // ── Briks economy table ────────────────────────────────────────────────
   // Dupe payout = full rarity value. Guaranteed roll cost = same number,
@@ -282,6 +291,12 @@ class LootService extends ChangeNotifier {
         final data = jsonDecode(bRows.first['data'] as String) as List;
         _unlockedBundles.addAll(data.cast<String>());
       }
+      // Row 2 of the same table, so no schema change was needed.
+      final gRows = await db.query('bundle_state', where: 'id = 2');
+      if (gRows.isNotEmpty) {
+        final data = jsonDecode(gRows.first['data'] as String) as List;
+        _grantedBundles.addAll(data.cast<String>());
+      }
       final wRows = await db.query('wallet', where: 'id = 1');
       if (wRows.isNotEmpty) {
         _briks = wRows.first['briks'] as int;
@@ -312,6 +327,9 @@ class LootService extends ChangeNotifier {
       final db = await _database;
       await db.insert('bundle_state',
           {'id': 1, 'data': jsonEncode(_unlockedBundles.toList())},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      await db.insert('bundle_state',
+          {'id': 2, 'data': jsonEncode(_grantedBundles.toList())},
           conflictAlgorithm: ConflictAlgorithm.replace);
     } catch (_) {}
     notifyListeners();
@@ -596,9 +614,11 @@ class LootService extends ChangeNotifier {
   }
 
   // ── Equip a full bundle ──────────────────────────────────────────────────
+  // Both grant paths claim the id in _grantedBundles before their first
+  // await, so a bundle can only ever pay out once.
   Future<void> equipBundle(String bundleId) async {
     final bundle = AllBundles.byId[bundleId];
-    if (bundle == null) return;
+    if (bundle == null || !_grantedBundles.add(bundleId)) return;
 
     final svc   = AchievementService.instance;
     var   state = svc.state;
@@ -636,13 +656,14 @@ class LootService extends ChangeNotifier {
     }
 
     await svc.updateState(state);
+    await _saveBundles();
     if (earned > 0) await addBriks(earned);
   }
 
   // ── Unlock bundle pieces only (no equip) ─────────────────────────────────
   Future<void> unlockBundle(String bundleId) async {
     final bundle = AllBundles.byId[bundleId];
-    if (bundle == null) return;
+    if (bundle == null || !_grantedBundles.add(bundleId)) return;
 
     final svc   = AchievementService.instance;
     final state = svc.state;
@@ -652,13 +673,7 @@ class LootService extends ChangeNotifier {
       earned += unlockOrDupePayout(id, newUnlocked);
     }
     await svc.updateState(state.copyWith(unlockedIds: newUnlocked));
+    await _saveBundles();
     if (earned > 0) await addBriks(earned);
-  }
-
-  // ── DEV ONLY — remove before release ─────────────────────────────────────
-  Future<void> debugUnlockAll() async {
-    final svc    = AchievementService.instance;
-    final allIds = _rewardPool.map((c) => c.id).toSet();
-    await svc.updateState(svc.state.copyWith(unlockedIds: allIds));
   }
 }

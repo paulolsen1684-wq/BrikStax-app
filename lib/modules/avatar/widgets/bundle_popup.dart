@@ -9,8 +9,10 @@ import '../data/pixel_cosmetics.dart' as pixel;
 import '../data/background_cosmetics.dart' as bg;
 import '../models/bundle.dart';
 import '../models/avatar_state.dart';
+import '../services/dev_mode.dart';
 import '../services/loot_service.dart';
 import 'avatar_widget.dart';
+import 'base_avatar_figure.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
 
@@ -44,6 +46,15 @@ class _BundlePopupState extends State<BundlePopup>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
   late Animation<double>   _scale;
+  bool _busy = false;
+
+  // Ignores a second tap, which would close the screen underneath too.
+  Future<void> _take(Future<void> Function(String) grant) async {
+    if (_busy) return;
+    _busy = true;
+    await grant(widget.bundle.id);
+    if (mounted) widget.onDismiss();
+  }
 
   @override
   void initState() {
@@ -63,8 +74,11 @@ class _BundlePopupState extends State<BundlePopup>
   // AvatarState (no head/torso/legs) rather than the player's real
   // equipped state, same as before -- this is meant to preview ONLY the
   // bundle's own pieces, not blend with whatever's currently worn.
+  // The redrawn avatar (dev mode) needs a body to dress, so it starts from
+  // the plain starter figure.
   AvatarState _bundlePreview() {
-    var state = const AvatarState();
+    var state = DevMode.instance.isOn
+        ? AvatarState.defaults : const AvatarState();
     for (final id in widget.bundle.cosmeticIds) {
       final sc = bg.backgroundCosmeticsById[id];
       if (sc != null) {
@@ -153,7 +167,8 @@ class _BundlePopupState extends State<BundlePopup>
                   ...bundle.cosmeticIds.map((id) {
                     final sc = bg.backgroundCosmeticsById[id];
                     final pc = pixel.pixelCosmeticsById[id];
-                    final name  = sc?.name  ?? pc?.name;
+                    final name  = BaseAvatarFigure.nameFor(id) ??
+                        sc?.name ?? pc?.name;
                     final color = sc?.rarity.color ?? pc?.rarity.color;
                     final label = sc?.rarity.label ?? pc?.rarity.label;
                     if (name == null) return const SizedBox();
@@ -168,8 +183,9 @@ class _BundlePopupState extends State<BundlePopup>
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(name, style: BT.body(size: 12)),
-                        const Spacer(),
+                        Expanded(child: Text(name,
+                            style: BT.body(size: 12, color: bt.tx))),
+                        const SizedBox(width: 8),
                         Text(label ?? '',
                             style: BT.mono(size: 8,
                                 color: color ?? BT.tx3)),
@@ -185,10 +201,7 @@ class _BundlePopupState extends State<BundlePopup>
             Row(children: [
               Expanded(
                 child: GestureDetector(
-                  onTap: () async {
-                    await LootService.instance.unlockBundle(bundle.id);
-                    widget.onDismiss();
-                  },
+                  onTap: () => _take(LootService.instance.unlockBundle),
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(vertical: 12),
@@ -209,10 +222,7 @@ class _BundlePopupState extends State<BundlePopup>
               const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
-                  onTap: () async {
-                    await LootService.instance.equipBundle(bundle.id);
-                    widget.onDismiss();
-                  },
+                  onTap: () => _take(LootService.instance.equipBundle),
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(vertical: 12),

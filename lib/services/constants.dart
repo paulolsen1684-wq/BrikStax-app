@@ -37,11 +37,8 @@ class K {
   // exactly the opposite of eBay's staleness driving an automatic refresh.
   static const minifigValueStaleAfterDays = 30;
   static const rbThemeCacheTtlDays  = 30;      // theme names rarely change
-  static const priceHistoryMaxPoints= 52;      // ~1 year of weekly fetches
 
   // Storage keys
   static const dbName       = 'brickledger.db';
   static const prefEbayQuota= 'ebay_quota_v1';
-  static const prefTheme    = 'app_theme_v1';
-  static const prefRbToken  = 'rb_user_token';
 }

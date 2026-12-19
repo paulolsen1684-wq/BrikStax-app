@@ -36,12 +36,10 @@ class CollectionProvider extends ChangeNotifier {
   // ── Aggregates ─────────────────────────────────────────────────────────────
   int    get count          => _sets.length;
   int    get sealedCount    => _sets.where((s) => s.status == 'sealed').length;
-  int    get legoStoreCount => _sets.where((s) => s.purchaseSource.earnsInsiderPoints).length;
   // Dollar totals count every copy (paid/retail/ebayAvg are per copy). The
   // set counts above are distinct sets on purpose.
   double get totalPaid      => _sets.fold(0, (a, s) => a + (s.paid ?? 0) * s.qty);
   double get totalEffective => _sets.fold(0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0) * s.qty);
-  double get totalRetail    => _sets.fold(0, (a, s) => a + (s.retail ?? 0) * s.qty);
   double get totalMarket    => _sets.fold(0, (a, s) => a + (s.ebayAvg ?? 0) * s.qty);
   double get totalInsider   => _sets.fold(0, (a, s) => a + (s.insiderPoints ?? 0) * s.qty);
   double? get portfolioRoi {
@@ -78,6 +76,13 @@ class CollectionProvider extends ChangeNotifier {
     );
   }
 
+  /// Runs after anything that can change what's been earned, and once at
+  /// launch so rewards missed by older versions are caught up.
+  void _checkRewards() {
+    AchievementService.instance.check(this);
+    LootService.instance.checkBundles(this);
+  }
+
   // ── Init ───────────────────────────────────────────────────────────────────
   Future<void> init() async {
     _loading = true;
@@ -90,6 +95,7 @@ class CollectionProvider extends ChangeNotifier {
     }
     _loading = false;
     notifyListeners();
+    _checkRewards();
   }
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
@@ -156,8 +162,7 @@ class CollectionProvider extends ChangeNotifier {
     await _storage.save(set);
     notifyListeners();
     _syncWidget();
-    AchievementService.instance.check(this);
-    LootService.instance.checkBundles(this);
+    _checkRewards();
     return set;
   }
 
@@ -168,6 +173,7 @@ class CollectionProvider extends ChangeNotifier {
     await _storage.save(updated);
     notifyListeners();
     _syncWidget();
+    _checkRewards();
   }
 
   Future<void> remove(String id) async {
@@ -207,6 +213,7 @@ class CollectionProvider extends ChangeNotifier {
     }
     onProgress?.call(missing.length, missing.length);
     notifyListeners();
+    _checkRewards(); // this fills in missing themes
     return ok;
   }
 
@@ -373,6 +380,7 @@ class CollectionProvider extends ChangeNotifier {
     _ebayState  = RefreshState.done;
     _ebayStatus = ok > 0 ? 'Updated $ok set${ok != 1 ? "s" : ""}' : 'Nothing to update';
     notifyListeners();
+    _checkRewards();
 
     await Future.delayed(const Duration(seconds: 3));
     _ebayState = RefreshState.idle;
@@ -419,6 +427,7 @@ class CollectionProvider extends ChangeNotifier {
     }
     notifyListeners();
     _syncWidget();
+    _checkRewards();
     return imported;
   }
 
@@ -449,6 +458,7 @@ class CollectionProvider extends ChangeNotifier {
     }
     notifyListeners();
     _syncWidget();
+    _checkRewards();
     return imported;
   }
 

@@ -466,8 +466,7 @@ class _CanvasPrompt extends StatelessWidget {
 }
 
 // ── The composed share card (fixed BT.* colors -- always looks the same
-//    regardless of the app's current theme, same rule den_share_card.dart
-//    documents for its own card) ─────────────────────────────────────────────
+//    regardless of the app's current theme) ─────────────────────────────────────────────
 class _SetShareCard extends StatelessWidget {
   final LegoSet set;
   final bool showDollars;

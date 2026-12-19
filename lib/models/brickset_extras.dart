@@ -35,5 +35,4 @@ class BrickSetExtras {
 
   bool get hasRating => rating != null && ratingCount > 0;
   bool get hasInstructions => instructions.isNotEmpty;
-  bool get hasExtraImages => additionalImages.isNotEmpty;
 }

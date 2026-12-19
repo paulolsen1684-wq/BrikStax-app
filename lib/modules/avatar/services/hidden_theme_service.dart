@@ -157,10 +157,4 @@ class HiddenThemeService {
     if (earned > 0) await LootService.instance.addBriks(earned);
     return newly;
   }
-
-  // DEV ONLY — reset all theme claims
-  Future<void> debugReset() async {
-    _claimed.clear();
-    await _save();
-  }
 }

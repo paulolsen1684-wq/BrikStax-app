@@ -54,15 +54,6 @@ class PartCheckService {
     return {for (final r in rows) r['part_id'] as String: r['have_qty'] as int};
   }
 
-  Future<DateTime?> lastUpdated(String setNum) async {
-    final db = await _database;
-    final rows = await db.rawQuery(
-        'SELECT MAX(updated_at) as m FROM part_check WHERE set_num = ?',
-        [_norm(setNum)]);
-    final m = rows.first['m'] as int?;
-    return m == null ? null : DateTime.fromMillisecondsSinceEpoch(m);
-  }
-
   Future<void> setHave(String setNum, String partId, int qty) async {
     final db = await _database;
     await db.insert(
@@ -80,14 +71,5 @@ class PartCheckService {
   Future<void> clear(String setNum) async {
     final db = await _database;
     await db.delete('part_check', where: 'set_num = ?', whereArgs: [_norm(setNum)]);
-  }
-
-  /// Every set number with at least one saved qty -- used by the dashboard
-  /// entry point to know whether there's anything to resume, without
-  /// loading every row for every set up front.
-  Future<Set<String>> setsWithProgress() async {
-    final db = await _database;
-    final rows = await db.rawQuery('SELECT DISTINCT set_num FROM part_check');
-    return rows.map((r) => r['set_num'] as String).toSet();
   }
 }

@@ -27,3 +27,4 @@ export 'widgets/dashboard_avatar_card.dart';
 export 'widgets/loot_roll_widget.dart';
 export 'widgets/daily_claim_screen.dart';
 export 'widgets/bundle_popup.dart';
+export 'widgets/reward_popup_host.dart';
