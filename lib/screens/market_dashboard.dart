@@ -107,7 +107,11 @@ class MarketDashboard extends StatelessWidget {
                   _MarketMovers(col: col),
                 ],
                 gap,
-                const _DailyFiveCard(),
+                // Claiming the daily brick is one of the five tasks.
+                ListenableBuilder(listenable: LootService.instance,
+                    // Not const: a const card would never redraw.
+                    // ignore: prefer_const_constructors
+                    builder: (_, __) => _DailyFiveCard()),
                 gap,
                 const _DenTeaser(),
                 gap,
@@ -247,7 +251,7 @@ class _PortfolioCard extends StatelessWidget {
           if (series.length >= 2) ...[
             const SizedBox(width: BrikSpace.md),
             SizedBox(width: 112, height: 52,
-                child: Sparkline(series, color: bt.positive)),
+                child: Sparkline(series)),
           ],
         ]),
         if (splitTotal > 0) ...[

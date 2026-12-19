@@ -660,6 +660,13 @@ class LootService extends ChangeNotifier {
     if (earned > 0) await addBriks(earned);
   }
 
+  /// Dev mode off takes every piece back, so earned bundles must be offered
+  /// again: some of their pieces can't be had any other way.
+  Future<void> resetBundleGrants() async {
+    _grantedBundles.clear();
+    await _saveBundles();
+  }
+
   // ── Unlock bundle pieces only (no equip) ─────────────────────────────────
   Future<void> unlockBundle(String bundleId) async {
     final bundle = AllBundles.byId[bundleId];

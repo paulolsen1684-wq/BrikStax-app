@@ -29,6 +29,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/lego_set.dart';
+import 'market_set_share.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../widgets/share/photo_backdrop.dart';
@@ -48,13 +49,23 @@ const _variantLabels = [
   'Product Photo', 'Product Photo — Your Photo',
 ];
 
-class SetShareScreen extends StatefulWidget {
+class SetShareScreen extends StatelessWidget {
   final LegoSet set;
   const SetShareScreen({super.key, required this.set});
-  @override State<SetShareScreen> createState() => _State();
+
+  @override
+  Widget build(BuildContext context) => context.bt.flat
+      ? MarketSetShare(set: set) // Concept 2 redesign
+      : _ClassicSetShare(set: set);
 }
 
-class _State extends State<SetShareScreen> {
+class _ClassicSetShare extends StatefulWidget {
+  final LegoSet set;
+  const _ClassicSetShare({required this.set});
+  @override State<_ClassicSetShare> createState() => _State();
+}
+
+class _State extends State<_ClassicSetShare> {
   final PageController _pageCtrl = PageController();
   final List<GlobalKey> _boundaryKeys = List.generate(4, (_) => GlobalKey());
   int _pageIndex = 0;

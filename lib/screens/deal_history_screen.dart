@@ -178,11 +178,11 @@ class _MarketDealTile extends StatelessWidget {
                 Wrap(spacing: BrikSpace.sm, runSpacing: BrikSpace.xs,
                     crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (deal.dealPrice != null)
-                    Text('\${deal.dealPrice!.toStringAsFixed(2)}',
+                    Text('\$${deal.dealPrice!.toStringAsFixed(2)}',
                         style: BrikType.num(size: 16, color: bt.tx,
                             weight: FontWeight.w700)),
                   if (deal.retailPrice != null && deal.dealPrice != null)
-                    Text('\${deal.retailPrice!.toStringAsFixed(2)}',
+                    Text('\$${deal.retailPrice!.toStringAsFixed(2)}',
                         style: BrikType.num(size: 13, color: bt.tx2,
                             weight: FontWeight.w500)
                             .copyWith(decoration: TextDecoration.lineThrough)),

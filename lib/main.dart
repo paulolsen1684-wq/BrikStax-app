@@ -176,7 +176,7 @@ class _ShellState extends State<_Shell> {
       final sets = collection.sets.where((s) => s.num == setNum).toList();
       final screen = sets.isNotEmpty
           ? SetDetailScreen(setId: sets.first.id)
-          : const DashboardScreen();
+          : SetLookupScreen(initialNum: setNum);
       Navigator.push(context, BrikPageRoute(page: screen));
     }
   }
@@ -204,7 +204,7 @@ class _ShellState extends State<_Shell> {
             final sets = collection.sets.where((s) => s.num == setNum).toList();
             screen = sets.isNotEmpty
                 ? SetDetailScreen(setId: sets.first.id)
-                : const DashboardScreen();
+                : SetLookupScreen(initialNum: setNum);
           }
           Navigator.push(context, BrikPageRoute(page: screen));
         }

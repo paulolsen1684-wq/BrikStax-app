@@ -332,6 +332,10 @@ class LegoSet {
     return DateTime.now().difference(ebayFetchedAt!).inDays >= K.ebayStaleAfterDays;
   }
 
+  /// Use this, not [retired]: Rebrickable never reports retirement, so that
+  /// flag is usually false even when BrickSet's exit date has passed.
+  bool get isRetired => retired || monthsSinceRetirement != null;
+
   /// Months elapsed since this set retired, or null if we don't have a
   /// retirement date (never fetched from BrickSet) or it hasn't retired yet.
   int? get monthsSinceRetirement {

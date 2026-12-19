@@ -69,6 +69,44 @@ class _SetImageState extends State<SetImage> {
   }
 }
 
+/// A set photo at share-card size, for painting directly. Not cached (about
+/// 2MB each): the caller owns it and must [dispose] it.
+class SetArt {
+  final ui.Image image;
+  /// The part that isn't transparent, so the model can sit on a surface.
+  final Rect bounds;
+  /// True when the backdrop is transparent, false for a full rectangle.
+  final bool cutOut;
+  SetArt._(this.image, this.bounds, this.cutOut);
+
+  void dispose() => image.dispose();
+
+  static Future<SetArt> load(String url) async {
+    final img = await _Cutouts._cut(await _Cutouts._decode(url, 720));
+    final w = img.width, h = img.height;
+    final full = Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+    final data = await img.toByteData();
+    if (data == null) return SetArt._(img, full, false);
+    final px = data.buffer.asUint8List();
+    var l = w, t = h, r = -1, b = -1, clear = 0;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        if (px[(y * w + x) * 4 + 3] < 16) {
+          clear++;
+          continue;
+        }
+        if (x < l) l = x;
+        if (x > r) r = x;
+        if (y < t) t = y;
+        if (y > b) b = y;
+      }
+    }
+    if (r < 0 || clear < w * h * .05) return SetArt._(img, full, false);
+    return SetArt._(img, Rect.fromLTRB(l.toDouble(), t.toDouble(),
+        r + 1.0, b + 1.0), true);
+  }
+}
+
 class _Cutouts {
   static const _px = 240;   // decode box; wells are ~68dp
   static const _max = 150;  // ~230KB each
@@ -104,10 +142,10 @@ class _Cutouts {
     return img;
   }
 
-  static Future<ui.Image> _decode(String url) {
+  static Future<ui.Image> _decode(String url, [int box = _px]) {
     final c = Completer<ui.Image>();
     final stream = ResizeImage(CachedNetworkImageProvider(url),
-            width: _px, height: _px, policy: ResizeImagePolicy.fit)
+            width: box, height: box, policy: ResizeImagePolicy.fit)
         .resolve(ImageConfiguration.empty);
     late final ImageStreamListener l;
     l = ImageStreamListener((info, _) {

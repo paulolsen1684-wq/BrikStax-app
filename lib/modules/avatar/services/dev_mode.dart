@@ -13,6 +13,7 @@ import '../data/background_cosmetics.dart' as bg;
 import '../data/pixel_cosmetics.dart';
 import '../models/avatar_state.dart';
 import 'achievement_service.dart';
+import 'loot_service.dart';
 
 class DevMode {
   DevMode._();
@@ -99,6 +100,7 @@ class DevMode {
       // starter ids.
       await svc.updateState(
           svc.state.copyWith(unlockedIds: AvatarState.defaults.unlockedIds));
+      await LootService.instance.resetBundleGrants();
     }
   }
 }

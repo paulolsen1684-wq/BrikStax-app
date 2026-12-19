@@ -44,5 +44,8 @@ void main() {
     final briks = loot.briks;
     await loot.equipBundle(bundle.id);
     expect(loot.briks, briks, reason: 'already granted, must not pay again');
+
+    await loot.resetBundleGrants(); // dev mode turned off
+    expect(loot.pendingBundles.map((b) => b.id), contains(bundle.id));
   });
 }

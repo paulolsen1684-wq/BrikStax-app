@@ -25,7 +25,9 @@ import 'add_set.dart';
 import 'set_detail.dart';
 
 class SetLookupScreen extends StatefulWidget {
-  const SetLookupScreen({super.key});
+  /// Looked up straight away, e.g. from a scanned share card.
+  final String? initialNum;
+  const SetLookupScreen({super.key, this.initialNum});
   @override State<SetLookupScreen> createState() => _State();
 }
 
@@ -50,6 +52,11 @@ class _State extends State<SetLookupScreen> {
   @override
   void initState() {
     super.initState();
+    final num = widget.initialNum;
+    if (num != null) {
+      _numCtrl.text = num;
+      _lookup(num); // no 4-digit minimum: this isn't half-typed
+    }
     _numCtrl.addListener(_onNumChange);
   }
 
