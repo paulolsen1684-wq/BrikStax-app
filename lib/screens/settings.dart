@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/collection.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import '../widgets/atoms.dart';
 import '../screens/theme_picker_screen.dart';
 import '../modules/avatar/services/dev_mode.dart';
@@ -61,7 +62,16 @@ class _State extends State<SettingsScreen> {
               child: SafeArea(
                 bottom: false,
                 child: Row(children: [
-                  Text('BrikStax', style: BT.display(size: 26, color: bt.tx)),
+                  // Pushed from the header gear on flat themes; a tab elsewhere.
+                  if (ModalRoute.of(context)?.canPop ?? false)
+                    IconButton(icon: Icon(Icons.arrow_back_rounded, color: bt.tx),
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.pop(context)),
+                  Text(bt.flat ? 'Settings' : 'BrikStax',
+                      style: bt.flat
+                          ? BrikType.ui(size: 22, color: bt.tx,
+                              weight: FontWeight.w800)
+                          : BT.display(size: 26, color: bt.tx)),
                   const Spacer(),
                   Text('v2.1.0', style: BT.mono(size: 9, color: bt.tx3)),
                 ]),

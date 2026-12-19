@@ -37,11 +37,13 @@ class CollectionProvider extends ChangeNotifier {
   int    get count          => _sets.length;
   int    get sealedCount    => _sets.where((s) => s.status == 'sealed').length;
   int    get legoStoreCount => _sets.where((s) => s.purchaseSource.earnsInsiderPoints).length;
-  double get totalPaid      => _sets.fold(0, (a, s) => a + (s.paid ?? 0));
-  double get totalEffective => _sets.fold(0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0));
-  double get totalRetail    => _sets.fold(0, (a, s) => a + (s.retail ?? 0));
-  double get totalMarket    => _sets.fold(0, (a, s) => a + (s.ebayAvg ?? 0));
-  double get totalInsider   => _sets.fold(0, (a, s) => a + (s.insiderPoints ?? 0));
+  // Dollar totals count every copy (paid/retail/ebayAvg are per copy). The
+  // set counts above are distinct sets on purpose.
+  double get totalPaid      => _sets.fold(0, (a, s) => a + (s.paid ?? 0) * s.qty);
+  double get totalEffective => _sets.fold(0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0) * s.qty);
+  double get totalRetail    => _sets.fold(0, (a, s) => a + (s.retail ?? 0) * s.qty);
+  double get totalMarket    => _sets.fold(0, (a, s) => a + (s.ebayAvg ?? 0) * s.qty);
+  double get totalInsider   => _sets.fold(0, (a, s) => a + (s.insiderPoints ?? 0) * s.qty);
   double? get portfolioRoi {
     if (totalEffective == 0 || totalMarket == 0) return null;
     return (totalMarket - totalEffective) / totalEffective * 100;

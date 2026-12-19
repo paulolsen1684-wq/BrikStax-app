@@ -15,6 +15,8 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
+import '../../../theme/tokens.dart';
+import 'avatar_editor.dart';
 import 'den_scene.dart';
 import 'den_share_screen.dart';
 
@@ -26,6 +28,30 @@ class BrickDenScreen extends StatefulWidget {
 }
 
 class _BrickDenScreenState extends State<BrickDenScreen> {
+  /// Flat themes: The Den is a bottom tab (no back arrow at the root), and
+  /// the only way to the avatar editor.
+  Widget _marketHeader(BrikStaxColors bt) {
+    void push(Widget s) => Navigator.push(context,
+        MaterialPageRoute(builder: (_) => s));
+    return Row(children: [
+      if (ModalRoute.of(context)?.canPop ?? false)
+        IconButton(tooltip: 'Back',
+            icon: Icon(Icons.arrow_back_rounded, color: bt.tx),
+            onPressed: () => Navigator.pop(context)),
+      Expanded(child: Text('The Den', style: BrikType.ui(size: 22,
+          color: bt.tx, weight: FontWeight.w800))),
+      TextButton.icon(
+        onPressed: () => push(const AvatarEditorScreen()),
+        icon: Icon(Icons.checkroom_rounded, color: bt.primary, size: 20),
+        label: Text('Edit Avatar', style: BrikType.ui(size: 14,
+            color: bt.primary, weight: FontWeight.w600)),
+      ),
+      IconButton(tooltip: 'Share your Den',
+          icon: Icon(Icons.ios_share_rounded, color: bt.tx2, size: 22),
+          onPressed: () => push(const DenShareScreen())),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
@@ -39,13 +65,13 @@ class _BrickDenScreenState extends State<BrickDenScreen> {
             color: bt.surface,
             border: Border(
                 bottom: BorderSide(
-                    color: bt.cardBorder, width: BT.bw)),
+                    color: bt.hairline, width: bt.flat ? 1 : BT.bw)),
           ),
           child: SafeArea(
             bottom: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Row(children: [
+              child: bt.flat ? _marketHeader(bt) : Row(children: [
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: Container(

@@ -97,9 +97,9 @@ class ThemePickerScreen extends StatelessWidget {
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.82,
               ),
-              itemCount: allThemeMeta.length,
+              itemCount: svc.visibleThemeMeta.length,
               itemBuilder: (_, i) {
-                final meta    = allThemeMeta[i];
+                final meta    = svc.visibleThemeMeta[i];
                 final colors  = BrikColors.forTheme(meta.id);
                 final isLocked   = !unlocked.contains(meta.id);
                 final isSelected = svc.currentTheme == meta.id;

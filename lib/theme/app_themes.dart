@@ -11,6 +11,10 @@ enum BrikTheme {
   botanical,
   icons,
   spaceClassic,
+  // Concept 2 ("Market"): dark slate investment-platform look. Append-only
+  // (persisted by .name). Dev-mode-only until the redesign ships, see
+  // ThemeService.unlockedThemes.
+  slate,
 }
 
 // ── Theme metadata (name, emoji, unlock condition) ────────────────────────────
@@ -91,6 +95,13 @@ const List<BrikThemeMeta> allThemeMeta = [
     description: 'Retro space blue and grey. Classic 80s vibes.',
     unlockCondition: 'Own any Classic Space set',
   ),
+  BrikThemeMeta(
+    id: BrikTheme.slate,
+    name: 'Market',
+    emoji: '📈',
+    description: 'Deep slate and gold. Your collection as a portfolio.',
+    unlockCondition: 'Redesign preview (dev mode)',
+  ),
 ];
 
 // ── Semantic color palette per theme ─────────────────────────────────────────
@@ -104,6 +115,28 @@ class BrikStaxColors extends ThemeExtension<BrikStaxColors> {
   final Color inputFill, shadowColor;
   final bool  isDark;
 
+  // ── Concept 2 tokens ──────────────────────────────────────────────────────
+  // Optional so the original palettes didn't need touching: each getter
+  // falls back to what those palettes already used, so existing themes
+  // render exactly as before. Only `slate` sets them all.
+  /// Flat style: 1px hairline borders, no offset shadow, 16px cards.
+  /// false = the original brick look (2.5px border + hard offset shadow).
+  final bool flat;
+  final Color? _surfaceElevated, _hairline, _positive, _negative,
+      _warning, _sealed, _opened;
+
+  Color get surfaceElevated => _surfaceElevated ?? surface3;
+  Color get hairline        => _hairline ?? cardBorder;
+  Color get positive        => _positive ?? const Color(0xFF00A850);
+  Color get negative        => _negative ?? const Color(0xFFE3000B);
+  Color get warning         => _warning  ?? const Color(0xFFFF6B00);
+  Color get sealed          => _sealed   ?? const Color(0xFF006CB7);
+  Color get opened          => _opened   ?? const Color(0xFF00A850);
+
+  /// Tinted fill behind a colored label (e.g. green % on a dark green pill).
+  Color tint(Color c) => Color.alphaBlend(
+      c.withValues(alpha: isDark ? .16 : .12), isDark ? cardBg : Colors.white);
+
   const BrikStaxColors({
     required this.surface,  required this.surface2,  required this.surface3,
     required this.cardBg,   required this.cardBorder,
@@ -114,7 +147,12 @@ class BrikStaxColors extends ThemeExtension<BrikStaxColors> {
     required this.navBg,    required this.navActive,    required this.navInactive,
     required this.inputFill, required this.shadowColor,
     this.isDark = false,
-  });
+    this.flat = false,
+    Color? surfaceElevated, Color? hairline, Color? positive,
+    Color? negative, Color? warning, Color? sealed, Color? opened,
+  })  : _surfaceElevated = surfaceElevated, _hairline = hairline,
+        _positive = positive, _negative = negative, _warning = warning,
+        _sealed = sealed, _opened = opened;
 
   @override
   BrikStaxColors copyWith({
@@ -123,8 +161,18 @@ class BrikStaxColors extends ThemeExtension<BrikStaxColors> {
     Color? tx, Color? tx2, Color? tx3, Color? txMuted,
     Color? headerBg, Color? headerBorder, Color? navBg,
     Color? navActive, Color? navInactive, Color? inputFill,
-    Color? shadowColor, bool? isDark,
+    Color? shadowColor, bool? isDark, bool? flat,
+    Color? surfaceElevated, Color? hairline, Color? positive,
+    Color? negative, Color? warning, Color? sealed, Color? opened,
   }) => BrikStaxColors(
+    flat:            flat            ?? this.flat,
+    surfaceElevated: surfaceElevated ?? _surfaceElevated,
+    hairline:        hairline        ?? _hairline,
+    positive:        positive        ?? _positive,
+    negative:        negative        ?? _negative,
+    warning:         warning         ?? _warning,
+    sealed:          sealed          ?? _sealed,
+    opened:          opened          ?? _opened,
     surface:      surface      ?? this.surface,
     surface2:     surface2     ?? this.surface2,
     surface3:     surface3     ?? this.surface3,
@@ -169,6 +217,14 @@ class BrikStaxColors extends ThemeExtension<BrikStaxColors> {
       inputFill:    Color.lerp(inputFill,    other.inputFill,    t)!,
       shadowColor:  Color.lerp(shadowColor,  other.shadowColor,  t)!,
       isDark:       t < 0.5 ? this.isDark : other.isDark,
+      flat:         t < 0.5 ? flat : other.flat,
+      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t),
+      hairline:     Color.lerp(hairline, other.hairline, t),
+      positive:     Color.lerp(positive, other.positive, t),
+      negative:     Color.lerp(negative, other.negative, t),
+      warning:      Color.lerp(warning,  other.warning,  t),
+      sealed:       Color.lerp(sealed,   other.sealed,   t),
+      opened:       Color.lerp(opened,   other.opened,   t),
     );
   }
 }
@@ -357,7 +413,39 @@ class BrikColors {
     isDark:       true,
   );
 
+  // Concept 2 spec palette (2026-12-17).
+  static const slate = BrikStaxColors(
+    surface:      Color(0xFF0F141A),  // background
+    surface2:     Color(0xFF161D26),  // surface
+    surface3:     Color(0xFF1E2733),  // surfaceElevated
+    cardBg:       Color(0xFF161D26),
+    cardBorder:   Color(0xFF263241),
+    primary:      Color(0xFFF5B942),  // accentGold
+    primaryDark:  Color(0xFFD99E2B),
+    tx:           Color(0xFFF2F5F9),
+    tx2:          Color(0xFF8A99AD),
+    tx3:          Color(0xFF8A99AD),
+    txMuted:      Color(0xFF6B788A),
+    headerBg:     Color(0xFF0F141A),
+    headerBorder: Color(0xFF263241),
+    navBg:        Color(0xFF161D26),
+    navActive:    Color(0xFFF5B942),
+    navInactive:  Color(0xFF8A99AD),
+    inputFill:    Color(0xFF161D26),
+    shadowColor:  Color(0x00000000),
+    isDark:       true,
+    flat:         true,
+    surfaceElevated: Color(0xFF1E2733),
+    hairline:     Color(0xFF263241),
+    positive:     Color(0xFF2ECC71),
+    negative:     Color(0xFFFF6B6B),
+    warning:      Color(0xFFD9822B),
+    sealed:       Color(0xFFF5B942),
+    opened:       Color(0xFF5B9BD5),
+  );
+
   static BrikStaxColors forTheme(BrikTheme t) => switch (t) {
+    BrikTheme.slate        => slate,
     BrikTheme.classic      => classic,
     BrikTheme.darkBrick    => darkBrick,
     BrikTheme.starWars     => starWars,

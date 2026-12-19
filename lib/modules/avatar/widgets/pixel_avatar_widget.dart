@@ -177,6 +177,8 @@
 // evenly-paced, not one skipping steps to match the other's count).
 import 'package:flutter/material.dart';
 import '../data/pixel_cosmetics.dart';
+import '../services/dev_mode.dart';
+import 'base_avatar_figure.dart';
 
 class PixelAvatarState {
   final String? headId;
@@ -433,6 +435,31 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
             baseWUnits: PixelAvatarWidget._itemW, baseHUnits: PixelAvatarWidget._itemH,
             fit: BoxFit.contain, alignment: Alignment.bottomCenter)),
     ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+
+    // Dev-mode preview of the from-scratch art (see base_avatar_figure.dart).
+    // Same footprint, centre line and ground line as the old figure, so no
+    // caller has to change. The tuner (overrides) always gets the old art.
+    final redraw = DevMode.instance.isOn && widget.overrides == null
+        ? BaseAvatarFigure.of(
+            headId: widget.state.headId, hatId: widget.state.hatId,
+            torsoId: widget.state.torsoId, legsId: widget.state.legsId)
+        : null;
+    if (redraw != null) {
+      return SizedBox(
+        width: totalW * unit,
+        height: topPad + size,
+        child: Stack(children: [
+          Positioned(
+            left: 0, width: PixelAvatarWidget._canvasW * unit,
+            top: 0, bottom: 0,
+            child: Align(alignment: Alignment.bottomCenter,
+                child: SizedBox(height: 117.5 * unit, child: redraw)),
+          ),
+          for (final l in layers)
+            if (l.$2 == 4) l.$3, // held items aren't redrawn yet
+        ]),
+      );
+    }
 
     return ClipRect(
       child: SizedBox(

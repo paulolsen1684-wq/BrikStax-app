@@ -101,6 +101,7 @@ flutter:
     - assets/avatar/outfits/
     - assets/avatar/items/
     - assets/avatar/dens/
+    - assets/avatar_base/
     - assets/avatar_pixel/heads/
     - assets/avatar_pixel/hats/
     - assets/avatar_pixel/torsos/

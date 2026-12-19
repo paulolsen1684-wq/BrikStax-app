@@ -9,6 +9,7 @@ import '../widgets/set_card.dart';
 import 'add_set.dart';
 import 'set_detail.dart';
 import 'collection_share_screen.dart';
+import 'market_inventory.dart';
 import 'minifig_collection_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -43,6 +44,7 @@ class _State extends State<InventoryScreen> {
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
+    if (bt.flat) return const MarketInventory(); // Concept 2 redesign
 
     return Consumer<CollectionProvider>(
       builder: (_, col, __) {

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/lego_set.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
+import 'market.dart';
 
 // ── Bold bordered container ────────────────────────────────────────────────────
 class BrikCard extends StatelessWidget {
@@ -22,7 +24,9 @@ class BrikCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: padding,
-    decoration: BoxDecoration(
+    decoration: context.bt.flat
+        ? context.bt.card(color: color, radius: radius?.topLeft.x)
+        : BoxDecoration(
       color: color ?? BT.white,
       borderRadius: radius ?? BorderRadius.circular(12),
       border: Border.all(color: BT.ink, width: BT.bw),
@@ -40,6 +44,7 @@ class CondBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.bt.flat) return ConditionTag(status);
     final sealed = status == 'sealed';
     final color  = sealed ? BT.blue  : BT.green;
     final bg     = sealed ? BT.blueBg : BT.greenBg;
@@ -143,6 +148,7 @@ class RoiBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.bt.flat) return DeltaPill(roi);
     final pos   = roi >= 0;
     final color = pos ? BT.green  : BT.red;
     final bg    = pos ? BT.greenBg : BT.redBg;

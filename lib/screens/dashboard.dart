@@ -22,6 +22,7 @@ import '../widgets/brik_icon.dart';
 import '../widgets/set_card.dart';
 import 'set_detail.dart';
 import 'add_set.dart';
+import 'market_dashboard.dart';
 import '../modules/avatar/widgets/near_miss_card.dart';
 import '../modules/avatar/widgets/daily_five_screen.dart';
 import '../modules/avatar/widgets/hidden_themes_screen.dart';
@@ -38,6 +39,9 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
+    // Concept 2 redesign: flat themes (dev-mode "Market") get the new
+    // dashboard; every original theme keeps this one unchanged.
+    if (bt.flat) return const MarketDashboard();
     return Consumer<CollectionProvider>(
       builder: (_, col, __) {
         if (col.loading) return const Center(

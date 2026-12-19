@@ -1,0 +1,195 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const W = 64.0, H = 124.0; // units incl. hat band
+Future<ui.Image> load(String p) async =>
+    (await (await ui.instantiateImageCodec(File('assets/avatar_pixel/$p').readAsBytesSync())).getNextFrame()).image;
+Future<ui.Image> raster(int w, int h, void Function(Canvas) f) {
+  final r = ui.PictureRecorder(); f(Canvas(r)); return r.endRecording().toImage(w, h);
+}
+// slot boxes in units, from PixelAvatarWidget
+const boxes = {'legs': Rect.fromLTWH(13, 71.2, 38, 50), 'heads': Rect.fromLTWH(21.5, 25.2, 21, 25.2),
+  'torsos': Rect.fromLTWH(8, 45.2, 48, 38), 'hats': Rect.fromLTWH(11.575, 18, 40.85, 20.9)};
+void drawPiece(Canvas c, String slot, ui.Image i, double s, FilterQuality q) {
+  var b = boxes[slot]!;
+  if (slot == 'hats') {
+    final k = (b.width / i.width) < (b.height / i.height) ? b.width / i.width : b.height / i.height;
+    final w = i.width * k, h = i.height * k;
+    b = Rect.fromLTWH(b.center.dx - w / 2, b.bottom - h, w, h);
+  }
+  c.drawImageRect(i, Rect.fromLTWH(0, 0, i.width + 0.0, i.height + 0.0),
+      Rect.fromLTWH(b.left * s, b.top * s, b.width * s, b.height * s), Paint()..filterQuality = q);
+}
+const cell = 6; // grid cells per unit
+Future<Uint8List> gridPiece(String slot, ui.Image i) async {
+  // area-ish sampling: render 8x, take the most common (quantised) colour per cell
+  const os = 3; final gw = (W * cell).toInt(), gh = (H * cell).toInt();
+  final big = await raster(gw * os, gh * os, (c) => drawPiece(c, slot, i, cell * os.toDouble(), FilterQuality.medium));
+  final d = (await big.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!.buffer.asUint8List();
+  final out = Uint8List(gw * gh * 4);
+  for (var y = 0; y < gh; y++) for (var x = 0; x < gw; x++) {
+    final n = <int, List<int>>{}; var solid = 0;
+    for (var v = 0; v < os; v++) for (var u = 0; u < os; u++) {
+      final o = ((y * os + v) * gw * os + x * os + u) * 4;
+      if (d[o + 3] < 128 || (d[o + 1] > 120 && d[o + 2] < 110 && d[o + 1] > d[o] * 1.02 && d[o] > 90 && d[o+1] - d[o+2] > 70)) continue; solid++;
+      final k = (d[o] >> 4) << 8 | (d[o + 1] >> 4) << 4 | d[o + 2] >> 4;
+      final e = n[k] ??= [0, 0, 0, 0]; e[0]++; e[1] += d[o]; e[2] += d[o + 1]; e[3] += d[o + 2];
+    }
+    if (solid < 5) continue;
+    final b = n.values.reduce((a, b) => a[0] >= b[0] ? a : b), o = (y * gw + x) * 4;
+    out[o] = b[1] ~/ b[0]; out[o + 1] = b[2] ~/ b[0]; out[o + 2] = b[3] ~/ b[0]; out[o + 3] = 255;
+  }
+  return out;
+}
+void strip(Uint8List p, int gw, int gh, int depth) {
+  bool dark(int o) => p[o] * .3 + p[o + 1] * .59 + p[o + 2] * .11 < 46;
+  for (var k = 0; k < depth; k++) {
+    final kill = <int>[];
+    for (var y = 0; y < gh; y++) for (var x = 0; x < gw; x++) {
+      final o = (y * gw + x) * 4; if (p[o + 3] == 0 || !dark(o)) continue;
+      bool clear(int a, int b) => a < 0 || b < 0 || a >= gw || b >= gh || p[(b * gw + a) * 4 + 3] == 0;
+      if (clear(x - 1, y) || clear(x + 1, y) || clear(x, y - 1) || clear(x, y + 1)) kill.add(o);
+    }
+    for (final o in kill) p[o + 3] = 0;
+  }
+}
+
+final gw = (W * cell).toInt(), gh = (H * cell).toInt();
+List<bool> master(Uint8List p, double axis) { // symmetric silhouette
+  final m = List.filled(gw * gh, false); final c2 = (axis * 2).round();
+  for (var y = 0; y < gh; y++) for (var x = 0; x < gw; x++) {
+    final mx = c2 - 1 - x; final a = p[(y * gw + x) * 4 + 3] > 0;
+    final b = mx >= 0 && mx < gw && p[(y * gw + mx) * 4 + 3] > 0;
+    m[y * gw + x] = x * 2 < c2 ? a : b; }
+  return m;
+}
+List<(int, int)> spans(bool Function(int) on) { final r = <(int, int)>[]; int? a;
+  for (var x = 0; x <= gw; x++) { final v = x < gw && on(x); if (v && a == null) a = x; if (!v && a != null) { if (x - a > 2) r.add((a, x)); a = null; } } return r; }
+Uint8List conform(Uint8List p, List<bool> m) {
+  final out = Uint8List(p.length); bool rowHas(int y) => spans((x) => p[(y * gw + x) * 4 + 3] > 0).isNotEmpty;
+  bool mHas(int y) => spans((x) => m[y * gw + x]).isNotEmpty;
+  int first(bool Function(int) f) { var y = 0; while (!f(y)) y++; return y; }
+  int last(bool Function(int) f) { var y = gh - 1; while (!f(y)) y--; return y; }
+  final p0 = first(rowHas), p1 = last(rowHas), m0 = first(mHas), m1 = last(mHas);
+  for (var y = m0; y <= m1; y++) {
+    var sy = p0 + ((y - m0) * (p1 - p0) / (m1 - m0)).round(); while (!rowHas(sy)) sy--;
+    final ms = spans((x) => m[y * gw + x]), ss = spans((x) => p[(sy * gw + x) * 4 + 3] > 0);
+    for (var k = 0; k < ms.length; k++) { final (a, b) = ms[k];
+      for (var x = a; x < b; x++) { double sx;
+        if (ms.length == ss.length) { final (c, d) = ss[k]; sx = c + (x - a + .5) * (d - c) / (b - a); }
+        else { sx = ss.first.$1 + (x - ms.first.$1 + .5) * (ss.last.$2 - ss.first.$1) / (ms.last.$2 - ms.first.$1); }
+        var xi = sx.floor().clamp(0, gw - 1);
+        if (p[(sy * gw + xi) * 4 + 3] == 0) { for (var d = 1; d < gw; d++) { if (xi - d >= 0 && p[(sy * gw + xi - d) * 4 + 3] > 0) { xi -= d; break; } if (xi + d < gw && p[(sy * gw + xi + d) * 4 + 3] > 0) { xi += d; break; } } }
+        out.setRange((y * gw + x) * 4, (y * gw + x) * 4 + 4, p, (sy * gw + xi) * 4); } } }
+  return out;
+}
+
+bool op(Uint8List p, int x, int y) => x >= 0 && y >= 0 && x < gw && y < gh && p[(y * gw + x) * 4 + 3] > 0;
+const m0l = 21 * cell, m0r = 43 * cell;
+class Marks { late int bl, br, s, h, a; }
+const ax = 32 * cell;
+Marks marks(Uint8List p) { final m = Marks();
+  int y0 = 0; while (spans((x) => op(p, x, y0)).isEmpty) y0++;
+  int y1 = gh - 1; while (spans((x) => op(p, x, y1)).isEmpty) y1--;
+  final ls = <int>[], rs = <int>[];
+  for (var y = y0 + (y1 - y0) * 55 ~/ 100; y < y0 + (y1 - y0) * 82 ~/ 100; y++) for (final (a, b) in spans((x) => op(p, x, y))) if (a <= ax && b > ax) { if (b - a < 30 * cell) { ls.add(a); rs.add(b); } }
+  if (ls.isEmpty) { print('NOBODY'); ls.add(m0l); rs.add(m0r); } ls.sort(); rs.sort(); m.bl = ls[ls.length ~/ 2]; m.br = rs[rs.length ~/ 2];
+  // hem = last row still about body width at the centre
+  m.h = y1; int cov(int y) { var n = 0; for (var x = m.bl; x < m.br; x++) if (op(p, x, y)) n++; return n; }
+  while (m.h > y0 && cov(m.h) < (m.br - m.bl) * .93) m.h--; if (m.h < y0 + (y1 - y0) * .6) { m.h = y1; while (m.h > y0 && cov(m.h) < (m.br - m.bl) * .6) m.h--; } m.h -= 1;
+  m.a = y1; bool armRow(int y) { for (final l in [true, false]) { final e = arm((x) => op(p, x, y), m.bl, m.br, l); if (e == null || e.$2 - e.$1 < 2.5 * cell) return false; } return true; }
+  while (m.a > y0 && !armRow(m.a)) m.a--; if (m.a < y0 + (y1 - y0) * .5) { m.a = y1; print('NOARM'); }
+  // shoulder line: first row at least 95% of body width
+  m.s = y0; while (true) { final q = spans((x) => op(p, x, m.s)); if (q.isNotEmpty && q.last.$2 - q.first.$1 >= (m.br - m.bl) * .95) break; m.s++; if (m.s > y1) { m.s = y0 + (y1 - y0) ~/ 10; print('NOSHOULDER'); break; } }
+  return m; }
+// (outer, inner) edges of one arm on a row; inner is the body edge while merged
+(int, int)? arm(bool Function(int) on, int bl, int br, bool left) { final q = spans(on); if (q.isEmpty) return null;
+  if (left) { final (a, b) = q.first; if (a >= bl - 1) return null; return (a, b < bl ? b : bl); }
+  final (a, b) = q.last; if (b <= br + 1) return null; return (br < a ? a : br, b); }
+const collarHalf = 10 * cell;
+Uint8List torso(Uint8List p, Marks k, List<bool> m, Marks mk) {
+  final out = Uint8List(p.length);
+  void put(int x, int y, int sx, int sy) { out.setRange((y * gw + x) * 4, (y * gw + x) * 4 + 4, p, (sy * gw + sx) * 4); }
+  for (var y = 0; y < gh; y++) for (var x = 0; x < gw; x++) {
+    final inM = m[y * gw + x]; final kx = (k.br - k.bl) / (mk.br - mk.bl);
+    final cx = (k.bl + (x + .5 - mk.bl) * kx).floor().clamp(0, gw - 1);
+    if (y < mk.s) { // collar keeps the item's own shape
+      if ((x - ax).abs() > collarHalf) continue;
+      final sy = (k.s - (mk.s - y) * kx).round(); if (sy >= 0 && op(p, cx, sy)) put(x, y, cx, sy); continue; }
+    if (!inM) continue;
+    if (x >= mk.bl && x < mk.br && y <= mk.h) {
+      final sy = (k.s + (y - mk.s) * (k.h - k.s) / (mk.h - mk.s)).round().clamp(0, gh - 1);
+      var sx = cx; if (!op(p, sx, sy)) { for (var d = 1; d < gw; d++) { if (op(p, cx < ax ? cx + d : cx - d, sy)) { sx = cx < ax ? cx + d : cx - d; break; } } }
+      if (op(p, sx, sy)) put(x, y, sx, sy); continue; }
+    final left = x < ax; var sy = (k.s + (y - mk.s) * (k.a - k.s) / (mk.a - mk.s)).round().clamp(0, gh - 1);
+    final me = arm((q) => m[y * gw + q], mk.bl, mk.br, left); if (me == null) continue;
+    (int, int)? se; for (var t = 0; t < 40 && se == null; t++) se = arm((q) => op(p, q, sy - t < 0 ? 0 : sy - t), k.bl, k.br, left) ?? arm((q) => op(p, q, sy + t), k.bl, k.br, left);
+    if (se == null) continue;
+    final fx = (se.$1 + (x + .5 - me.$1) * (se.$2 - se.$1) / (me.$2 - me.$1)).floor().clamp(0, gw - 1);
+    var best = -1; for (var d = 0; d < 60 && best < 0; d++) for (final (u, v) in [(fx + d, sy), (fx - d, sy), (fx, sy - d), (fx, sy + d)]) if (op(p, u, v)) { best = v * gw + u; break; }
+    if (best >= 0) put(x, y, best % gw, best ~/ gw);
+  }
+  return out; }
+bool skin(Uint8List p, int o) { final r = p[o], g = p[o + 1], b = p[o + 2]; return p[o + 3] > 0 && r > 150 && r > g * 1.22 && g > b * 1.12 && r - b > 55 && r - b < 150 && g > 85; }
+const lit = [232, 172, 112], mid = [206, 136, 92], dk = [172, 104, 68];
+/// Opens the neckline: skin and the inside-back of a collar that touch the top centre.
+void neckline(Uint8List t, Marks mk) { final b4 = Uint8List.fromList(t); _neckline(t, mk);
+  for (var x = 0; x < gw; x++) { if ((x - ax).abs() > 4.4 * cell) continue; var low = -1; for (var y = 0; y < mk.s + 14 * cell; y++) { final o = (y * gw + x) * 4 + 3; if (b4[o] > 0 && t[o] == 0) low = y; } for (var y = 0; y < low; y++) t[(y * gw + x) * 4 + 3] = 0; } }
+void _neckline(Uint8List t, Marks mk) {
+  final lim = mk.s + 9 * cell; int y = 0; while (y < lim && !op(t, ax, y)) y++; final seed = (y + cell) * gw + ax; final so = seed * 4;
+  final isSkin = skin(t, so); final r = t[so], g = t[so + 1], b = t[so + 2];
+  bool same(int i) { final o = i * 4; if (t[o + 3] == 0) return false; if (isSkin) return skin(t, o);
+    return (t[o] - r).abs() + (t[o + 1] - g).abs() + (t[o + 2] - b).abs() < 40; }
+  final seen = <int>{seed}, st = [seed]; var maxY = 0, minX = gw, maxX = 0;
+  while (st.isNotEmpty) { final i = st.removeLast(); final yy = i ~/ gw, xx = i % gw; if (yy > maxY) maxY = yy; if (xx < minX) minX = xx; if (xx > maxX) maxX = xx;
+    for (final n in [i - 1, i + 1, i - gw, i + gw]) if (n >= 0 && n < gw * gh && !seen.contains(n) && same(n)) { seen.add(n); st.add(n); } }
+  final lum = r * .3 + g * .59 + b * .11;
+  if (isSkin && maxY > mk.s + 13 * cell) { for (var y = 0; y < gh; y++) for (var x = 0; x < gw; x++) { final dx = (x - ax) / (5.2 * cell), dy = (y - mk.s + cell) / (3.2 * cell); if (dx.abs() < 1 && (dy < 0 || dx * dx + dy * dy < 1)) t[(y * gw + x) * 4 + 3] = 0; } print('CREW'); return; }
+  if (isSkin) { for (final i in seen) { if (i ~/ gw < mk.s + 14 * cell) t[i * 4 + 3] = 0; } return; }
+  // inside of collar: small, dark, near the top -> neck stands in front of it
+  if (maxY < lim && lum < 125 && maxX - minX < 24 * cell) for (final i in seen) if ((i % gw - ax).abs() < 4.4 * cell) t[i * 4 + 3] = 0;
+}
+Uint8List neckAndChest(Marks mk, int chin) { final o = Uint8List(gw * gh * 4);
+  for (var y = chin - 4 * cell; y < mk.s + 14 * cell; y++) for (var x = 0; x < gw; x++) {
+    final dx = (x + .5 - ax) / cell; final half = y < mk.s - cell ? 4.4 : 4.4 + (y - mk.s + cell) / cell * 2.2; if (dx.abs() > half || dx.abs() > 14) continue;
+    final below = (y - chin) / cell; // rounded shadow cast by the chin
+    final c = below < 2.2 - dx * dx * .05 ? dk : dx > 1.8 ? mid : lit; o.setRange((y * gw + x) * 4, (y * gw + x) * 4 + 4, [...c, 255]); }
+  return o; }
+Uint8List down(Uint8List p) { final w = gw ~/ 2, h = gh ~/ 2; final o = Uint8List(w * h * 4);
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) o.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, p, ((y * 2 + 1) * gw + x * 2 + 1) * 4); return o; }
+Uint8List finish(Uint8List a) { final w = gw ~/ 2, h = gh ~/ 2; bool on(Uint8List q, int x, int y) => x >= 0 && y >= 0 && x < w && y < h && q[(y * w + x) * 4 + 3] > 0;
+  for (var k = 0; k < 2; k++) { final s = Uint8List.fromList(a); for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var n = 0, near = -1;
+    for (var v = -2; v <= 2; v++) for (var u = -2; u <= 2; u++) if ((u != 0 || v != 0) && on(s, x + u, y + v)) { n++; if (u.abs() + v.abs() == 1) near = ((y + v) * w + x + u) * 4; }
+    final o = (y * w + x) * 4; if (s[o + 3] > 0 && n < 8) a[o + 3] = 0; if (s[o + 3] == 0 && n > 13 && near >= 0) a.setRange(o, o + 4, s, near); } }
+  final f = Uint8List.fromList(a); for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { final o = (y * w + x) * 4; if (a[o + 3] > 0) continue; var hit = false;
+    for (var v = -2; v <= 2; v++) for (var u = -2; u <= 2; u++) if (u * u + v * v <= 5 && on(a, x + u, y + v)) hit = true;
+    f[o] = f[o + 1] = f[o + 2] = 0; if (hit) f.setRange(o, o + 4, [20, 17, 24, 255]); } return f; }
+Future<ui.Image> img(Uint8List b) async { final buf = await ui.ImmutableBuffer.fromUint8List(b);
+  return (await (await ui.ImageDescriptor.raw(buf, width: gw ~/ 2, height: gh ~/ 2, pixelFormat: ui.PixelFormat.rgba8888).instantiateCodec()).getNextFrame()).image; }
+Future<Uint8List> piece(String slot, String n) async { final g = await gridPiece(slot, await load('$slot/$n.png')); strip(g, gw, gh, 11); return g; }
+void main() { testWidgets('m', (t) async { await t.runAsync(() async {
+  final vest = await piece('torsos', 'torso_17_cityworkervest');
+  final mt = master(vest, 32.0 * cell), ml = master(await piece('legs', 'legs_01_bluejeans'), 32.0 * cell);
+  final mp = Uint8List(gw * gh * 4); for (var i = 0; i < mt.length; i++) if (mt[i]) mp[i * 4 + 3] = 255; final mk = marks(mp);
+  // head: drop the neck that is baked into the art
+  final hd = await piece('heads', 'head_01'); int h0 = 0; while (spans((x) => op(hd, x, h0)).isEmpty) h0++; int h1 = gh - 1; while (spans((x) => op(hd, x, h1)).isEmpty) h1--;
+  const dropH = 8; // head sits a touch lower
+  var chin = h0 + ((h1 - h0) * .785).round();
+  for (var y = chin; y < gh; y++) for (var x = 0; x < gw; x++) hd[(y * gw + x) * 4 + 3] = 0;
+  { final c = Uint8List(hd.length); c.setRange(dropH * gw * 4, c.length, hd); hd.setAll(0, c); chin += dropH; }
+  final fits = [['legendary_chromelegs_f1','legendary_chrometorso_f1'],['legs_01_bluejeans','torso_01_yellowjacket'],['legs_02_redpants','torso_02_plaid'],['legs_03_graysweats','torso_03_graysweater'],['legs_04_greenshorts','torso_04_overalls'],['legs_05_harborwatch','torso_05_redvest'],['legs_06_junglecargo','torso_06_sandstonetunic'],['legs_07_sandstone','torso_07_builderutility'],['legs_08_cyclistshorts','torso_08_cyclistjersey'],['legs_09_cityworker','torso_09_campfiresweater'],['legs_10_tidepool','torso_10_tidepoolvest'],['legs_11_fishermanwaders','torso_11_harborwatchsuit'],['legs_12_snowtrekker','torso_12_fishermanoilskin'],['legs_13_porchslacks','torso_13_snowtrekkerparka'],['legs_14_bakertrousers','torso_14_porchcardigan'],['legs_15_mailcarrier','torso_15_bakerapron'],['legs_16_wizardstar','torso_16_mailcarrieruniform'],['legs_17_spaceman','torso_17_cityworkervest'],['legs_18_emberbattle','torso_18_lighthousecoat'],['legs_19_weekenddenim2','torso_19_gardenoveralls'],['legs_20_campfire','torso_20_piratecoat'],['legs_21_piratecrew','torso_21_piratecrewshirt'],['legs_22_knightgreaves','torso_22_knightarmor'],['legs_23_frontierscout','torso_23_junglevest'],['legs_24_icetrooper','torso_24_wizardstarrobe'],['legendary_chromelegs_f1','torso_25_icetroopersuit'],['legs_01_bluejeans','torso_quest_brickcon'],['legs_03_graysweats','torso_quest_genconshirt'],['legs_04_greenshorts','torso_quest_genconshirt_alt']];
+  final im = <ui.Image>[];
+  for (final f in fits) { final acc = Uint8List(gw * gh * 4); print(f[1]); final src = await piece('torsos', f[1]); final k = marks(src);
+    final tt = torso(src, k, mt, mk); neckline(tt, mk);
+    for (final g in [conform(await piece('legs', f[0]), ml), neckAndChest(mk, chin), tt, hd]) for (var i = 0; i < g.length; i += 4) if (g[i + 3] > 0) acc.setRange(i, i + 4, g, i);
+    im.add(await img(finish(down(acc)))); }
+  final w = gw ~/ 2, h = gh ~/ 2; const z = 2.0; const top = 66.0; final cw = w * 1.0, hh = (h - top) * 1.0;
+  Future<void> save(ui.Image s, String n) async => File(Platform.environment['OUT']!.replaceAll('.png', n)).writeAsBytesSync((await s.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+  await save(await raster((cw * 10).round(), (hh * 3).round(), (c) { c.drawColor(const Color(0xFFD9C9B0), BlendMode.src);
+    for (var i = 0; i < im.length; i++) c.drawImageRect(im[i], Rect.fromLTWH(0, top, w + 0.0, h - top), Rect.fromLTWH(cw * (i % 10), hh * (i ~/ 10), cw, hh), Paint()..filterQuality = FilterQuality.none); }), '.png');
+  await save(await raster(192 * 10, 180 * 3, (c) { c.drawColor(const Color(0xFFD9C9B0), BlendMode.src);
+    for (var i = 0; i < im.length; i++) c.drawImageRect(im[i], const Rect.fromLTWH(57, 102, 78, 73), Rect.fromLTWH(192.0 * (i % 10), 180.0 * (i ~/ 10), 192, 180), Paint()..filterQuality = FilterQuality.none); }), 'n.png');
+}); }); }

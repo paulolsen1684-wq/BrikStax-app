@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import '../../../screens/parts_checker_screen.dart';
 import '../../../theme/app_theme.dart';
+import '../../../theme/tokens.dart';
 import '../../../theme/app_themes.dart';
 
 class PartsCheckerCard extends StatelessWidget {
@@ -21,21 +22,20 @@ class PartsCheckerCard extends StatelessWidget {
           builder: (_) => const PartsCheckerScreen())),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: bt.cardBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(3, 3))],
-        ),
+        decoration: bt.card(),
         child: Row(children: [
           const Text('🧩', style: TextStyle(fontSize: 26)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Parts Checker', style: BT.display(size: 15, color: bt.tx)),
+              Text('Parts Checker', style: bt.flat
+                  ? BrikType.ui(size: 16, color: bt.tx, weight: FontWeight.w600)
+                  : BT.display(size: 15, color: bt.tx)),
               Text('Check a used set for missing pieces',
-                  style: BT.mono(size: 9, color: bt.tx3),
+                  style: bt.flat
+                      ? BrikType.ui(size: 13, color: bt.tx2)
+                      : BT.mono(size: 9, color: bt.tx3),
                   maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           )),

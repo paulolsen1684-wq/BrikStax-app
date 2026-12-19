@@ -10,9 +10,14 @@ import '../services/api.dart';
 import '../services/wishlist_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
+import '../widgets/market.dart';
+import '../widgets/set_image.dart';
 
 class WishlistScreen extends StatefulWidget {
-  const WishlistScreen({super.key});
+  /// Body only, for Inventory's Wishlist tab (flat themes).
+  final bool embedded;
+  const WishlistScreen({super.key, this.embedded = false});
   @override State<WishlistScreen> createState() => _State();
 }
 
@@ -42,6 +47,7 @@ class _State extends State<WishlistScreen> {
     final bt  = context.bt;
     final svc = context.watch<WishlistService>();
     final items = svc.items;
+    if (widget.embedded) return _marketBody(bt, svc);
 
     return Scaffold(
       backgroundColor: bt.surface,
@@ -58,7 +64,7 @@ class _State extends State<WishlistScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Row(children: [
-                Text('Wishlist', style: BT.display(size: 26)),
+                Text('Wishlist', style: BT.display(size: 26, color: bt.tx)),
                 const Spacer(),
                 if (items.isNotEmpty)
                   GestureDetector(
@@ -128,13 +134,146 @@ class _State extends State<WishlistScreen> {
     );
   }
 
+  // ── Concept 2 (flat theme): a tab of Inventory ─────────────────────────────
+  Widget _marketBody(BrikStaxColors bt, WishlistService svc) {
+    final items = svc.items;
+    return Column(children: [
+      Padding(
+        padding: BrikSpace.screen,
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: QuickActionTile(vertical: false,
+                icon: Icons.add_circle_outline_rounded,
+                label: 'Add to Wishlist',
+                onTap: svc.atCap ? _showUpgrade : _showAdd)),
+            if (items.isNotEmpty) ...[
+              const SizedBox(width: BrikSpace.md),
+              Expanded(child: QuickActionTile(vertical: false,
+                  icon: Icons.refresh_rounded,
+                  label: _checking ? 'Checking…' : 'Check Prices',
+                  onTap: () { if (!_checking) _refreshPrices(); })),
+            ],
+          ]),
+          const SizedBox(height: BrikSpace.md),
+          Align(alignment: Alignment.centerLeft, child: Text(
+            svc.isPro
+                ? '${items.length} ${items.length == 1 ? 'Set' : 'Sets'}'
+                : '${items.length} of ${WishlistService.freeTierCap} free slots used',
+            style: BrikType.num(size: 13, color: bt.tx2,
+                weight: FontWeight.w500),
+          )),
+          const SizedBox(height: BrikSpace.md),
+        ]),
+      ),
+      Expanded(child: items.isEmpty
+          ? Center(child: SingleChildScrollView(
+              padding: const EdgeInsets.all(BrikSpace.xl),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.favorite_border_rounded, size: 40, color: bt.tx2),
+                const SizedBox(height: BrikSpace.md),
+                Text('Your wishlist is empty', style: BrikType.ui(size: 18,
+                    color: bt.tx, weight: FontWeight.w700)),
+                const SizedBox(height: BrikSpace.xs),
+                Text('Add a set and a target price, and BrikStax will tell '
+                    'you when it gets there.',
+                    textAlign: TextAlign.center,
+                    style: BrikType.ui(size: 14, color: bt.tx2)),
+              ]),
+            ))
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(
+                  BrikSpace.lg, 0, BrikSpace.lg, BrikSpace.xl),
+              itemCount: items.length,
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: BrikSpace.md),
+              itemBuilder: (_, i) => _marketCard(bt, items[i]),
+            )),
+    ]);
+  }
+
+  Widget _marketCard(BrikStaxColors bt, WishlistItem w) {
+    final atTarget = w.atOrBelowTarget;
+    final pct = w.percentOffRetail;
+    return Dismissible(
+      key: ValueKey(w.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(color: bt.tint(bt.negative),
+            borderRadius: BorderRadius.circular(BrikRadius.card)),
+        child: Icon(Icons.delete_outline_rounded, color: bt.negative),
+      ),
+      onDismissed: (_) => WishlistService.instance.remove(w.id),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(BrikRadius.card),
+          onTap: () => _showEdit(w),
+          child: Ink(
+            padding: const EdgeInsets.all(BrikSpace.md),
+            decoration: bt.card(),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SetThumbWell(size: 72, child: SetImage(w.imageUrl)),
+              const SizedBox(width: BrikSpace.md),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(w.num, style: BrikType.num(size: 12, color: bt.tx2,
+                      weight: FontWeight.w500)),
+                  const SizedBox(height: 2),
+                  Text(w.name.isNotEmpty ? w.name : 'Set ${w.num}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: BrikType.ui(size: 16, color: bt.tx,
+                          weight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: BrikSpace.sm, runSpacing: BrikSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(w.currentPrice != null
+                            ? '\$${w.currentPrice!.toStringAsFixed(2)}'
+                            : 'No price yet',
+                        style: BrikType.num(size: 16,
+                            color: w.currentPrice != null ? bt.tx : bt.tx2,
+                            weight: FontWeight.w700)),
+                    if (atTarget)
+                      _flatTag(bt, 'AT TARGET')
+                    else if (pct != null && pct > 0)
+                      _flatTag(bt, '$pct% off retail'),
+                  ]),
+                  if (w.targetPrice != null) ...[
+                    const SizedBox(height: 4),
+                    Text('Target \$${w.targetPrice!.toStringAsFixed(2)}',
+                        style: BrikType.num(size: 12, color: bt.tx2,
+                            weight: FontWeight.w500)),
+                  ],
+                  if (w.progressToTarget != null) ...[
+                    const SizedBox(height: BrikSpace.sm),
+                    RatioBar(w.progressToTarget!),
+                  ],
+                  const SizedBox(height: BrikSpace.md),
+                  _buyLinks(bt, w),
+                ],
+              )),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _flatTag(BrikStaxColors bt, String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: bt.pill(bt.positive, outlined: false),
+        child: Text(t, style: BrikType.num(size: 12, color: bt.positive)),
+      );
+
   Widget _emptyState(BrikStaxColors bt) => Center(
     child: Padding(
       padding: const EdgeInsets.all(32),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Text('🎯', style: TextStyle(fontSize: 48)),
         const SizedBox(height: 16),
-        Text('Your wishlist is empty', style: BT.display(size: 22)),
+        Text('Your wishlist is empty', style: BT.display(size: 22, color: bt.tx)),
         const SizedBox(height: 8),
         Text(
           'Add sets you want, set a target price, and BrikStax will tell you '
@@ -195,7 +334,7 @@ class _State extends State<WishlistScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(w.name.isNotEmpty ? w.name : 'Set ${w.num}',
-                    style: BT.body(size: 14),
+                    style: BT.body(size: 14, color: bt.tx),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text('#${w.num}',
                     style: BT.mono(size: 9, color: bt.tx3)),
@@ -369,7 +508,7 @@ class _State extends State<WishlistScreen> {
                   borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 16),
             Text(w.name.isNotEmpty ? w.name : 'Set ${w.num}',
-                style: BT.display(size: 20)),
+                style: BT.display(size: 20, color: bt.tx)),
             Text('#${w.num}',
                 style: BT.mono(size: 10, color: bt.tx3)),
             const SizedBox(height: 14),
@@ -385,7 +524,7 @@ class _State extends State<WishlistScreen> {
               contentPadding: EdgeInsets.zero,
               activeColor: BT.green,
               title: Text('Alert at target price',
-                  style: BT.body(size: 13)),
+                  style: BT.body(size: 13, color: bt.tx)),
               value: nTarget,
               onChanged: (v) => setSheet(() => nTarget = v),
             ),
@@ -393,7 +532,7 @@ class _State extends State<WishlistScreen> {
               contentPadding: EdgeInsets.zero,
               activeColor: BT.green,
               title: Text('Alert on big price drop',
-                  style: BT.body(size: 13)),
+                  style: BT.body(size: 13, color: bt.tx)),
               subtitle: Text('When it falls 10%+ since last check',
                   style: BT.mono(size: 9, color: bt.tx3)),
               value: nDrop,
@@ -433,7 +572,7 @@ class _State extends State<WishlistScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: bt.cardBg,
-        title: Text('Go Pro', style: BT.display(size: 22)),
+        title: Text('Go Pro', style: BT.display(size: 22, color: bt.tx)),
         content: Text(
           'You\'ve hit the free wishlist limit of '
           '${WishlistService.freeTierCap}. '
@@ -577,7 +716,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
                 color: bt.cardBorder,
                 borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 16),
-          Text('Add to wishlist', style: BT.display(size: 22)),
+          Text('Add to wishlist', style: BT.display(size: 22, color: bt.tx)),
           const SizedBox(height: 14),
 
           _SheetField(

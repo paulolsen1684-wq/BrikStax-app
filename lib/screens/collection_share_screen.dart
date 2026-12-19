@@ -44,9 +44,9 @@ class _ShareScope {
 
   int get count => sets.length;
   int get sealedCount => sets.where((s) => s.status == 'sealed').length;
-  double get totalMarket => sets.fold(0.0, (a, s) => a + (s.ebayAvg ?? 0));
+  double get totalMarket => sets.fold(0.0, (a, s) => a + (s.ebayAvg ?? 0) * s.qty);
   double get _totalEffective =>
-      sets.fold(0.0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0));
+      sets.fold(0.0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0) * s.qty);
 
   double? get roi {
     final basis = _totalEffective;

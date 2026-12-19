@@ -16,6 +16,7 @@ import 'services/feature_flag_service.dart';
 import 'services/device_identity.dart';
 import 'screens/dashboard.dart';
 import 'screens/inventory.dart';
+import 'screens/market_shell.dart';
 import 'screens/scanner.dart';
 import 'screens/settings.dart';
 import 'screens/add_set.dart';
@@ -224,6 +225,11 @@ class _ShellState extends State<_Shell> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.bt.flat) {
+      // Concept 2 redesign
+      return const MarketShell(
+          wishlist: kWishlistEnabled, community: kCommunityEnabled);
+    }
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: IndexedStack(index: _tab, children: _bodyScreens),
@@ -235,7 +241,7 @@ class _ShellState extends State<_Shell> {
       ),
       floatingActionButton: _tab == 1
           ? FloatingActionButton(
-              heroTag: 'wishlist_fab',
+              heroTag: 'add_set_fab',
               onPressed: () => Navigator.push(context,
                   BrikPageRoute(page: const AddSetScreen())),
               backgroundColor: BT.yellow,
