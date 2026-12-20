@@ -71,31 +71,36 @@ void main() async {
 }
 
 /// Never fails: a broken service is reported, and the app opens without it
-/// instead of staying on the loading screen.
+/// instead of staying on the loading screen. The services don't need each
+/// other, so they load together; one after another took several seconds.
 Future<void> _load(CollectionProvider collection) async {
   try {
-    await AchievementService.instance.init();
-    await LootService.instance.init();
-    await DevMode.instance.init();
-    await DailyFiveService.instance.init();
-    // Real feature (not dev-gated, unlike push_service.dart's FCM stack)
-    // -- fully on-device, so there's no server-side risk in initializing
-    // it for every user. restoreOptedIn() only actually schedules
-    // anything if the Settings toggle was previously turned on.
-    await LocalNotificationService.instance.init();
-    await LocalNotificationService.instance.restoreOptedIn();
-    await HiddenThemeService.instance.init();
-    await WishlistService.instance.init();
-    await MinifigService.instance.init();
-    await ThemeService.instance.init();
-    await FeatureFlagService.instance.init();
-    await DeviceIdentity.instance.init();
-    await WhatsNewService.instance.init();
-    await LoginEventService.instance.init();
+    await Future.wait([
+      AchievementService.instance.init(),
+      LootService.instance.init(),
+      DevMode.instance.init(),
+      _loadDailyFive(),
+      HiddenThemeService.instance.init(),
+      WishlistService.instance.init(),
+      MinifigService.instance.init(),
+      ThemeService.instance.init(),
+      FeatureFlagService.instance.init(),
+      DeviceIdentity.instance.init(),
+      WhatsNewService.instance.init(),
+      LoginEventService.instance.init(),
+    ]);
   } catch (e, stack) {
     await Sentry.captureException(e, stackTrace: stack);
   }
   await collection.init(); // whatever happened above, the sets must load
+}
+
+/// The evening reminder is scheduled from what's already done today. It is
+/// on the device only, and does nothing unless turned on in Settings.
+Future<void> _loadDailyFive() async {
+  await DailyFiveService.instance.init();
+  await LocalNotificationService.instance.init();
+  await LocalNotificationService.instance.restoreOptedIn();
 }
 
 class BrikStaxApp extends StatelessWidget {
