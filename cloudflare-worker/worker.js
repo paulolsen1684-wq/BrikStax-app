@@ -1903,6 +1903,95 @@ async function handleWhatsNewPost(request, env) {
   }
 }
 __name(handleWhatsNewPost, "handleWhatsNewPost");
+// ── Log-in events (2026-12-19) ─────────────────────────────────────────────
+// A dated event: one small gift a day, and an exclusive item for collecting
+// enough days. Unlike What's New quests these are NOT tied to an app version,
+// so a release never cuts anyone off. Progress lives on the device. The app
+// skips an event whose prize it doesn't know (an older build).
+async function ensureLoginEventsTable(env) {
+  try {
+    await env.PRICE_CACHE.prepare(
+      "CREATE TABLE IF NOT EXISTS login_events (id TEXT PRIMARY KEY, title TEXT NOT NULL, prize_id TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, days_needed INTEGER NOT NULL, daily_briks INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
+    ).run();
+    await env.PRICE_CACHE.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_login_events_ends_at ON login_events(ends_at)"
+    ).run();
+  } catch (e) {
+    console.error("ensureLoginEventsTable failed:", e.message);
+  }
+}
+__name(ensureLoginEventsTable, "ensureLoginEventsTable");
+var loginEventRow = /* @__PURE__ */ __name((r) => ({ id: r.id, title: r.title, prizeId: r.prize_id, startsAt: r.starts_at, endsAt: r.ends_at, daysNeeded: r.days_needed, dailyBriks: r.daily_briks }), "loginEventRow");
+// GET /events -- public. The app decides by the player's own local date, so
+// this allows a day either side of UTC for time zones.
+async function handleEventsGet(env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding");
+  await ensureLoginEventsTable(env);
+  const day = /* @__PURE__ */ __name((offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10), "day");
+  try {
+    const rows = await env.PRICE_CACHE.prepare(
+      "SELECT * FROM login_events WHERE ends_at >= ? AND starts_at <= ? ORDER BY ends_at ASC"
+    ).bind(day(-1), day(1)).all();
+    return json({ events: (rows.results || []).map(loginEventRow) });
+  } catch (e) {
+    return err(`DB error: ${e.message}`, 500);
+  }
+}
+__name(handleEventsGet, "handleEventsGet");
+// GET /events/all -- admin: past, running and scheduled.
+async function handleEventsAll(request, env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding");
+  if (!checkAdminSecret(request, env)) return err("Unauthorized", 401);
+  await ensureLoginEventsTable(env);
+  try {
+    const rows = await env.PRICE_CACHE.prepare("SELECT * FROM login_events ORDER BY starts_at DESC").all();
+    return json({ events: (rows.results || []).map(loginEventRow) });
+  } catch (e) {
+    return err(`DB error: ${e.message}`, 500);
+  }
+}
+__name(handleEventsAll, "handleEventsAll");
+var isDay = /* @__PURE__ */ __name((v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v, "isDay");
+// POST /events -- admin: create, or update by id. POST {id, delete: true}
+// removes one. Keep the id when editing: progress on phones is keyed by it.
+async function handleEventsPost(request, env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding");
+  if (!checkAdminSecret(request, env)) return err("Unauthorized", 401);
+  await ensureLoginEventsTable(env);
+  let b;
+  try {
+    b = await request.json();
+  } catch {
+    return err("Invalid JSON");
+  }
+  const id = String(b.id || "").trim();
+  if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(id)) return err("id must be lowercase letters, numbers and dashes");
+  try {
+    if (b.delete === true) {
+      const res = await env.PRICE_CACHE.prepare("DELETE FROM login_events WHERE id = ?").bind(id).run();
+      return res.meta?.changes ? json({ ok: true, deleted: id }) : err("No event with that id", 404);
+    }
+    const title = String(b.title || "").trim(), prizeId = String(b.prizeId || "").trim();
+    if (!title || title.length > 40) return err("title is required, 40 characters at most");
+    if (!prizeId) return err("prizeId is required");
+    if (!isDay(b.startsAt) || !isDay(b.endsAt)) return err("startsAt and endsAt must be YYYY-MM-DD");
+    const length = Math.round((Date.parse(b.endsAt) - Date.parse(b.startsAt)) / 864e5) + 1;
+    if (length < 1) return err("The event can't end before it starts");
+    if (length > 31) return err("An event can run 31 days at most");
+    if (!Number.isInteger(b.daysNeeded) || b.daysNeeded < 1 || b.daysNeeded > length) return err(`daysNeeded must be 1 to ${length} for these dates`);
+    if (!Number.isInteger(b.dailyBriks) || b.dailyBriks < 0 || b.dailyBriks > 20) return err("dailyBriks must be 0 to 20");
+    await env.PRICE_CACHE.prepare(`
+      INSERT INTO login_events (id, title, prize_id, starts_at, ends_at, days_needed, daily_briks, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET title = excluded.title, prize_id = excluded.prize_id, starts_at = excluded.starts_at,
+        ends_at = excluded.ends_at, days_needed = excluded.days_needed, daily_briks = excluded.daily_briks, updated_at = excluded.updated_at
+    `).bind(id, title, prizeId, b.startsAt, b.endsAt, b.daysNeeded, b.dailyBriks, Date.now()).run();
+    return json({ ok: true });
+  } catch (e) {
+    return err(`DB error: ${e.message}`, 500);
+  }
+}
+__name(handleEventsPost, "handleEventsPost");
 var worker_default = {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -1915,6 +2004,9 @@ var worker_default = {
     if (path === "/whats-new" && request.method === "GET") return handleWhatsNewGet(url, env);
     if (path === "/whats-new" && request.method === "POST") return handleWhatsNewPost(request, env);
     if (path === "/whats-new/all" && request.method === "GET") return handleWhatsNewAll(request, env);
+    if (path === "/events" && request.method === "GET") return handleEventsGet(env);
+    if (path === "/events" && request.method === "POST") return handleEventsPost(request, env);
+    if (path === "/events/all" && request.method === "GET") return handleEventsAll(request, env);
     if (path === "/parts" && request.method === "GET") return handleParts(url, env);
     if (path === "/parts-merge" && request.method === "POST") return handlePartsMerge(request, env);
     if (path === "/community/submit" && request.method === "POST") return handleCommunitySubmit(request, env, ctx);
@@ -1926,12 +2018,16 @@ var worker_default = {
     if (path === "/push/send" && request.method === "POST") return handlePushSend(request, env);
     if (path.startsWith("/community/photo/") && request.method === "GET") return handleCommunityPhoto(url, env);
     if (path === "/ebay" && request.method === "POST") return handleEbay(request, env);
+    if (path === "/ebay/search" && request.method === "POST") return handleEbaySearch(request, env);
     if (path === "/ebay" && request.method === "GET") return checkEbayCache(url, env);
     if (path === "/ebay/product" && request.method === "GET") return handleEbayProduct(url, env);
     if (path === "/ebay/usage" && request.method === "GET") return handleEbayUsage(env);
     if (path === "/brickset/usage" && request.method === "GET") return handleBricksetUsage(env);
+    if (path === "/set-image" && request.method === "GET") return handleSetImage(request, url, env);
     if (path === "/brickeconomy/value" && request.method === "GET") return handleMinifigValue(url, env);
     if (path === "/brickeconomy/usage" && request.method === "GET") return handleBrickeconomyUsage(env);
+    if (path === "/price-history" && request.method === "GET") return handlePriceHistory(url, env);
+    if (path === "/price-history/snapshot" && request.method === "GET") return handlePriceHistorySnapshot(request, env);
     if (path === "/admin/activity" && request.method === "GET") return handleAdminActivity(request, env);
     if (path === "/community/resend" && request.method === "POST") return handleCommunityResend(request, env);
     if (path === "/barcode/cache" && request.method === "POST") return handleBarcodeCache(request, env);
@@ -1957,6 +2053,7 @@ var worker_default = {
     console.log("Cron trigger fired:", (/* @__PURE__ */ new Date()).toISOString(), "cron:", event.cron);
     if (event.cron === DEAL_CRON) {
       ctx.waitUntil(checkSlickdealsForDealCandidates(env));
+      ctx.waitUntil(snapshotPriceHistory(env));
       return;
     }
     ctx.waitUntil(runSeedBatch(env));
@@ -2849,54 +2946,140 @@ __name(runMonthlyCatchup, "runMonthlyCatchup");
 // below) -- it has no visibility into the app's client-direct Brickset
 // calls, which is exactly why BRICKSET_SEED_DAILY_BUDGET stops well short
 // of the real 100/day ceiling instead of trying to use all of it.
-async function ensureBricksetUsageTable(env) {
-  try {
-    await env.PRICE_CACHE.prepare(
-      "CREATE TABLE IF NOT EXISTS brickset_usage (day_key TEXT PRIMARY KEY, call_count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)"
-    ).run();
-  } catch (e) {
-    console.error("ensureBricksetUsageTable failed:", e.message);
-  }
-}
-__name(ensureBricksetUsageTable, "ensureBricksetUsageTable");
 function todayKey() {
   return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
 __name(todayKey, "todayKey");
-async function getBricksetUsageToday(env) {
-  await ensureBricksetUsageTable(env);
+// Unified per-caller Brickset usage tracking. Replaces two things at once:
+// the old single-caller brickset_usage table (seeding only), and the
+// separate set_image_brickset_usage table that duplicated its whole shape
+// just to add a second caller's own sub-budget. A NEW table name, not an
+// ALTER TABLE on the old brickset_usage -- CREATE TABLE IF NOT EXISTS is a
+// silent no-op against a table that already exists with a different
+// schema, and changing a live SQLite table's PRIMARY KEY in place isn't
+// something D1 supports directly; recreating under a new name sidesteps
+// that entirely rather than risking it against a table runSeedBatch's live
+// cron reads/writes continuously. The old brickset_usage table is left in
+// place, unused, rather than dropped -- harmless, and not worth the risk.
+var _bricksetUsageByCallerEnsured = false;
+async function ensureBricksetUsageByCallerTable(env) {
+  if (_bricksetUsageByCallerEnsured) return;
   try {
-    const row = await env.PRICE_CACHE.prepare(
+    await env.PRICE_CACHE.prepare(
+      "CREATE TABLE IF NOT EXISTS brickset_usage_by_caller (day_key TEXT NOT NULL, caller TEXT NOT NULL, call_count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (day_key, caller))"
+    ).run();
+    // Table creation succeeding is all that's actually required for
+    // reserveBricksetCall/getBricksetUsageToday to work correctly from
+    // here on -- mark ensured now, in its own try, so a hiccup in the
+    // one-time migration just below (best-effort, only matters once)
+    // can't leave this permanently un-flagged and force every request on
+    // this isolate to keep retrying the whole function forever.
+    _bricksetUsageByCallerEnsured = true;
+  } catch (e) {
+    console.error("ensureBricksetUsageByCallerTable failed:", e.message);
+    return;
+  }
+  try {
+    // One-time carry-over of today's already-made seeding calls from the
+    // old table, so switching over mid-day doesn't reset the shared
+    // budget's count back to 0 and let a burst of calls through that the
+    // old table's count would have blocked. Only ever matters once --
+    // ON CONFLICT DO NOTHING makes every later call (this isolate or any
+    // other) a no-op after the first successful carry-over.
+    const day = todayKey();
+    const old = await env.PRICE_CACHE.prepare(
       "SELECT call_count FROM brickset_usage WHERE day_key = ?"
+    ).bind(day).first();
+    if (old && old.call_count > 0) {
+      await env.PRICE_CACHE.prepare(`
+        INSERT INTO brickset_usage_by_caller (day_key, caller, call_count, updated_at)
+        VALUES (?, 'seed', ?, ?)
+        ON CONFLICT(day_key, caller) DO NOTHING
+      `).bind(day, old.call_count, Date.now()).run();
+    }
+  } catch (e) {
+    console.error("brickset_usage carry-over failed:", e.message);
+  }
+}
+__name(ensureBricksetUsageByCallerTable, "ensureBricksetUsageByCallerTable");
+// Atomically reserves one Brickset call for `caller`, enforcing both that
+// caller's own cap (ownCap) and the shared cross-caller total
+// (BRICKSET_SEED_DAILY_BUDGET) in a single UPDATE -- this is what actually
+// closes the race the old getBricksetUsageToday/incrementBricksetUsage
+// read-then-act pair had: concurrent callers could all read the same
+// pre-increment count and collectively overshoot before any of their
+// increments landed. The row is inserted first if it doesn't exist yet
+// (idempotent under concurrency via ON CONFLICT DO NOTHING) so the UPDATE
+// below always has a row to match; the UPDATE's WHERE clause re-checks both
+// caps against the CURRENT persisted state as one atomic statement (SQLite
+// runs a single statement in its own implicit transaction), so nothing can
+// interleave between reading the counts and committing the increment.
+// Returns the new count on success, or null if either cap would be
+// exceeded -- callers should treat null exactly like today's "budget
+// exhausted" case and not make the external call. Trade-off: this reserves
+// BEFORE the external call is attempted, so a call that then fails or
+// errors still spends budget -- unavoidable without a second round trip
+// that would just reopen the same race window.
+async function reserveBricksetCall(env, caller, ownCap) {
+  await ensureBricksetUsageByCallerTable(env);
+  const day = todayKey();
+  const now = Date.now();
+  try {
+    await env.PRICE_CACHE.prepare(`
+      INSERT INTO brickset_usage_by_caller (day_key, caller, call_count, updated_at)
+      VALUES (?, ?, 0, ?)
+      ON CONFLICT(day_key, caller) DO NOTHING
+    `).bind(day, caller, now).run();
+    const row = await env.PRICE_CACHE.prepare(`
+      UPDATE brickset_usage_by_caller
+      SET call_count = call_count + 1, updated_at = ?
+      WHERE day_key = ? AND caller = ?
+        AND call_count < ?
+        AND (SELECT COALESCE(SUM(call_count), 0) FROM brickset_usage_by_caller WHERE day_key = ?) < ?
+      RETURNING call_count
+    `).bind(now, day, caller, ownCap, day, BRICKSET_SEED_DAILY_BUDGET).first();
+    return row ? row.call_count : null;
+  } catch (e) {
+    console.error("reserveBricksetCall failed:", e.message);
+    return -1;
+  }
+}
+__name(reserveBricksetCall, "reserveBricksetCall");
+// Read-only usage for reporting (admin/activity, /brickset/usage) -- not
+// used to gate any real decision, those go through reserveBricksetCall's
+// atomic check instead. Pass a caller to get just that caller's count, or
+// omit it for the total across every caller.
+async function getBricksetUsageToday(env, caller) {
+  await ensureBricksetUsageByCallerTable(env);
+  try {
+    if (caller) {
+      const row = await env.PRICE_CACHE.prepare(
+        "SELECT call_count FROM brickset_usage_by_caller WHERE day_key = ? AND caller = ?"
+      ).bind(todayKey(), caller).first();
+      return row?.call_count ?? 0;
+    }
+    const row = await env.PRICE_CACHE.prepare(
+      "SELECT COALESCE(SUM(call_count), 0) as total FROM brickset_usage_by_caller WHERE day_key = ?"
     ).bind(todayKey()).first();
-    return row?.call_count ?? 0;
+    return row?.total ?? 0;
   } catch (e) {
     console.error("brickset usage read failed:", e.message);
     return 0;
   }
 }
 __name(getBricksetUsageToday, "getBricksetUsageToday");
-async function incrementBricksetUsage(env) {
-  try {
-    await env.PRICE_CACHE.prepare(`
-      INSERT INTO brickset_usage (day_key, call_count, updated_at)
-      VALUES (?, 1, ?)
-      ON CONFLICT(day_key) DO UPDATE SET
-        call_count = call_count + 1, updated_at = excluded.updated_at
-    `).bind(todayKey(), Date.now()).run();
-  } catch (e) {
-    console.error("brickset usage increment failed:", e.message);
-  }
-}
-__name(incrementBricksetUsage, "incrementBricksetUsage");
 async function handleBricksetUsage(env) {
-  const used = await getBricksetUsageToday(env);
+  const seedUsed = await getBricksetUsageToday(env, "seed");
+  const setImageUsed = await getBricksetUsageToday(env, "set_image");
+  const totalUsed = await getBricksetUsageToday(env);
   return json({
     day: todayKey(),
-    seed_calls_today: used,
+    seed_calls_today: seedUsed,
     seed_budget: BRICKSET_SEED_DAILY_BUDGET,
-    seed_budget_remaining: Math.max(0, BRICKSET_SEED_DAILY_BUDGET - used),
-    note: "Only counts this Worker's own seeding calls -- the app's direct retail/extras/barcode lookups aren't visible here. Budget is intentionally generous (real 2026-08-16 testing put 110 calls/day through with zero errors) -- watch seed_errors for the real signal if this key ever actually throttles."
+    seed_budget_remaining: Math.max(0, BRICKSET_SEED_DAILY_BUDGET - totalUsed),
+    set_image_calls_today: setImageUsed,
+    total_calls_today: totalUsed,
+    note: "seed_calls_today/set_image_calls_today are this Worker's own two callers; the app's direct retail/extras/barcode lookups still aren't visible here. Budget is intentionally generous (real 2026-08-16 testing put 110 calls/day through with zero errors) -- watch seed_errors for the real signal if this key ever actually throttles."
   });
 }
 __name(handleBricksetUsage, "handleBricksetUsage");
@@ -2938,7 +3121,9 @@ async function handleAdminActivity(request, env) {
   }
   out.brickset_usage = {
     day: todayKey(),
-    seed_calls_today: await getBricksetUsageToday(env),
+    seed_calls_today: await getBricksetUsageToday(env, "seed"),
+    set_image_calls_today: await getBricksetUsageToday(env, "set_image"),
+    total_calls_today: await getBricksetUsageToday(env),
     seed_budget: BRICKSET_SEED_DAILY_BUDGET
   };
   try {
@@ -2970,6 +3155,21 @@ async function handleAdminActivity(request, env) {
     out.news = { total: totalNews?.cnt ?? 0, recent: recentNews.results || [] };
   } catch (e) {
     out.news = { error: e.message };
+  }
+  try {
+    await ensurePriceHistoryTable(env);
+    await ensurePriceHistorySnapshotDateIndex(env);
+    const historyCount = await env.PRICE_CACHE.prepare("SELECT COUNT(*) as cnt FROM price_history").first();
+    const setsTracked = await env.PRICE_CACHE.prepare("SELECT COUNT(DISTINCT set_num) as cnt FROM price_history").first();
+    const range = await env.PRICE_CACHE.prepare("SELECT MIN(snapshot_date) as first, MAX(snapshot_date) as last FROM price_history").first();
+    out.price_history = {
+      total_rows: historyCount?.cnt ?? 0,
+      sets_tracked: setsTracked?.cnt ?? 0,
+      first_snapshot: range?.first ?? null,
+      last_snapshot: range?.last ?? null
+    };
+  } catch (e) {
+    out.price_history = { error: e.message };
   }
   try {
     const statusRows = await env.PRICE_CACHE.prepare(
@@ -3035,7 +3235,6 @@ async function runSeedBatch(env) {
     await env.PRICE_CACHE.prepare("UPDATE seed_progress SET last_run = ? WHERE id = 1").bind((/* @__PURE__ */ new Date()).toISOString()).run();
     return { ok: true, seeded: 0, skipped: 0, errors: 0, processed: 0, queue_empty: true, discovery: discoveryResult, monthly_catchup: monthlyCatchup };
   }
-  let usedToday = await getBricksetUsageToday(env);
   let budgetExhausted = false;
   let seeded = 0, skipped = 0, errors = 0, processed = 0;
   for (const set of batch) {
@@ -3049,11 +3248,17 @@ async function runSeedBatch(env) {
       }
     } catch (_) {
     }
-    // Stop before making the live call once today's reserved seeding
-    // budget is spent -- whatever's left in `batch` just stays queued for
-    // a later run (removeFromQueue only ever happens once a set is
-    // actually resolved one way or another, so nothing here is lost).
-    if (usedToday >= BRICKSET_SEED_DAILY_BUDGET) {
+    // Atomically reserves one call against both the seed caller's own
+    // count and the shared cross-caller total in one D1 round trip (see
+    // reserveBricksetCall) -- replaces a budget read taken once before this
+    // loop started plus a local counter, which couldn't see calls another
+    // concurrent invocation of this same cron, or a different caller
+    // (/set-image), made in the meantime. Whatever's left in `batch` when
+    // this returns null just stays queued for a later run (removeFromQueue
+    // only ever happens once a set is actually resolved one way or
+    // another, so nothing here is lost).
+    const reserved = await reserveBricksetCall(env, "seed", BRICKSET_SEED_DAILY_BUDGET);
+    if (reserved === null) {
       budgetExhausted = true;
       break;
     }
@@ -3061,8 +3266,6 @@ async function runSeedBatch(env) {
       const params = JSON.stringify({ setNumber: `${set.n}-1`, pageSize: 1 });
       const bsUrl = `https://brickset.com/api/v3.asmx/getSets?apiKey=${encodeURIComponent(bsKey)}&userHash=&params=${encodeURIComponent(params)}`;
       const resp = await fetch(bsUrl, { headers: { "User-Agent": "BrikStax/2.4", "Accept": "application/json" } });
-      usedToday++;
-      await incrementBricksetUsage(env);
       if (!resp.ok) {
         await logSeedError(env, set.n, `HTTP ${resp.status}`);
         errors++;
@@ -3116,6 +3319,7 @@ async function runSeedBatch(env) {
   }
   await env.PRICE_CACHE.prepare("UPDATE seed_progress SET last_run = ? WHERE id = 1").bind((/* @__PURE__ */ new Date()).toISOString()).run();
   const remaining = await env.PRICE_CACHE.prepare("SELECT COUNT(*) as cnt FROM seed_queue").first();
+  const usedToday = await getBricksetUsageToday(env, "seed");
   return { ok: true, seeded, skipped, errors, processed, queue_remaining: remaining?.cnt ?? 0, discovery: discoveryResult, monthly_catchup: monthlyCatchup, brickset_calls_today: usedToday, brickset_seed_budget: BRICKSET_SEED_DAILY_BUDGET, budget_exhausted: budgetExhausted };
 }
 __name(runSeedBatch, "runSeedBatch");
@@ -3422,6 +3626,67 @@ async function handleEbay(request, env) {
   return json({ source: "live", age_hours: 0, ...ebayData, fetched_at: Date.now() });
 }
 __name(handleEbay, "handleEbay");
+// ── General eBay sold-price search (home lab's Marketplace checker) ─────────
+// Any keywords, not just LEGO sets. Requires x-lab-secret = env.LAB_SECRET
+// (set with `wrangler secret put LAB_SECRET`; no default, so it's off until
+// then). Shares the monthly RapidAPI cap and usage counter with /ebay, and
+// caches in price_cache under "q:<keywords>:<category>" for 7 days.
+async function handleEbaySearch(request, env) {
+  // trim: a secret piped in through Windows PowerShell 5 arrives with a BOM and CRLF
+  const labSecret = String(env.LAB_SECRET || '').replace(/^\uFEFF/, '').trim();
+  if (!labSecret || request.headers.get('x-lab-secret') !== labSecret) return err('Unauthorized', 401);
+  let body;
+  try { body = await request.json(); } catch { return err('Invalid JSON body'); }
+  const q = String(body.q || '').trim().slice(0, 100);
+  const category = String(body.category_id || '').replace(/\D/g, '');
+  const excluded = String(body.excluded || 'broken parts repair untested').slice(0, 200);
+  if (q.length < 3) return err('Missing q');
+  const cacheKey = `q:${q.toLowerCase()}:${category}`;
+  if (env.PRICE_CACHE) {
+    try {
+      const row = await env.PRICE_CACHE.prepare('SELECT * FROM price_cache WHERE cache_key = ?').bind(cacheKey).first();
+      if (row && Date.now() - row.fetched_at < EBAY_CACHE_TTL_DAYS * 864e5)
+        return json({ source: 'cache', age_hours: Math.round((Date.now() - row.fetched_at) / 3600000), avg: row.avg_price, median: row.median_price, min: row.min_price, max: row.max_price, count: row.listing_count, fetched_at: row.fetched_at });
+    } catch (e) { console.error('D1 eBay search read:', e.message); }
+  }
+  if (env.PRICE_CACHE) await ensureEbayUsageTable(env);
+  const monthKey = new Date().toISOString().slice(0, 7);
+  if (env.PRICE_CACHE) {
+    const usage = await env.PRICE_CACHE.prepare('SELECT call_count FROM ebay_usage WHERE month_key = ?').bind(monthKey).first().catch(() => null);
+    if (usage && usage.call_count >= 1350) return err('ebay_monthly_cap_reached', 429);
+  }
+  const ebayKey = env.EBAY_KEY;
+  if (!ebayKey) return err('eBay API key not configured', 500);
+  let ebayData;
+  try {
+    const payload = { keywords: q, excluded_keywords: excluded, max_search_results: '120', remove_outliers: 'true', site_id: '0' };
+    if (category) payload.category_id = category;
+    const resp = await fetch(`https://${EBAY_HOST}/findCompletedItems`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-rapidapi-key': ebayKey, 'x-rapidapi-host': EBAY_HOST },
+      body: JSON.stringify(payload),
+    });
+    if (resp.status === 429) return err('rate_limited', 429);
+    if (!resp.ok) return err(`eBay HTTP ${resp.status}`, 502);
+    const d = await resp.json();
+    ebayData = { avg: parseFloat(d.average_price) || null, median: parseFloat(d.median_price) || null, min: parseFloat(d.min_price) || null, max: parseFloat(d.max_price) || null, count: parseInt(d.results_count) || 0 };
+  } catch (e) { return err(`eBay fetch failed: ${e.message}`, 502); }
+  if (env.PRICE_CACHE) {
+    try {
+      await env.PRICE_CACHE.prepare(`
+        INSERT INTO ebay_usage (month_key, call_count, updated_at) VALUES (?, 1, ?)
+        ON CONFLICT(month_key) DO UPDATE SET call_count = call_count + 1, updated_at = excluded.updated_at
+      `).bind(monthKey, Date.now()).run();
+      if (ebayData.avg !== null) await env.PRICE_CACHE.prepare(`
+        INSERT INTO price_cache (cache_key, set_num, condition, avg_price, median_price, min_price, max_price, listing_count, fetched_at)
+        VALUES (?, ?, 'search', ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(cache_key) DO UPDATE SET avg_price = excluded.avg_price, median_price = excluded.median_price, min_price = excluded.min_price, max_price = excluded.max_price, listing_count = excluded.listing_count, fetched_at = excluded.fetched_at
+      `).bind(cacheKey, q, ebayData.avg, ebayData.median, ebayData.min, ebayData.max, ebayData.count, Date.now()).run();
+    } catch (e) { console.error('D1 eBay search write:', e.message); }
+  }
+  return json({ source: 'live', age_hours: 0, ...ebayData, fetched_at: Date.now() });
+}
+__name(handleEbaySearch, "handleEbaySearch");
 async function handleEbayUsage(env) {
   const monthKey = (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
   const EBAY_MONTHLY_CAP = 1350;
@@ -3455,6 +3720,164 @@ async function checkEbayCache(url, env) {
   }
 }
 __name(checkEbayCache, "checkEbayCache");
+// ── Price history (passive daily archive of price_cache, zero API cost) ───
+// Deliberately does NOT call eBay itself -- it only ever copies whatever is
+// already sitting in price_cache (populated for free by handleEbay's normal
+// traffic) into a dated row. That means a set only accrues real history once
+// users actually look it up, and a quiet set's "today" row just carries
+// forward its last known price -- an acceptable trade given how thin the
+// eBay monthly budget already is (see handleEbay's own comments); a version
+// of this that force-refreshed every tracked set daily would blow the
+// monthly cap in days. set_num leads the composite PRIMARY KEY, so the one
+// query pattern this table serves (WHERE set_num = ? AND condition = ?,
+// ordered by date) is already covered by the PK's own index -- same lesson
+// as the barcode_cache.set_num incident, applied up front this time.
+async function ensurePriceHistoryTable(env) {
+  try {
+    await env.PRICE_CACHE.prepare(
+      "CREATE TABLE IF NOT EXISTS price_history (set_num TEXT NOT NULL, condition TEXT NOT NULL, snapshot_date TEXT NOT NULL, avg_price REAL, median_price REAL, min_price REAL, max_price REAL, listing_count INTEGER, snapshotted_at INTEGER NOT NULL, PRIMARY KEY (set_num, condition, snapshot_date))"
+    ).run();
+  } catch (e) {
+    console.error("ensurePriceHistoryTable failed:", e.message);
+  }
+}
+__name(ensurePriceHistoryTable, "ensurePriceHistoryTable");
+// price_history's PRIMARY KEY leads with set_num, so it doesn't help a
+// MIN/MAX(snapshot_date) scan (snapshot_date is the *last* key column, not
+// the leading one) -- /admin/activity's range query was a full table scan
+// on that column specifically. This index lets SQLite answer MIN/MAX via
+// the index directly instead of reading every row; retention pruning
+// (prunePriceHistory) handles the COUNT(*)/COUNT(DISTINCT set_num) queries
+// on the same endpoint by keeping the table itself bounded instead.
+async function ensurePriceHistorySnapshotDateIndex(env) {
+  try {
+    await env.PRICE_CACHE.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_price_history_snapshot_date ON price_history(snapshot_date)"
+    ).run();
+  } catch (e) {
+    console.error("ensurePriceHistorySnapshotDateIndex failed:", e.message);
+  }
+}
+__name(ensurePriceHistorySnapshotDateIndex, "ensurePriceHistorySnapshotDateIndex");
+// Partial index specifically on the predicate this query actually uses
+// (WHERE avg_price IS NOT NULL) -- without it this is a full scan of
+// price_cache on every 6-hourly tick, the exact same shape of mistake that
+// caused the real 2026-09-01 barcode_cache incident (see CLAUDE.md): a
+// WHERE clause on an unindexed column in a hot, recurring path. price_cache
+// grows continuously from normal eBay-lookup traffic, so this only gets
+// worse over time if left unindexed.
+async function ensurePriceCacheAvgPriceIndex(env) {
+  try {
+    await env.PRICE_CACHE.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_price_cache_avg_price ON price_cache(avg_price) WHERE avg_price IS NOT NULL"
+    ).run();
+  } catch (e) {
+    console.error("ensurePriceCacheAvgPriceIndex failed:", e.message);
+  }
+}
+__name(ensurePriceCacheAvgPriceIndex, "ensurePriceCacheAvgPriceIndex");
+// Called from scheduled() on the existing 6-hourly DEAL_CRON tick (not the
+// hourly one) -- ON CONFLICT keeps overwriting today's row as price_cache
+// changes through the day, and 4x/day is plenty for that without adding a
+// new cron trigger (the account's 5-per-account cron ceiling is already
+// tight, see wrangler.toml).
+// price_history has no pruning of its own -- it accrues 4 rows/day per
+// tracked (set_num, condition) forever. Kept well under a year of daily
+// history (still far more than the chart UI ever plots) so the table stays
+// a bounded size instead of growing without limit; also caps how much a
+// full-table scan (e.g. /admin/activity's COUNT/MIN/MAX below) can ever
+// cost, since there's now a ceiling on how large the table can get.
+var PRICE_HISTORY_RETENTION_DAYS = 400;
+async function prunePriceHistory(env) {
+  try {
+    const cutoff = new Date(Date.now() - PRICE_HISTORY_RETENTION_DAYS * 864e5).toISOString().slice(0, 10);
+    await env.PRICE_CACHE.prepare(
+      "DELETE FROM price_history WHERE snapshot_date < ?"
+    ).bind(cutoff).run();
+  } catch (e) {
+    console.error("prunePriceHistory failed:", e.message);
+  }
+}
+__name(prunePriceHistory, "prunePriceHistory");
+async function snapshotPriceHistory(env) {
+  if (!env.PRICE_CACHE) return { ok: false, reason: "no_db" };
+  await ensurePriceHistoryTable(env);
+  await ensurePriceCacheAvgPriceIndex(env);
+  await ensurePriceHistorySnapshotDateIndex(env);
+  const day = todayKey();
+  const now = Date.now();
+  try {
+    const rows = await env.PRICE_CACHE.prepare(
+      "SELECT set_num, condition, avg_price, median_price, min_price, max_price, listing_count FROM price_cache WHERE avg_price IS NOT NULL AND condition IN ('sealed', 'open')"
+    ).all();
+    const all = rows.results || [];
+    // Batched instead of one sequentially-awaited INSERT per row -- that
+    // was one D1 round trip per tracked (set_num, condition), and this
+    // table only grows with normal eBay traffic. At a few thousand rows
+    // that risked the invocation's subrequest/wall-time ceiling and could
+    // silently truncate a run (rows after the cutoff just never get
+    // archived that tick, with only a per-row console.error to notice by).
+    // D1's batch() runs a chunk of prepared statements in one round trip;
+    // chunked at 50 to stay comfortably under D1's per-batch statement
+    // limit rather than sending the whole table in one call.
+    const CHUNK = 50;
+    let written = 0;
+    for (let i = 0; i < all.length; i += CHUNK) {
+      const chunk = all.slice(i, i + CHUNK);
+      const stmts = chunk.map((r) => env.PRICE_CACHE.prepare(`
+        INSERT INTO price_history (set_num, condition, snapshot_date, avg_price, median_price, min_price, max_price, listing_count, snapshotted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(set_num, condition, snapshot_date) DO UPDATE SET
+          avg_price = excluded.avg_price, median_price = excluded.median_price, min_price = excluded.min_price,
+          max_price = excluded.max_price, listing_count = excluded.listing_count, snapshotted_at = excluded.snapshotted_at
+      `).bind(r.set_num, r.condition, day, r.avg_price, r.median_price, r.min_price, r.max_price, r.listing_count, now));
+      try {
+        await env.PRICE_CACHE.batch(stmts);
+        written += chunk.length;
+      } catch (e) {
+        console.error("price_history batch write failed at offset", i, ":", e.message);
+      }
+    }
+    await prunePriceHistory(env);
+    return { ok: true, day, written, scanned: all.length };
+  } catch (e) {
+    console.error("snapshotPriceHistory failed:", e.message);
+    return { ok: false, error: e.message };
+  }
+}
+__name(snapshotPriceHistory, "snapshotPriceHistory");
+// GET /price-history?set=<num>&condition=sealed|open&days=<n, default 90>
+// Not called from the app yet -- built and deployed ahead of any client
+// wiring so history has time to accumulate before a screen needs it.
+async function handlePriceHistory(url, env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding");
+  const setNum = (url.searchParams.get("set") || "").trim();
+  if (!setNum) return err("Missing set param");
+  const condition = (url.searchParams.get("condition") || "sealed").trim();
+  if (!["sealed", "open"].includes(condition)) return err("condition must be sealed or open");
+  const daysParam = parseInt(url.searchParams.get("days") || "90", 10);
+  const days = Number.isFinite(daysParam) ? Math.min(Math.max(daysParam, 1), 365) : 90;
+  await ensurePriceHistoryTable(env);
+  try {
+    const rows = await env.PRICE_CACHE.prepare(`
+      SELECT snapshot_date, avg_price, median_price, min_price, max_price, listing_count
+      FROM price_history WHERE set_num = ? AND condition = ?
+      ORDER BY snapshot_date DESC LIMIT ?
+    `).bind(setNum, condition, days).all();
+    return json({ set: setNum, condition, points: (rows.results || []).reverse() });
+  } catch (e) {
+    return err(`DB error: ${e.message}`, 500);
+  }
+}
+__name(handlePriceHistory, "handlePriceHistory");
+// GET /price-history/snapshot -- admin-gated manual trigger, same shape as
+// /seed/run and /deals/check, so the job can be verified before the cron
+// ever fires it and re-run on demand afterward.
+async function handlePriceHistorySnapshot(request, env) {
+  if (!checkAdminSecret(request, env)) return err("Unauthorized", 401);
+  return json(await snapshotPriceHistory(env));
+}
+__name(handlePriceHistorySnapshot, "handlePriceHistorySnapshot");
 // ── Minifig market values (BrickEconomy, via the same D1 binding) ─────────
 // Same self-healing CREATE TABLE IF NOT EXISTS shape as ensureEbayUsageTable/
 // ensureBricksetUsageTable -- see that pair's own comments for why this
@@ -3606,6 +4029,332 @@ async function handleBrickeconomyUsage(env) {
   return json({ day: dayKey, calls, cap: BRICKECONOMY_DAILY_CAP, remaining: Math.max(0, BRICKECONOMY_DAILY_CAP - calls), blocked: calls >= BRICKECONOMY_DAILY_CAP });
 }
 __name(handleBrickeconomyUsage, "handleBrickeconomyUsage");
+// ── Set image transparency cache ────────────────────────────────────────
+// Rebrickable's set_img_url is inconsistent despite always looking like a
+// .jpg URL: some sets' images (primary or one of Brickset's extra gallery
+// photos) are real RGBA PNGs with a genuine transparent background,
+// others are plain baseline JPEGs that can never have one -- confirmed by
+// actually downloading and inspecting real examples (`file` on the bytes,
+// not the URL extension). A PNG's IHDR chunk declares its color type at a
+// fixed byte offset (25) -- 6 (truecolor+alpha) or 4 (greyscale+alpha)
+// means a real alpha channel -- so a short HTTP Range request for just the
+// first ~34 bytes is enough to know, without downloading the whole photo.
+// Same lazy per-set-lookup cache shape as minifig_value_cache: checked
+// once the first time any client asks about a set, cached afterward.
+// Isolate-scoped memoization for the three set-image tables' CREATE TABLE
+// IF NOT EXISTS calls -- these were previously re-run on every single
+// /set-image request (cache hit or miss), each paying a real D1 round trip
+// for a statement that only ever needs to succeed once per isolate's
+// lifetime. Same category of unconditional per-request D1 traffic as the
+// 2026-09-01 barcode_cache incident (see CLAUDE.md), just smaller in
+// magnitude. Only marked ensured AFTER a successful run, so a transient D1
+// error during cold start doesn't permanently skip creation for the rest
+// of this isolate's life -- the next request just retries.
+var _setImageTablesEnsured = /* @__PURE__ */ new Set();
+async function ensureSetImageCacheTable(env) {
+  if (_setImageTablesEnsured.has("cache")) return;
+  try {
+    await env.PRICE_CACHE.prepare(
+      "CREATE TABLE IF NOT EXISTS set_image_cache (set_num TEXT PRIMARY KEY, transparent_url TEXT, checked_at INTEGER NOT NULL)"
+    ).run();
+    _setImageTablesEnsured.add("cache");
+  } catch (e) {
+    console.error("ensureSetImageCacheTable failed:", e.message);
+  }
+}
+__name(ensureSetImageCacheTable, "ensureSetImageCacheTable");
+// Per-IP, per-day counter -- /set-image has no user auth to key off of (no
+// account system in this app at all), so IP is the only identity available.
+// Caps abuse (a script iterating many never-cached set numbers, each a real
+// Rebrickable call and up to 2 Brickset calls) without needing anything the
+// rest of this Worker doesn't already have.
+async function ensureSetImageRateLimitTable(env) {
+  if (_setImageTablesEnsured.has("rate_limit")) return;
+  try {
+    await env.PRICE_CACHE.prepare(
+      "CREATE TABLE IF NOT EXISTS set_image_rate_limit (ip TEXT NOT NULL, day_key TEXT NOT NULL, call_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip, day_key))"
+    ).run();
+    _setImageTablesEnsured.add("rate_limit");
+  } catch (e) {
+    console.error("ensureSetImageRateLimitTable failed:", e.message);
+  }
+}
+__name(ensureSetImageRateLimitTable, "ensureSetImageRateLimitTable");
+var SET_IMAGE_CACHE_TTL_DAYS = 90;
+var SET_IMAGE_IP_DAILY_CAP = 200;
+// Separate, smaller sub-cap on top of the shared cross-caller
+// BRICKSET_SEED_DAILY_BUDGET check every Brickset call goes through -- this
+// endpoint alone can never eat more than this many of that shared budget in
+// a day, so even sustained abuse (or an app bug hammering it) leaves the
+// real seeding pipeline (runSeedBatch) most of its budget. Enforced
+// atomically alongside the shared total by reserveBricksetCall(env,
+// "set_image", SET_IMAGE_BRICKSET_DAILY_CAP) below -- this used to be its
+// own fully duplicated table+3-function tracking system (a real, separately
+// noted code-smell); both callers now share one brickset_usage_by_caller
+// table, keyed by day_key + caller, instead.
+var SET_IMAGE_BRICKSET_DAILY_CAP = 100;
+// Reads only as many bytes as needed (a PNG's IHDR ends at byte 28) to
+// learn the color type, then cancels the rest of the stream -- covers both
+// the common case (origin honors the Range header, response body is
+// already just those ~34 bytes) and the case a CDN ignores Range and
+// returns the whole file anyway (some S3/CDN configs do): either way this
+// never buffers a full multi-hundred-KB/MB photo just to read 5 bytes.
+async function probeImageHasAlpha(url) {
+  try {
+    const res = await fetch(url, { headers: { Range: "bytes=0-33" } });
+    if (!res.ok && res.status !== 206) return false;
+    if (!res.body) return false;
+    const reader = res.body.getReader();
+    let buf = new Uint8Array(0);
+    while (buf.length < 29) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const merged = new Uint8Array(buf.length + value.length);
+      merged.set(buf);
+      merged.set(value, buf.length);
+      buf = merged;
+    }
+    reader.cancel().catch(() => {});
+    if (buf.length < 29) return false;
+    const isPng = buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71;
+    if (!isPng) return false;
+    const colorType = buf[25];
+    return colorType === 6 || colorType === 4;
+  } catch (e) {
+    return false;
+  }
+}
+__name(probeImageHasAlpha, "probeImageHasAlpha");
+// In-isolate de-dupe for concurrent requests racing on the exact same
+// uncached set number (e.g. the same set showing in both a dashboard rail
+// and the Inventory list at once, each mounting its own SetPhotoThumb at
+// roughly the same moment). Cloudflare keeps an isolate warm across
+// requests, so this Map correctly catches the common within-isolate case;
+// it doesn't (and can't, without Durable Objects) catch a race across two
+// different isolates -- an accepted, documented gap, same tolerance
+// handleMinifigValue's own "not a perfectly atomic distributed lock"
+// comment already applies to this codebase.
+var _setImageInFlight = /* @__PURE__ */ new Map();
+// GET /set-image?num=<setNum> -- checks the set's own Rebrickable image
+// first (cheapest: one RB call this Worker already has a key for, no
+// Brickset budget spent if it's already a real PNG), only reaching into
+// Brickset's gallery (getSets -> getAdditionalImages, same shared
+// brickset_usage/day counter and BRICKSET_SEED_DAILY_BUDGET the seeding
+// pipeline uses, plus this endpoint's own smaller sub-cap) when the primary
+// image isn't transparent. Most sets should resolve on the free Rebrickable
+// check alone. A definitive negative (every check we attempted actually
+// completed, none were skipped for budget/rate-limit reasons, none errored)
+// is what gets cached for 90 days -- a transient failure or a budget-skip
+// returns the same shape but is deliberately NOT cached, so the next
+// request gets a real chance to complete the check instead of being stuck
+// behind a false "no transparent image" for the full TTL.
+async function handleSetImage(request, url, env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding");
+  // Remote kill switch -- every other paid/external-API surface in this
+  // file can be throttled via an env var without a redeploy (see
+  // FEATURE_MINIFIG_VALUES); this one shipped without one. Off means a
+  // clean, fast error -- the client (Api.fetchTransparentSetImage) already
+  // treats any non-200 response as "no transparent image found" and falls
+  // back to whatever image it already had, so no client-side change is
+  // needed to make this safe to flip.
+  if (env.SET_IMAGE_DISABLED === "true") return err("set_image_disabled", 503);
+  await ensureSetImageCacheTable(env);
+  const setNumRaw = (url.searchParams.get("num") || "").trim();
+  if (!setNumRaw) return err("Missing num param");
+  // Real LEGO set numbers: 2-7 digits, optional "-N" variant suffix. Cheap
+  // to check before spending any API calls or budget on garbage input.
+  if (!/^\d{2,7}(-\d{1,2})?$/.test(setNumRaw)) return err("Invalid set number");
+  const setNum = setNumRaw;
+
+  // Cache check moved ahead of the rate limit -- a cache hit costs nothing
+  // (no external API call, no Brickset budget), so it shouldn't count
+  // against the same per-IP cap that exists to bound expensive live
+  // lookups. A screen rendering many already-resolved thumbnails used to
+  // burn the whole day's cap on free reads alone, then get rate-limited on
+  // a genuinely new set later. Only a request that actually falls through
+  // to a live lookup below reaches the rate limiter now.
+  try {
+    const cached = await env.PRICE_CACHE.prepare(
+      "SELECT * FROM set_image_cache WHERE set_num = ?"
+    ).bind(setNum).first();
+    if (cached) {
+      const ageMs = Date.now() - cached.checked_at;
+      if (ageMs < SET_IMAGE_CACHE_TTL_DAYS * 864e5) {
+        return json({ source: "cache", transparent_url: cached.transparent_url || null });
+      }
+    }
+  } catch (e) {
+    console.error("D1 set_image read:", e.message);
+  }
+
+  // Only requests that actually miss the cache reach here. Combined into a
+  // single INSERT...RETURNING instead of the previous SELECT-then-INSERT --
+  // that was two round trips with a real gap between them: concurrent
+  // requests from the same IP could all read the same pre-increment count
+  // and all pass the check before any of their increments landed, letting
+  // the cap be exceeded under bursty traffic. Checking the count AFTER an
+  // atomic increment closes that gap (each request's own increment is
+  // included in what it checks), and it also removes the previous failure
+  // mode where a transient write error left a stale, never-incremented
+  // count in place for the rest of the day, silently disabling the cap --
+  // there's no separate cached read left for that to happen to; a failed
+  // call here just fails to rate-limit that one request, same as today.
+  await ensureSetImageRateLimitTable(env);
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const rlDay = todayKey();
+  try {
+    const rl = await env.PRICE_CACHE.prepare(`
+      INSERT INTO set_image_rate_limit (ip, day_key, call_count)
+      VALUES (?, ?, 1)
+      ON CONFLICT(ip, day_key) DO UPDATE SET call_count = call_count + 1
+      RETURNING call_count
+    `).bind(ip, rlDay).first();
+    if (rl && rl.call_count > SET_IMAGE_IP_DAILY_CAP) {
+      return err("rate_limited", 429);
+    }
+  } catch (e) {
+    console.error("set_image rate limit check failed:", e.message);
+  }
+
+  if (_setImageInFlight.has(setNum)) {
+    return _setImageInFlight.get(setNum);
+  }
+  const work = (async () => {
+    let transparentUrl = null;
+    // Only a check that actually completed (found a real answer, or hit a
+    // clean 404 meaning "nothing to check") counts as definitive. A
+    // transient error OR a budget/rate-limit skip leaves this false, which
+    // keeps a negative result from being cached below -- see this
+    // function's own doc comment for why that matters.
+    let definitive = true;
+    const rbSetNum = setNum.includes("-") ? setNum : `${setNum}-1`;
+    try {
+      const rbRes = await rbFetch(`sets/${rbSetNum}/`, env);
+      if (rbRes.ok) {
+        const setData = await rbRes.json();
+        const primary = setData.set_img_url;
+        if (primary && await probeImageHasAlpha(primary)) {
+          transparentUrl = primary;
+        }
+      } else if (rbRes.status !== 404) {
+        // 404 = confirmed no such set variant, a real (definitive) answer
+        // of "no primary image to check". Anything else (5xx, 429, ...) is
+        // a transient failure, not a real negative.
+        definitive = false;
+      }
+    } catch (e) {
+      console.error("set-image rebrickable lookup failed:", e.message);
+      definitive = false;
+    }
+
+    if (!transparentUrl && definitive) {
+      // Atomically reserves against both this endpoint's own sub-cap and
+      // the shared cross-caller budget in one D1 round trip (see
+      // reserveBricksetCall) -- previously a separate read of each cap
+      // followed by two independent increments after the fact, which let
+      // a burst of concurrent requests for different uncached set numbers
+      // all read the same pre-increment counts and collectively overshoot
+      // before any of their increments landed.
+      const reservation = await reserveBricksetCall(env, "set_image", SET_IMAGE_BRICKSET_DAILY_CAP);
+      if (reservation === null) {
+        // Skipped entirely for budget reasons -- we never actually looked
+        // at Brickset's gallery, so this is NOT a confirmed negative.
+        definitive = false;
+      } else {
+        const bsKey = env.BRICKSET_KEY || BRICKSET_KEY_FALLBACK;
+        try {
+          // Was hardcoded to "-1" regardless of the actually-requested
+          // variant -- reuse rbSetNum (the same normalized variant already
+          // used for the Rebrickable lookup above) so a request for a
+          // non-default variant (e.g. 75192-2) checks that variant's own
+          // Brickset gallery instead of always checking -1's.
+          const variant = rbSetNum;
+          const params = JSON.stringify({ setNumber: variant, pageSize: 1 });
+          const setsUrl = `https://brickset.com/api/v3.asmx/getSets?apiKey=${encodeURIComponent(bsKey)}&userHash=&params=${encodeURIComponent(params)}`;
+          const r = await fetch(setsUrl);
+          if (r.ok) {
+            const body = await r.text();
+            const ji = body.indexOf("{");
+            if (ji >= 0) {
+              const d = JSON.parse(body.substring(ji));
+              if (d.status === "success") {
+                const set0 = d.sets && d.sets[0];
+                if (set0 && set0.setID && (set0.additionalImageCount || 0) > 0) {
+                  // Separate call, separate reservation -- this is a real
+                  // second Brickset request (getAdditionalImages), not a
+                  // re-check of the same one above.
+                  const reservation2 = await reserveBricksetCall(env, "set_image", SET_IMAGE_BRICKSET_DAILY_CAP);
+                  if (reservation2 === null) {
+                    // Budget ran out between the outer check and here --
+                    // never got to look at the gallery, not a real negative.
+                    definitive = false;
+                  } else {
+                    const imagesUrl = `https://brickset.com/api/v3.asmx/getAdditionalImages?apiKey=${encodeURIComponent(bsKey)}&setID=${set0.setID}`;
+                    const r2 = await fetch(imagesUrl);
+                    if (r2.ok) {
+                      const body2 = await r2.text();
+                      const ji2 = body2.indexOf("{");
+                      if (ji2 >= 0) {
+                        const d2 = JSON.parse(body2.substring(ji2));
+                        if (d2.status === "success") {
+                          const images = Array.isArray(d2.additionalImages) ? d2.additionalImages : [];
+                          for (const im of images) {
+                            const candidate = im.imageURL || im.thumbnailURL;
+                            if (!candidate) continue;
+                            if (await probeImageHasAlpha(candidate)) {
+                              transparentUrl = candidate;
+                              break;
+                            }
+                          }
+                        } else {
+                          definitive = false;
+                        }
+                      } else {
+                        definitive = false;
+                      }
+                    } else {
+                      definitive = false;
+                    }
+                  }
+                }
+              } else {
+                definitive = false;
+              }
+            } else {
+              definitive = false;
+            }
+          } else {
+            definitive = false;
+          }
+        } catch (e) {
+          console.error("set-image brickset lookup failed:", e.message);
+          definitive = false;
+        }
+      }
+    }
+
+    const canCache = transparentUrl !== null || definitive;
+    if (canCache) {
+      try {
+        await env.PRICE_CACHE.prepare(`
+          INSERT INTO set_image_cache (set_num, transparent_url, checked_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(set_num) DO UPDATE SET transparent_url = excluded.transparent_url, checked_at = excluded.checked_at
+        `).bind(setNum, transparentUrl, Date.now()).run();
+      } catch (e) {
+        console.error("D1 set_image write:", e.message);
+      }
+    }
+    return json({ source: "live", transparent_url: transparentUrl, cached: canCache });
+  })();
+  _setImageInFlight.set(setNum, work);
+  try {
+    return await work;
+  } finally {
+    _setImageInFlight.delete(setNum);
+  }
+}
+__name(handleSetImage, "handleSetImage");
 async function handleDebug(url, env) {
   const bsKey = env.BRICKSET_KEY || BRICKSET_KEY_FALLBACK;
   const setNum = url.searchParams.get("set") || "75192";

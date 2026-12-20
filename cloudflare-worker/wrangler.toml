@@ -69,3 +69,10 @@ COMMUNITY_BANNER = "📸 Share a photo of your sets — approved posts appear he
 # below) is provisioned and confirmed working. Gates only the value-fetch
 # button in the minifig feature; catalog browsing works regardless.
 FEATURE_MINIFIG_VALUES = "false"
+# Kill switch for GET /set-image, absent/unset = enabled (opt-OUT, not
+# opt-in, since this is already live and working) -- set to "true" here and
+# redeploy to disable without touching handleSetImage's code. The client
+# (Api.fetchTransparentSetImage) already treats any non-200 response as "no
+# transparent image found" and falls back to whatever image it already had,
+# so flipping this is always safe.
+# SET_IMAGE_DISABLED = "true"
