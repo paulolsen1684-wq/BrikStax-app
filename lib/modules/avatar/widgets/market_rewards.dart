@@ -24,7 +24,8 @@ import 'base_avatar_figure.dart';
 import 'pixel_avatar_widget.dart';
 
 /// Rarity colors tuned for the slate background.
-Color rarityColor(BuildContext context, CosmeticRarity r) => switch (r) {
+Color rarityColor(BuildContext context, CosmeticRarity r) =>
+    !context.bt.isDark ? r.color : switch (r) {
       CosmeticRarity.common    => context.bt.tx2,
       CosmeticRarity.uncommon  => context.bt.positive,
       CosmeticRarity.rare      => const Color(0xFF5B9BD5),
@@ -36,17 +37,22 @@ String _briksText(int n) => '${fmtCount(n)} ${n == 1 ? 'Brik' : 'Briks'}';
 
 const _onGold = Color(0xFF17120A);
 
-class _GoldButton extends StatelessWidget {
+class RewardButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
-  const _GoldButton(this.label, this.onPressed);
+  const RewardButton(this.label, this.onPressed, {super.key});
+
+  /// Readable on every theme's main color, not just gold.
+  static Color onColor(Color c) =>
+      ThemeData.estimateBrightnessForColor(c) == Brightness.dark
+          ? Colors.white : _onGold;
 
   @override
   Widget build(BuildContext context) => FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: context.bt.primary,
-          foregroundColor: _onGold,
+          foregroundColor: onColor(context.bt.primary),
           disabledBackgroundColor: context.bt.surfaceElevated,
           disabledForegroundColor: context.bt.tx2,
           minimumSize: const Size.fromHeight(52),
@@ -54,7 +60,8 @@ class _GoldButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(BrikRadius.control)),
         ),
         child: Text(label, style: BrikType.ui(size: 17,
-            color: onPressed == null ? context.bt.tx2 : _onGold,
+            color: onPressed == null ? context.bt.tx2
+                : onColor(context.bt.primary),
             weight: FontWeight.w700)),
       );
 }
@@ -168,7 +175,7 @@ class _MarketDailyRewardState extends State<MarketDailyReward> {
                       _StreakCard(day: day, claimed: !ready,
                           previous: streak.streak),
                       const SizedBox(height: BrikSpace.lg),
-                      _GoldButton(
+                      RewardButton(
                           ready || _claiming ? 'Crack the brick'
                               : 'Claimed. Come back tomorrow',
                           ready && !_claiming ? _claim : null),
@@ -361,15 +368,18 @@ class MarketReveal extends StatefulWidget {
   final int briksEarned;
   final bool wasDupe;
   final String? reason; // replaces "You got"
+  final String? tag;    // replaces the rarity
   const MarketReveal({super.key, required this.id, this.briksEarned = 0,
-      this.wasDupe = false, this.reason});
+      this.wasDupe = false, this.reason, this.tag});
 
   static Future<void> show(BuildContext context, String id,
-          {int briksEarned = 0, bool wasDupe = false, String? reason}) =>
+          {int briksEarned = 0, bool wasDupe = false, String? reason,
+          String? tag}) =>
       Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (_, __, ___) => MarketReveal(id: id,
-            briksEarned: briksEarned, wasDupe: wasDupe, reason: reason),
+            briksEarned: briksEarned, wasDupe: wasDupe, reason: reason,
+            tag: tag),
         transitionsBuilder: (_, a, __, child) =>
             FadeTransition(opacity: a, child: child),
       ));
@@ -489,13 +499,13 @@ class _MarketRevealState extends State<MarketReveal>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: bt.pill(color),
-            child: Text(_rarity.label, style: BrikType.ui(size: 12,
+            child: Text(widget.tag ?? _rarity.label, style: BrikType.ui(size: 12,
                 color: color, weight: FontWeight.w700)),
           ),
           const SizedBox(height: BrikSpace.md),
           Expanded(child: ScaleTransition(
             scale: CurvedAnimation(parent: _pop, curve: Curves.easeOutBack),
-            child: _stage(color),
+            child: RewardStage(widget.id, color: color, burst: _rarity),
           )),
           if (n > 0) ...[
             const SizedBox(height: BrikSpace.md),
@@ -510,9 +520,9 @@ class _MarketRevealState extends State<MarketReveal>
           ],
           const SizedBox(height: BrikSpace.lg),
           if (widget.wasDupe)
-            _GoldButton('Collect', () => Navigator.pop(context))
+            RewardButton('Collect', () => Navigator.pop(context))
           else ...[
-            _GoldButton(_background != null ? 'Use in my Den'
+            RewardButton(_background != null ? 'Use in my Den'
                 : _piece?.slot == PixelSlot.item ? 'Show it off' : 'Wear it',
                 _use),
             TextButton(
@@ -528,12 +538,25 @@ class _MarketRevealState extends State<MarketReveal>
     ));
   }
 
-  Widget _stage(Color color) {
-    final art = _background == null ? null : denImageAsset(_background!.id);
+}
+
+/// A reward shown off: worn by the player's avatar on a lit stand, or a room
+/// with the avatar standing in it. [burst] throws bricks once.
+class RewardStage extends StatelessWidget {
+  final String id;
+  final Color color;
+  final CosmeticRarity? burst;
+  const RewardStage(this.id, {super.key, required this.color, this.burst});
+
+  @override
+  Widget build(BuildContext context) {
+    final art = backgroundCosmeticsById.containsKey(id)
+        ? denImageAsset(id) : null;
     return Stack(alignment: Alignment.center, children: [
-      Positioned.fill(child: BrickBurstOverlay(color: color,
-          intensity: _rarity.index / 4,
-          duration: Duration(milliseconds: 700 + _rarity.index * 125))),
+      if (burst case final r?)
+        Positioned.fill(child: BrickBurstOverlay(color: color,
+            intensity: r.index / 4,
+            duration: Duration(milliseconds: 700 + r.index * 125))),
       if (art != null)
         AspectRatio(aspectRatio: 1.35, child: Container(
           clipBehavior: Clip.antiAlias,
@@ -546,7 +569,8 @@ class _MarketRevealState extends State<MarketReveal>
           ),
           child: Stack(fit: StackFit.expand, children: [
             Image.asset(art, fit: BoxFit.cover),
-            Align(alignment: const Alignment(0, .85), child: _figure(170)),
+            Align(alignment: const Alignment(0, .85),
+                child: RewardFigure(id, height: 170)),
           ]),
         ))
       else
@@ -559,19 +583,27 @@ class _MarketRevealState extends State<MarketReveal>
             child: Align(alignment: Alignment.topCenter, child: SizedBox(
               height: standY + 24,
               child: Align(alignment: Alignment.bottomCenter,
-                  child: _figure(standY)),
+                  child: RewardFigure(id, height: standY)),
             )),
           ));
         }),
     ]);
   }
+}
 
-  /// The player's own look with the new piece on. No floor item unless that is
-  /// the reward, so the figure stays centered.
-  Widget _figure(double height) {
+/// The player's own look with [id] on. No floor item unless that is the
+/// reward, so the figure stays centered.
+class RewardFigure extends StatelessWidget {
+  final String id;
+  final double height;
+  const RewardFigure(this.id, {super.key, required this.height});
+
+  @override
+  Widget build(BuildContext context) {
     final s = AchievementService.instance.state;
-    String? pick(PixelSlot slot, String? current) =>
-        _piece?.slot == slot ? _piece!.id : current;
+    final slot = pixelCosmeticsById[id]?.slot;
+    String? pick(PixelSlot want, String? current) =>
+        slot == want ? id : current;
     return FittedBox(fit: BoxFit.scaleDown, child: PixelAvatarWidget(
       size: height * .86,
       animated: true,

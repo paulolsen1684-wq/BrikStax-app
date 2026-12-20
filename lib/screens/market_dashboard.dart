@@ -35,6 +35,7 @@ import '../widgets/market.dart';
 import '../widgets/set_image.dart';
 import '../widgets/whats_new_banner.dart';
 import 'add_set.dart';
+import 'login_event_screen.dart';
 import 'market_shell.dart';
 import 'scanner.dart';
 import 'set_detail.dart';
@@ -96,6 +97,7 @@ class MarketDashboard extends StatelessWidget {
               children: [
                 const MarketHeader('BrikStax'),
                 const SizedBox(height: BrikSpace.lg),
+                const LoginEventBanner(),
                 const WhatsNewBanner(),
                 if (col.count == 0)
                   const _EmptyState()

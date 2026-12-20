@@ -14,6 +14,7 @@ import 'services/minifig_service.dart';
 import 'modules/community/services/community_service.dart';
 import 'services/feature_flag_service.dart';
 import 'services/device_identity.dart';
+import 'services/login_event_service.dart';
 import 'screens/dashboard.dart';
 import 'screens/inventory.dart';
 import 'screens/market_shell.dart';
@@ -75,6 +76,7 @@ void main() async {
       await FeatureFlagService.instance.init();
       await DeviceIdentity.instance.init();
       await WhatsNewService.instance.init();
+      await LoginEventService.instance.init();
 
       runApp(
         MultiProvider(

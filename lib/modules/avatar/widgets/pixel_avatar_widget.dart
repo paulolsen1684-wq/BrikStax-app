@@ -358,7 +358,8 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
     return Positioned(
       left: left, top: top, width: w, height: h,
       child: Image.asset(_frameAsset(c),
-          fit: fit, alignment: alignment, filterQuality: FilterQuality.medium),
+          fit: fit, alignment: alignment, filterQuality: FilterQuality.medium,
+          gaplessPlayback: true), // no blink while the next frame loads
     );
   }
 

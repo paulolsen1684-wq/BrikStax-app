@@ -239,6 +239,43 @@
       </div>
 
       <div class="panel">
+        <h2>Log-in Events</h2>
+        <p class="panel-note">One small gift a day while the event runs, and an exclusive item for collecting enough days. Runs by date on every app version that has the feature. Pick the item under Bonus Reward below, then publish here.</p>
+        <div class="field">
+          <label class="field-label" for="evTitle">Event name</label>
+          <input type="text" id="evTitle" maxlength="40" placeholder="Winter Journey">
+          <div class="idline" id="evIdLine"></div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label class="field-label" for="evStart">First day</label>
+            <input type="date" id="evStart">
+          </div>
+          <div class="field">
+            <label class="field-label" for="evEnd">Last day</label>
+            <input type="date" id="evEnd">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label class="field-label" for="evNeed">Days needed for the item</label>
+            <input type="number" id="evNeed" min="1" max="31" value="5">
+            <div class="idline" id="evNeedLine"></div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="evBriks">Briks per day</label>
+            <input type="number" id="evBriks" min="0" max="20" value="2">
+          </div>
+        </div>
+        <div class="idline" id="evPrize" style="margin-bottom:12px;"></div>
+        <button class="btn primary" id="evPublish">Publish event</button>
+        <button class="btn secondary" id="evNew">Start a new one</button>
+        <button class="btn secondary" id="evRefresh">Refresh list</button>
+        <div class="status-msg" id="evStatus" role="status"></div>
+        <div id="evList" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="panel">
         <h2>Release</h2>
         <p class="panel-note">A version can have any number of published quests — each one shows its intro popup exactly once per device, the first time that device sees it. Publishing a second quest under a version that already has one doesn't replace it; give it its own Announcement ID below.</p>
         <div class="row">
@@ -563,7 +600,7 @@ function renderCode() {
   warn.classList.toggle('show', !!(selectedReward && (selectedReward.reserved || selectedReward.isSecret)));
 }
 
-function renderAll() { renderPreview(); renderCode(); }
+function renderAll() { renderPreview(); renderCode(); renderEvent(); }
 
 function setStatus(msg, isError) {
   const el = document.getElementById('statusMsg');
@@ -772,6 +809,116 @@ document.getElementById('publishBtn').addEventListener('click', async () => {
     btn.disabled = false;
   }
 });
+
+// ── Log-in events (GET/POST /events) ────────────────────────────────────────
+// evId is set once an existing event is loaded: players' progress is stored
+// under it, so editing must never change it.
+let evId = null;
+// The page opens with a default reward selected for quests. An event must
+// not go out with it by accident, so it needs a real click.
+let evPicked = false;
+document.getElementById('catalogList').addEventListener('click', e => {
+  if (e.target.closest('.cat-item')) { evPicked = true; renderEvent(); }
+});
+const ev = id => document.getElementById(id);
+const evSlug = () => ev('evTitle').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + (ev('evStart').value ? '-' + ev('evStart').value.slice(0, 4) : '');
+const evLength = () => Math.round((Date.parse(ev('evEnd').value) - Date.parse(ev('evStart').value)) / 864e5) + 1;
+
+function evStatus(msg, isError) {
+  ev('evStatus').textContent = msg;
+  ev('evStatus').className = 'status-msg show' + (isError ? ' error' : '');
+}
+
+function renderEvent() {
+  ev('evIdLine').textContent = evId ? `Editing ${evId}` : `ID: ${evSlug() || '…'}`;
+  const len = evLength();
+  ev('evNeedLine').textContent = len >= 1 ? `of ${len} days, so players can miss ${Math.max(0, len - (+ev('evNeed').value || 0))}` : '';
+  ev('evPrize').textContent = 'Item: ' + (evPicked && selectedReward ? selectedReward.name : 'none picked yet, choose one under Bonus Reward');
+}
+
+async function evCall(path, body) {
+  const secret = secretInput.value.trim();
+  if (!secret) throw new Error('Enter the publish secret first.');
+  const res = await fetch(WORKER_URL + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'x-brikstax-secret': secret, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error('Wrong publish secret.');
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function evRefresh() {
+  ev('evList').innerHTML = '<div class="panel-note">Loading…</div>';
+  try {
+    const { events } = await evCall('/events/all');
+    const today = todayStr();
+    ev('evList').innerHTML = events.length === 0 ? '<div class="panel-note">No events yet.</div>' : `<div class="catalog-list">${events.map((e, i) => {
+      const item = allCatalog().find(c => c.id === e.prizeId);
+      const state = e.endsAt < today ? 'Ended' : e.startsAt > today ? 'Scheduled' : 'Running now';
+      return `<div class="cat-item" data-idx="${i}">
+        <div>
+          <div class="cat-name">${escapeHtml(e.title)}</div>
+          <div class="cat-desc">${state} · ${e.startsAt} to ${e.endsAt} · ${e.daysNeeded} days for ${escapeHtml(item ? item.name : e.prizeId)}</div>
+        </div>
+        <button class="icon-btn" data-del="${i}" aria-label="Delete ${escapeAttr(e.title)}">✕</button>
+      </div>`;
+    }).join('')}</div>`;
+    ev('evList').querySelectorAll('.cat-item').forEach(row => row.addEventListener('click', () => {
+      const e = events[+row.dataset.idx];
+      evId = e.id;
+      evPicked = true;
+      ev('evTitle').value = e.title; ev('evStart').value = e.startsAt; ev('evEnd').value = e.endsAt;
+      ev('evNeed').value = e.daysNeeded; ev('evBriks').value = e.dailyBriks;
+      selectedReward = allCatalog().find(c => c.id === e.prizeId) || null;
+      renderCatalog(); renderSelectedReward(); renderAll();
+      evStatus(`Loaded "${e.title}" for editing.`);
+    }));
+    ev('evList').querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', async click => {
+      click.stopPropagation();
+      const e = events[+btn.dataset.del];
+      if (!confirm(`Delete "${e.title}"? Players stop seeing it, and this can't be undone.`)) return;
+      try { await evCall('/events', { id: e.id, delete: true }); evStatus(`Deleted "${e.title}".`); if (evId === e.id) { evId = null; renderEvent(); } evRefresh(); }
+      catch (err) { evStatus(err.message, true); }
+    }));
+  } catch (e) {
+    ev('evList').innerHTML = `<div class="panel-note">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+['evTitle', 'evStart', 'evEnd', 'evNeed', 'evBriks'].forEach(id => ev(id).addEventListener('input', renderEvent));
+ev('evRefresh').addEventListener('click', evRefresh);
+ev('evNew').addEventListener('click', () => {
+  evId = null;
+  evPicked = false;
+  ['evTitle', 'evStart', 'evEnd'].forEach(id => { ev(id).value = ''; });
+  ev('evStatus').className = 'status-msg';
+  renderEvent();
+});
+ev('evPublish').addEventListener('click', async () => {
+  const title = ev('evTitle').value.trim(), len = evLength();
+  if (!title) return evStatus('Give the event a name.', true);
+  if (!(len >= 1)) return evStatus('Pick a first day and a last day, in that order.', true);
+  if (!evPicked || !selectedReward) return evStatus('Pick the item under Bonus Reward first.', true);
+  const btn = ev('evPublish');
+  btn.disabled = true;
+  evStatus('Publishing…');
+  try {
+    const id = evId || evSlug();
+    await evCall('/events', { id, title, prizeId: selectedReward.id, startsAt: ev('evStart').value, endsAt: ev('evEnd').value, daysNeeded: +ev('evNeed').value, dailyBriks: +ev('evBriks').value });
+    evId = id;
+    evStatus(`Published "${title}". Phones pick it up the next time the app opens.`);
+    renderEvent();
+    evRefresh();
+  } catch (e) {
+    evStatus(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+if (secretInput.value.trim()) evRefresh();
 
 syncAnnouncementIdFromTitle();
 renderTasks();

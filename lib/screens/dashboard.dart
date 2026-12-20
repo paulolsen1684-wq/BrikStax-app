@@ -22,6 +22,7 @@ import '../widgets/brik_icon.dart';
 import '../widgets/set_card.dart';
 import 'set_detail.dart';
 import 'add_set.dart';
+import 'login_event_screen.dart';
 import 'market_dashboard.dart';
 import '../modules/avatar/widgets/near_miss_card.dart';
 import '../modules/avatar/widgets/daily_five_screen.dart';
@@ -58,6 +59,8 @@ class DashboardScreen extends StatelessWidget {
           // ── What's New quest banner — renders nothing once there's no
           //    active entry (see whats_new_service.dart). Sits right below
           //    the hero, same position the design-brainstorm mockup showed.
+          const SliverToBoxAdapter(child: LoginEventBanner(
+              margin: EdgeInsets.fromLTRB(12, 12, 12, 0))),
           const SliverToBoxAdapter(child: WhatsNewBanner()),
 
           // ── Minifig — moved up from the bottom of the scroll (was buried

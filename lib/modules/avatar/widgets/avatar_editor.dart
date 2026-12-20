@@ -519,6 +519,11 @@ class _PixelTile extends StatelessWidget {
                         Text('${p.trophy}\n${p.goal}',
                             textAlign: TextAlign.center,
                             style: BT.body(size: 12, color: bt.tx2)),
+                      ] else if (cosmetic.isQuestExclusive) ...[
+                        const SizedBox(height: 10),
+                        Text('From special events',
+                            textAlign: TextAlign.center,
+                            style: BT.body(size: 12, color: bt.tx2)),
                       ],
                     ]),
             ),
