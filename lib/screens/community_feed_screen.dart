@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import '../utils/haptics.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/brik_icon.dart';
@@ -15,6 +16,7 @@ import '../services/feature_flag_service.dart';
 import '../services/device_identity.dart';
 import '../utils/image_privacy.dart';
 import '../utils/image_letterbox.dart';
+import 'market_dashboard.dart' show MarketHeader;
 
 class CommunityFeedScreen extends StatelessWidget {
   const CommunityFeedScreen({super.key});
@@ -61,14 +63,13 @@ class _CommunityComingSoon extends StatelessWidget {
                 Container(
                   width: 120, height: 120,
                   decoration: BoxDecoration(
-                    color: BT.yellow,
+                    color: BT.c.primary,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: BT.ink, width: BT.bw),
-                    boxShadow: BT.shadow,
+                    border: Border.all(color: BT.c.hairline, width: BT.bw),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(Icons.photo_library_outlined,
-                        size: 64, color: BT.ink),
+                        size: 64, color: BT.c.onPrimary),
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -76,11 +77,11 @@ class _CommunityComingSoon extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: BT.ink,
+                    color: BT.c.surface3,
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text('COMING SOON',
-                      style: BT.display(size: 14, color: BT.yellow)),
+                      style: BT.display(size: 14, color: BT.c.primary)),
                 ),
                 const SizedBox(height: 20),
                 Text('Community Feed', style: BT.display(size: 30, color: bt.tx)),
@@ -130,7 +131,7 @@ class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text.rich(TextSpan(
-        style: BT.body(size: 13, color: BT.ink, weight: FontWeight.w700),
+        style: BT.body(size: 13, color: BT.c.onPrimary, weight: FontWeight.w700),
         children: [
           const WidgetSpan(
             alignment: PlaceholderAlignment.middle,
@@ -140,7 +141,7 @@ class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
               text: ' +$earned Brik${earned == 1 ? '' : 's'} from likes on your posts!'),
         ],
       )),
-      backgroundColor: BT.yellow,
+      backgroundColor: BT.c.primary,
     ));
   }
 
@@ -151,33 +152,10 @@ class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
     return Scaffold(
       backgroundColor: bt.surface,
       body: Column(children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            color: bt.surface,
-            border: Border(
-                bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Row(children: [
-              Text('Community', style: BT.display(size: 26, color: bt.tx)),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => _svc.fetchFeed(),
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: bt.cardBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: bt.cardBorder, width: BT.bw),
-                  ),
-                  child: Icon(Icons.refresh, color: bt.tx, size: 18),
-                ),
-              ),
-            ]),
-          ),
-        ),
+        SafeArea(bottom: false, child: Padding(
+          padding: EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.sm,
+              BrikSpace.lg, BrikSpace.sm),
+          child: MarketHeader('Community', settings: false))),
 
         if (FeatureFlagService.instance.communityBanner != null)
           _BannerNotice(text: FeatureFlagService.instance.communityBanner!),
@@ -224,7 +202,7 @@ class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
               }
               return RefreshIndicator(
                 onRefresh: () => _svc.fetchFeed(),
-                color: BT.yellow,
+                color: BT.c.primary,
                 child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(0, 12, 0, 90),
                   itemCount: _svc.feed.length,
@@ -241,12 +219,11 @@ class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
         child: Container(
           width: 56, height: 56,
           decoration: BoxDecoration(
-            color: BT.yellow,
+            color: BT.c.primary,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: BT.ink, width: BT.bw),
-            boxShadow: BT.shadow,
+            border: Border.all(color: BT.c.hairline, width: BT.bw),
           ),
-          child: const Icon(Icons.add, color: BT.ink, size: 26),
+          child: Icon(Icons.add, color: BT.c.onPrimary, size: 26),
         ),
       ),
     );
@@ -287,15 +264,14 @@ class _BannerNotice extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF3CD),
-        border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
+        color: bt.tint(bt.primary),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.warning_amber_rounded, color: Color(0xFF8A6D00), size: 18),
+        Icon(Icons.info_outline_rounded, color: bt.primary, size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(text,
-              style: BT.body(size: 12, color: const Color(0xFF6B5400), weight: FontWeight.w600)),
+              style: BT.body(size: 12, color: bt.tx, weight: FontWeight.w600)),
         ),
       ]),
     );
@@ -315,7 +291,6 @@ class _PostCard extends StatelessWidget {
       color: bt.cardBg,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: bt.cardBorder, width: BT.bw),
-      boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(3, 3))],
     ),
     clipBehavior: Clip.antiAlias,
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -329,12 +304,12 @@ class _PostCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                   horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: BT.yellow,
+                color: BT.c.primary,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: BT.ink, width: 1.5),
+                border: Border.all(color: BT.c.hairline, width: 1.5),
               ),
               child: Text('#${post.setNum}',
-                  style: BT.mono(size: 9, color: BT.ink)),
+                  style: BT.mono(size: 9, color: BT.c.onPrimary)),
             ),
         ]),
       ),
@@ -350,9 +325,9 @@ class _PostCard extends StatelessWidget {
               ? child
               : Container(
                   color: bt.surface2,
-                  child: const Center(child: CircularProgressIndicator(
+                  child: Center(child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(BT.yellow)))),
+                      valueColor: AlwaysStoppedAnimation(BT.c.primary)))),
           errorBuilder: (_, __, ___) => Container(
             color: bt.surface2,
             child: Icon(Icons.broken_image_outlined,
@@ -375,11 +350,11 @@ class _PostCard extends StatelessWidget {
             Icon(
               post.likedByMe ? Icons.favorite : Icons.favorite_border,
               size: 18,
-              color: post.likedByMe ? BT.red : bt.txMuted,
+              color: post.likedByMe ? BT.c.negative : bt.txMuted,
             ),
             const SizedBox(width: 5),
             Text('${post.likeCount}',
-                style: BT.mono(size: 11, color: post.likedByMe ? BT.red : bt.tx3)),
+                style: BT.mono(size: 11, color: post.likedByMe ? BT.c.negative : bt.tx3)),
           ]),
         ),
       ),
@@ -433,11 +408,11 @@ class _ErrorState extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
                 horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
-              color: BT.yellow,
+              color: BT.c.primary,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: BT.ink, width: BT.bw),
+              border: Border.all(color: BT.c.hairline, width: BT.bw),
             ),
-            child: Text('Retry', style: BT.body(size: 14, color: BT.ink)),
+            child: Text('Retry', style: BT.body(size: 14, color: BT.c.onPrimary)),
           ),
         ),
       ]),
@@ -608,7 +583,7 @@ class _UploadSheetState extends State<_UploadSheet> {
       Navigator.pop(context, true);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         duration: const Duration(seconds: 4),
-        backgroundColor: BT.green,
+        backgroundColor: BT.c.positive,
         content: Row(children: const [
           Icon(Icons.check_circle, color: Colors.white, size: 18),
           SizedBox(width: 8),
@@ -673,18 +648,18 @@ class _UploadSheetState extends State<_UploadSheet> {
                     padding: const EdgeInsets.all(14),
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: BT.yellowBg,
+                      color: BT.c.tint(BT.c.primary),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: BT.yellow3, width: BT.bw),
+                      border: Border.all(color: BT.c.primary, width: BT.bw),
                     ),
                     child: Row(children: [
-                      const Icon(Icons.timer_outlined,
-                          color: BT.gold, size: 18),
+                      Icon(Icons.timer_outlined,
+                          color: BT.c.primary, size: 18),
                       const SizedBox(width: 10),
                       Expanded(child: Text(
                         'You can share another photo in '
                         '${_formatCooldown(_cooldown!)}.',
-                        style: BT.mono(size: 11, color: BT.gold),
+                        style: BT.mono(size: 11, color: BT.c.primary),
                       )),
                     ]),
                   ),
@@ -743,7 +718,9 @@ class _UploadSheetState extends State<_UploadSheet> {
                     decoration: InputDecoration(
                       hintText: 'e.g. 75192',
                       hintStyle: BT.mono(size: 14, color: bt.txMuted),
-                      border: InputBorder.none,
+                      border: kFieldBorder,
+                      enabledBorder: kFieldBorder,
+                      focusedBorder: kFieldBorder,
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 12),
                     ),
@@ -767,7 +744,9 @@ class _UploadSheetState extends State<_UploadSheet> {
                     decoration: InputDecoration(
                       hintText: 'Tell the community about it…',
                       hintStyle: BT.mono(size: 12, color: bt.txMuted),
-                      border: InputBorder.none,
+                      border: kFieldBorder,
+                      enabledBorder: kFieldBorder,
+                      focusedBorder: kFieldBorder,
                       contentPadding: const EdgeInsets.all(12),
                     ),
                   ),
@@ -782,21 +761,19 @@ class _UploadSheetState extends State<_UploadSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
                       color: (_image == null || onCooldown)
-                          ? bt.surface2 : BT.yellow,
+                          ? bt.surface2 : BT.c.primary,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                           color: (_image == null || onCooldown)
-                              ? bt.cardBorder : BT.ink,
+                              ? bt.cardBorder : BT.c.primary,
                           width: BT.bw),
-                      boxShadow: (_image == null || onCooldown)
-                          ? [] : BT.shadow,
                     ),
                     child: _submitting
-                        ? const Center(child: SizedBox(
+                        ? Center(child: SizedBox(
                             width: 20, height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2,
                                 valueColor:
-                                    AlwaysStoppedAnimation(BT.ink))))
+                                    AlwaysStoppedAnimation(BT.c.onPrimary))))
                         : Text(
                             onCooldown
                                 ? 'Come back in ${_formatCooldown(_cooldown!)}'
@@ -804,7 +781,7 @@ class _UploadSheetState extends State<_UploadSheet> {
                             textAlign: TextAlign.center,
                             style: BT.body(size: 15,
                                 color: (_image == null || onCooldown)
-                                    ? bt.txMuted : BT.ink)),
+                                    ? bt.txMuted : BT.c.onPrimary)),
                   ),
                 ),
                 const SizedBox(height: 10),

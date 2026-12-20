@@ -10,9 +10,10 @@ import '../../../theme/app_themes.dart';
 import '../../../utils/ebay_affiliate.dart';
 import '../data/daily_content.dart';
 import '../services/daily_five_service.dart';
-import 'daily_claim_screen.dart';
-import 'loot_roll_widget.dart';
+import 'market_rewards.dart';
 import '../../../widgets/brik_icon.dart';
+import '../../../theme/tokens.dart';
+import '../../../widgets/market.dart';
 
 class DailyFiveScreen extends StatefulWidget {
   const DailyFiveScreen({super.key});
@@ -38,53 +39,11 @@ class _State extends State<DailyFiveScreen> {
       backgroundColor: bt.surface,
       body: Column(children: [
         // Header
-        Container(
-          decoration: BoxDecoration(
-            color: bt.surface,
-            border: Border(
-                bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Row(children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: bt.cardBg,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                          color: bt.cardBorder, width: BT.bw),
-                      boxShadow: [BoxShadow(
-                          color: bt.shadowColor,
-                          offset: const Offset(2, 2))],
-                    ),
-                    child: Icon(Icons.arrow_back_ios_new,
-                        color: bt.tx, size: 16),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text('Daily 5', style: BT.display(size: 26, color: bt.tx)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: done == 5 ? BT.yellow : BT.ink,
-                    borderRadius: BorderRadius.circular(100),
-                    border: Border.all(color: BT.ink, width: BT.bw),
-                  ),
-                  child: Text('$done / 5',
-                      style: BT.display(size: 15,
-                          color: done == 5 ? BT.ink : BT.yellow)),
-                ),
-              ]),
-            ),
-          ),
-        ),
+        MarketTopBar('Daily Five', actions: [
+          Padding(padding: const EdgeInsets.only(right: 8), child: Text(
+              '$done of 5', style: BrikType.num(size: 15,
+                  color: done == 5 ? bt.primary : bt.tx2))),
+        ]),
 
         Expanded(child: ListView(
           padding: const EdgeInsets.all(14),
@@ -95,7 +54,7 @@ class _State extends State<DailyFiveScreen> {
               subtitle: 'Claim your daily brick',
               onTap: () async {
                 await Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const DailyClaimScreen()));
+                    builder: (_) => const MarketDailyReward()));
                 _refresh();
               },
             ),
@@ -158,12 +117,8 @@ class _State extends State<DailyFiveScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
               color: done
-                  ? const Color(0xFF1D9E75) : bt.cardBorder,
+                  ? bt.positive : bt.cardBorder,
               width: BT.bw),
-          boxShadow: done
-              ? []
-              : [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
         ),
         child: Row(children: [
           Opacity(
@@ -184,8 +139,8 @@ class _State extends State<DailyFiveScreen> {
             ],
           )),
           if (done)
-            const Icon(Icons.check_circle,
-                color: Color(0xFF1D9E75), size: 24)
+            Icon(Icons.check_circle,
+                color: bt.positive, size: 24)
           else
             Icon(Icons.chevron_right, color: bt.txMuted, size: 22),
         ]),
@@ -197,12 +152,7 @@ class _State extends State<DailyFiveScreen> {
     onTap: () async {
       final result = await DailyFiveService.instance.claimBonus();
       if (result != null && mounted) {
-        // Was just `LootRollWidget.show(context, result.roll)` -- silently
-        // dropped briksEarned/wasDupe, so any Briks from the bonus roll
-        // (including the new +10 follow-through bonus, see
-        // DailyFiveService.claimBonus) landed in the wallet without ever
-        // being shown in the reveal popup.
-        await LootRollWidget.show(context, result.roll,
+        await MarketReveal.show(context, result.roll.cosmeticId,
             briksEarned: result.briksEarned, wasDupe: result.wasDupe);
       }
       _refresh();
@@ -210,10 +160,9 @@ class _State extends State<DailyFiveScreen> {
     child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: BT.yellow,
+        color: BT.c.primary,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: BT.ink, width: BT.bw),
-        boxShadow: BT.shadow,
+        border: Border.all(color: BT.c.hairline, width: BT.bw),
       ),
       child: Row(children: [
         const Text('🎁', style: TextStyle(fontSize: 28)),
@@ -221,12 +170,12 @@ class _State extends State<DailyFiveScreen> {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Daily 5 complete!', style: BT.display(size: 16, color: BT.ink)),
+            Text('Daily 5 complete!', style: BT.display(size: 16, color: BT.c.onPrimary)),
             Text('Tap to claim your bonus roll',
-                style: BT.mono(size: 10, color: BT.tx2)),
+                style: BT.mono(size: 10, color: BT.c.onPrimary)),
           ],
         )),
-        const Icon(Icons.chevron_right, color: BT.ink, size: 22),
+        Icon(Icons.chevron_right, color: BT.c.onPrimary, size: 22),
       ]),
     ),
   );
@@ -261,7 +210,7 @@ class _State extends State<DailyFiveScreen> {
                 _statRow(bt, 'Overall ROI',
                     '${col.portfolioRoi! >= 0 ? "+" : ""}${col.portfolioRoi!.toStringAsFixed(1)}%',
                     color: col.portfolioRoi! >= 0
-                        ? BT.green : const Color(0xFFE24B4A)),
+                        ? BT.c.positive : bt.negative),
               if (col.topGainers.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -275,9 +224,9 @@ class _State extends State<DailyFiveScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: BT.greenBg,
+                      color: BT.c.tint(BT.c.positive),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: BT.green, width: BT.bw),
+                      border: Border.all(color: BT.c.positive, width: BT.bw),
                     ),
                     child: Row(children: [
                       const Text('💰', style: TextStyle(fontSize: 16)),
@@ -285,7 +234,7 @@ class _State extends State<DailyFiveScreen> {
                       Expanded(child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text("It's climbing — see what it's selling for",
-                            style: BT.body(size: 12, color: BT.green,
+                            style: BT.body(size: 12, color: BT.c.positive,
                                 weight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Row(children: [
@@ -295,16 +244,16 @@ class _State extends State<DailyFiveScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: BT.yellowBg,
+                              color: BT.c.tint(BT.c.primary),
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: BT.gold, width: 1),
+                              border: Border.all(color: BT.c.primary, width: 1),
                             ),
                             child: Text('AFFILIATE',
-                                style: BT.mono(size: 6, color: BT.gold)),
+                                style: BT.mono(size: 6, color: BT.c.primary)),
                           ),
                         ]),
                       ])),
-                      const Icon(Icons.open_in_new, size: 14, color: BT.green),
+                      Icon(Icons.open_in_new, size: 14, color: BT.c.positive),
                     ]),
                   ),
                 ),
@@ -317,12 +266,12 @@ class _State extends State<DailyFiveScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: Center(child: Text('Nice!',
-                    style: BT.body(size: 14, color: BT.ink))),
+                    style: BT.body(size: 14, color: BT.c.onPrimary))),
               ),
             ),
           ]),
@@ -397,11 +346,11 @@ class _State extends State<DailyFiveScreen> {
                 Color bd = bt.cardBorder;
                 if (answered) {
                   if (correct) {
-                    bg = const Color(0xFFE1F5EE);
-                    bd = const Color(0xFF1D9E75);
+                    bg = bt.tint(bt.positive);
+                    bd = bt.positive;
                   } else if (i == picked) {
-                    bg = const Color(0xFFFCEBEB);
-                    bd = const Color(0xFFE24B4A);
+                    bg = bt.tint(bt.negative);
+                    bd = bt.negative;
                   }
                 }
                 return Padding(
@@ -433,8 +382,8 @@ class _State extends State<DailyFiveScreen> {
                       : '✗ Not quite',
                   style: BT.body(size: 13,
                       color: picked == q.answerIndex
-                          ? const Color(0xFF1D9E75)
-                          : const Color(0xFFE24B4A)),
+                          ? bt.positive
+                          : bt.negative),
                 ),
                 const SizedBox(height: 4),
                 Text(q.fact,
@@ -447,14 +396,14 @@ class _State extends State<DailyFiveScreen> {
                     padding:
                         const EdgeInsets.symmetric(vertical: 11),
                     decoration: BoxDecoration(
-                      color: BT.yellow,
+                      color: BT.c.primary,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: BT.ink, width: BT.bw),
+                          color: BT.c.hairline, width: BT.bw),
                     ),
                     child: Center(child: Text('Done',
                         style: BT.body(size: 14,
-                            color: BT.ink))),
+                            color: BT.c.onPrimary))),
                   ),
                 ),
               ],
@@ -521,7 +470,7 @@ class _State extends State<DailyFiveScreen> {
               const SizedBox(height: 8),
               Text(
                 'Market: \$${(s.ebayAvg as num).toStringAsFixed(0)}',
-                style: BT.body(size: 14, color: BT.green),
+                style: BT.body(size: 14, color: BT.c.positive),
               ),
             ],
             const SizedBox(height: 14),
@@ -531,12 +480,12 @@ class _State extends State<DailyFiveScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: Center(child: Text('Nice!',
-                    style: BT.body(size: 14, color: BT.ink))),
+                    style: BT.body(size: 14, color: BT.c.onPrimary))),
               ),
             ),
           ]),
@@ -568,12 +517,12 @@ class _State extends State<DailyFiveScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: Center(child: Text('Got it',
-                    style: BT.body(size: 14, color: BT.ink))),
+                    style: BT.body(size: 14, color: BT.c.onPrimary))),
               ),
             ),
           ]),

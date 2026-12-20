@@ -1,23 +1,10 @@
 // lib/models/checker_part.dart
 //
-// Response shape for the Worker's GET /parts?set=<num> endpoint (see
-// cloudflare-worker/worker.js's handleParts) -- the same endpoint
-// cloudflare-site/checker.html has always used. `id` is "{partNum}__{colorId}",
-// a stable per-part-per-color key already used as the merge key on the
-// server side; PartCheckService persists progress against this same id.
+// A set's piece list for the Parts Checker, built from Rebrickable's parts
+// rows. `id` is "{partNum}__{colorId}"; PartCheckService saves progress
+// against it, so it must not change.
 //
-// NOTE: `qty` is the set's raw per-part quantity as Rebrickable reports it,
-// which already includes spares baked in (handleParts sums every row for a
-// part_num+color_id pair regardless of is_spare) -- same behavior the
-// website version has always had. Unlike handlePartsMerge (parts-merge
-// endpoint), this doesn't separate out a spareQty, so "Need 3" can include
-// 1 spare LEGO already boxed extra. Known parity gap with the merger, not
-// fixed here -- would need a handleParts change (and a matching website
-// update) to address for both surfaces at once.
-// Top-level, not a class member -- a `num`-typed field on CheckerSetInfo
-// below shadows the core `num` type within that class's own body, so any
-// `as num` cast has to happen out here instead.
-int? _asInt(dynamic v) => v == null ? null : (v as num).toInt();
+// `qty` includes the spares LEGO puts in the box, unlike the Parts Merger.
 
 class CheckerSetInfo {
   final String num;
@@ -33,14 +20,6 @@ class CheckerSetInfo {
     this.numParts,
     this.imgUrl,
   });
-
-  factory CheckerSetInfo.fromJson(Map<String, dynamic> j) => CheckerSetInfo(
-        num: j['num'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        year: _asInt(j['year']),
-        numParts: _asInt(j['numParts']),
-        imgUrl: j['imgUrl'] as String?,
-      );
 }
 
 class CheckerPart {
@@ -61,16 +40,29 @@ class CheckerPart {
     required this.qty,
     this.imgUrl,
   });
+}
 
-  factory CheckerPart.fromJson(Map<String, dynamic> j) => CheckerPart(
-        id: j['id'] as String? ?? '',
-        partNum: j['partNum'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        color: j['color'] as String? ?? '',
-        colorHex: j['colorHex'] as String?,
-        qty: (j['qty'] as num?)?.toInt() ?? 0,
-        imgUrl: j['imgUrl'] as String?,
-      );
+/// One entry per part and color, quantities added up.
+List<CheckerPart> checkerPartsFrom(List<Map<String, dynamic>> rows) {
+  final qty = <String, int>{};
+  final first = <String, Map<String, dynamic>>{};
+  for (final r in rows) {
+    final id = '${r['part']['part_num']}__${r['color']['id']}';
+    qty[id] = (qty[id] ?? 0) + (r['quantity'] as int);
+    first[id] ??= r;
+  }
+  return [
+    for (final MapEntry(key: id, value: r) in first.entries)
+      CheckerPart(
+        id: id,
+        partNum: r['part']['part_num'] as String,
+        name: r['part']['name'] as String? ?? '',
+        color: r['color']['name'] as String? ?? '',
+        colorHex: r['color']['rgb'] == null ? null : '#${r['color']['rgb']}',
+        qty: qty[id]!,
+        imgUrl: r['part']['part_img_url'] as String?,
+      ),
+  ];
 }
 
 enum CheckerPartStatus { complete, partial, missing }

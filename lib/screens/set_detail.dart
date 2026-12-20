@@ -1,6 +1,5 @@
 // lib/screens/set_detail.dart — BrikStax Brick UI
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,10 +13,13 @@ import '../services/minifig_service.dart';
 import '../services/rebrickable_link.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import '../widgets/atoms.dart';
 import '../widgets/sheets.dart';
 import 'parts_checker_screen.dart';
-import 'set_share_screen.dart';
+import 'market_set_share.dart';
+import '../widgets/market.dart';
+import '../widgets/set_image.dart';
 
 class SetDetailScreen extends StatefulWidget {
   final String setId;
@@ -63,7 +65,6 @@ class _State extends State<SetDetailScreen>
           );
         }
         final s  = matches.first;
-        final tc = themeColor(s.theme ?? '');
         _loadExtras(s.num);
 
         return Scaffold(
@@ -85,10 +86,10 @@ class _State extends State<SetDetailScreen>
             // pattern (Airbnb-listing-style: swipeable photo header, page
             // content scrolls independently below it).
             SizedBox(
-              height: 230,
+              height: 270,
               width: double.infinity,
               child: Stack(children: [
-                _HeroBg(s: s, tc: tc, extras: _extras),
+                _HeroBg(s: s, extras: _extras),
                 Positioned(
                   top: MediaQuery.of(context).padding.top + 10,
                   left: 12,
@@ -116,7 +117,7 @@ class _State extends State<SetDetailScreen>
                     child: Row(children: [
                       _PTile('Retail', s.retail),
                       _PTile('Paid',   s.paid),
-                      _PTile('eBay',   s.ebayAvg, color: BT.green,
+                      _PTile('eBay',   s.ebayAvg, color: BT.c.positive,
                           isFallback: s.ebayAvgIsFallback),
                       _RoiTile(s.roi),
                     ]),
@@ -130,9 +131,9 @@ class _State extends State<SetDetailScreen>
                       margin: const EdgeInsets.all(12),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: BT.greenBg,
+                        color: BT.c.tint(BT.c.positive),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: BT.green, width: BT.bw),
+                        border: Border.all(color: BT.c.positive, width: BT.bw),
                       ),
                       child: Row(children: [
                         const Text('🔥', style: TextStyle(fontSize: 20)),
@@ -142,7 +143,7 @@ class _State extends State<SetDetailScreen>
                             children: [
                           Text(
                             'In its price-climb window',
-                            style: BT.body(size: 13, color: BT.green,
+                            style: BT.body(size: 13, color: BT.c.positive,
                                 weight: FontWeight.w700),
                           ),
                           const SizedBox(height: 2),
@@ -169,7 +170,7 @@ class _State extends State<SetDetailScreen>
                         Tab(text: 'Chart'),
                         Tab(text: 'Details'),
                       ],
-                      indicatorColor: BT.yellow,
+                      indicatorColor: BT.c.primary,
                       indicatorWeight: 3,
                       labelStyle: BT.mono(size: 11, weight: FontWeight.w500),
                       unselectedLabelStyle: BT.mono(size: 11),
@@ -199,15 +200,14 @@ class _State extends State<SetDetailScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
               decoration: BoxDecoration(
-                color: BT.yellow,
+                color: BT.c.primary,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: BT.ink, width: BT.bw),
-                boxShadow: BT.shadow,
+                border: Border.all(color: BT.c.hairline, width: BT.bw),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.refresh, color: BT.ink, size: 18),
+                Icon(Icons.refresh, color: BT.c.onPrimary, size: 18),
                 const SizedBox(width: 6),
-                Text('Refresh eBay', style: BT.body(size: 14, color: bt.tx)),
+                Text('Refresh eBay', style: BT.body(size: 14, color: bt.onPrimary)),
               ]),
             ),
           ),
@@ -230,9 +230,8 @@ class _State extends State<SetDetailScreen>
 // swipe to, so this never depends on the BrickSet fetch having completed.
 class _HeroBg extends StatefulWidget {
   final LegoSet s;
-  final Color tc;
   final BrickSetExtras? extras;
-  const _HeroBg({required this.s, required this.tc, this.extras});
+  const _HeroBg({required this.s, this.extras});
 
   @override
   State<_HeroBg> createState() => _HeroBgState();
@@ -257,44 +256,31 @@ class _HeroBgState extends State<_HeroBg> {
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
-    final tc = widget.tc;
+    final bt = context.bt;
     final extras = widget.extras;
     final images = _images;
 
     return Stack(fit: StackFit.expand, children: [
-        StudBackground(color: tc, child: const SizedBox.expand()),
+        ColoredBox(color: bt.surfaceElevated),
+        // Clear of the buttons above and the name below.
         if (images.isNotEmpty)
-          ColorFiltered(
-            colorFilter: ColorFilter.mode(
-                Colors.black.withOpacity(.25), BlendMode.darken),
-            child: images.length == 1
-                ? CachedNetworkImage(
-                    imageUrl: images.first,
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                    height: double.infinity,
-                  )
-                : PageView.builder(
-                    controller: _pageCtrl,
-                    itemCount: images.length,
-                    onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (_, i) => CachedNetworkImage(
-                      imageUrl: images[i],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      height: double.infinity,
-                    ),
-                  ),
-          ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Colors.black38],
-            ),
-          ),
-        ),
+          Positioned.fill(top: MediaQuery.paddingOf(context).top + 4,
+              bottom: 96,
+              child: PageView.builder(
+                controller: _pageCtrl,
+                itemCount: images.length,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (_, i) => SetArtView(images[i],
+                    key: ValueKey(images[i])),
+              )),
+        // Swipes must still reach the pictures underneath.
+        IgnorePointer(child: DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            stops: const [.45, .8],
+            colors: [bt.surface.withValues(alpha: 0), bt.surface],
+          )),
+        )),
         Positioned(
           bottom: 14, left: 16, right: 16,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -320,7 +306,7 @@ class _HeroBgState extends State<_HeroBg> {
                       width: i == _page ? 14 : 5,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: i == _page ? Colors.white : Colors.white38,
+                        color: i == _page ? bt.primary : bt.surface3,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -330,7 +316,7 @@ class _HeroBgState extends State<_HeroBg> {
               const SizedBox(height: 8),
             ],
             Wrap(spacing: 6, children: [
-              CondBadge(s.status),
+              ConditionTag(s.status),
               if (s.theme != null)
                 ThemeBadge(theme: s.theme!.split(' > ').first),
               if (s.retired)
@@ -352,19 +338,19 @@ class _HeroBgState extends State<_HeroBg> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: BT.green.withOpacity(.2),
+                    color: BT.c.positive.withOpacity(.2),
                     borderRadius: BorderRadius.circular(100),
-                    border: Border.all(color: BT.green, width: 1.5),
+                    border: Border.all(color: BT.c.positive, width: 1.5),
                   ),
                   child: Text('🔥 Price climb window',
                       style: BT.mono(size: 8,
-                          color: BT.green,
+                          color: BT.c.positive,
                           weight: FontWeight.w500)),
                 ),
             ]),
             const SizedBox(height: 6),
             Text(s.name,
-                style: BT.display(size: 22, color: Colors.white),
+                style: BT.display(size: 22, color: bt.tx),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
@@ -372,7 +358,7 @@ class _HeroBgState extends State<_HeroBg> {
               Expanded(child: Text(
                 '${s.num}  ·  ${s.year ?? '?'}  ·  '
                 '${s.pieces != null ? '${s.pieces} pcs' : ''}',
-                style: BT.mono(size: 11, color: Colors.white60),
+                style: BT.mono(size: 11, color: bt.tx2),
                 overflow: TextOverflow.ellipsis,
               )),
               // BrickSet's average star rating, right next to the set's
@@ -385,7 +371,6 @@ class _HeroBgState extends State<_HeroBg> {
                 _StarRating(
                   rating: extras.rating!,
                   count: extras.ratingCount,
-                  light: true,
                   iconSize: 12,
                 ),
               ],
@@ -425,7 +410,7 @@ class _HeroShareButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: () => Navigator.push(context,
-        MaterialPageRoute(builder: (_) => SetShareScreen(set: set))),
+        MaterialPageRoute(builder: (_) => MarketSetShare(set: set))),
     child: Container(
       width: 36, height: 36,
       decoration: BoxDecoration(
@@ -461,7 +446,7 @@ class _PTile extends StatelessWidget {
             if (isFallback) ...[
               const SizedBox(width: 4),
               Icon(Icons.warning_amber_rounded,
-                  size: 11, color: BT.orange),
+                  size: 11, color: BT.c.warning),
             ],
           ]),
           const SizedBox(height: 4),
@@ -482,9 +467,9 @@ class _RoiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bt    = context.bt;
-    final color = roi == null ? bt.tx3 : roi! >= 0 ? BT.green : BT.red;
+    final color = roi == null ? bt.tx3 : roi! >= 0 ? BT.c.positive : BT.c.negative;
     final bg    = roi == null ? bt.surface2
-        : roi! >= 0 ? BT.greenBg : BT.redBg;
+        : roi! >= 0 ? BT.c.tint(BT.c.positive) : BT.c.tint(BT.c.negative);
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
@@ -538,13 +523,13 @@ class _PricesTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF0E6),
+              color: bt.tint(bt.warning),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: BT.orange, width: BT.bw),
+              border: Border.all(color: BT.c.warning, width: BT.bw),
             ),
             child: Row(children: [
-              const Icon(Icons.warning_amber_rounded,
-                  color: BT.orange, size: 20),
+              Icon(Icons.warning_amber_rounded,
+                  color: BT.c.warning, size: 20),
               const SizedBox(width: 10),
               Expanded(child: Text(
                 s.status == 'sealed'
@@ -559,12 +544,12 @@ class _PricesTab extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         if (s.ebaySealed != null) ...[
-          _sectionLabel(bt, '📦 Sealed / NIB'),
+          _sectionLabel(bt, '📦 Sealed', bt.sealed),
           _priceRow(bt, 'Avg sold', s.ebaySealed),
           const SizedBox(height: 12),
         ],
         if (s.ebayOpen != null) ...[
-          _sectionLabel(bt, '🔓 Open box'),
+          _sectionLabel(bt, '🔓 Opened', bt.opened),
           _priceRow(bt, 'Avg sold', s.ebayOpen),
           const SizedBox(height: 12),
         ],
@@ -575,8 +560,6 @@ class _PricesTab extends StatelessWidget {
               color: bt.surface2,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: bt.cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
             ),
             child: Row(children: [
               Expanded(child: Text('Sealed premium',
@@ -595,12 +578,10 @@ class _PricesTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: s.roi! >= 0 ? BT.greenBg : BT.redBg,
+              color: s.roi! >= 0 ? BT.c.tint(BT.c.positive) : BT.c.tint(BT.c.negative),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                  color: s.roi! >= 0 ? BT.green : BT.red, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
+                  color: s.roi! >= 0 ? BT.c.positive : BT.c.negative, width: BT.bw),
             ),
             child: Column(children: [
               InfoRow(
@@ -608,13 +589,13 @@ class _PricesTab extends StatelessWidget {
                 value: '${s.ebayAvg! >= s.effectivePaid! ? "+" : ""}'
                     '\$${(s.ebayAvg! - s.effectivePaid!).toStringAsFixed(2)}',
                 valueColor:
-                    s.ebayAvg! >= s.effectivePaid! ? BT.green : BT.red,
+                    s.ebayAvg! >= s.effectivePaid! ? BT.c.positive : BT.c.negative,
               ),
               InfoRow(
                 label: 'ROI',
                 value: '${s.roi! >= 0 ? "+" : ""}'
                     '${s.roi!.toStringAsFixed(1)}%',
-                valueColor: s.roi! >= 0 ? BT.green : BT.red,
+                valueColor: s.roi! >= 0 ? BT.c.positive : BT.c.negative,
               ),
             ]),
           ),
@@ -625,17 +606,17 @@ class _PricesTab extends StatelessWidget {
             padding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: BT.yellowBg,
+              color: BT.c.tint(BT.c.primary),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: BT.yellow3, width: BT.bw),
-              boxShadow: const [
-                BoxShadow(color: BT.yellow3, offset: Offset(2, 2))
+              border: Border.all(color: BT.c.primary, width: BT.bw),
+              boxShadow: [
+                BoxShadow(color: BT.c.primary, offset: Offset(2, 2))
               ],
             ),
             child: InfoRow(
               label: '🟡 LEGO Insider points',
               value: '\$${s.insiderPoints!.toStringAsFixed(2)}',
-              valueColor: BT.gold,
+              valueColor: BT.c.primary,
             ),
           ),
         if (s.ebayFetchedAt != null)
@@ -681,11 +662,11 @@ class _PricesTab extends StatelessWidget {
     );
   }
 
-  Widget _sectionLabel(BrikStaxColors bt, String t) => Padding(
+  Widget _sectionLabel(BrikStaxColors bt, String t, [Color? color]) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(t,
         style: BT.mono(size: 9,
-            color: BT.blue, weight: FontWeight.w500)),
+            color: color ?? bt.tx2, weight: FontWeight.w500)),
   );
 
   Widget _priceRow(BrikStaxColors bt, String label, double? value) =>
@@ -696,8 +677,6 @@ class _PricesTab extends StatelessWidget {
           color: bt.cardBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: [BoxShadow(color: bt.shadowColor,
-              offset: const Offset(2, 2))],
         ),
         child: Row(children: [
           Text(label, style: BT.mono(size: 11, color: bt.tx3)),
@@ -712,115 +691,93 @@ class _PricesTab extends StatelessWidget {
 }
 
 // ── Chart tab ─────────────────────────────────────────────────────────────────
+/// What the set cost against what it sells for, and its own price over time
+/// once there are two or more refreshes to draw.
 class _ChartTab extends StatelessWidget {
   final LegoSet s;
   const _ChartTab({required this.s});
 
   @override
   Widget build(BuildContext context) {
-    final bt     = context.bt;
-    final hasData = s.ebaySealed != null || s.ebayOpen != null;
-    if (!hasData) return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.show_chart, size: 48, color: bt.txMuted),
-        const SizedBox(height: 12),
-        Text('No chart data yet',
-            style: BT.body(size: 14, color: bt.txMuted)),
+    final bt = context.bt;
+    if (s.ebaySealed == null && s.ebayOpen == null) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.show_chart_rounded, size: 44, color: bt.tx2),
+        const SizedBox(height: BrikSpace.md),
+        Text('No prices yet', style: BrikType.ui(size: 17, color: bt.tx,
+            weight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Text('Tap Refresh eBay to load prices',
-            style: BT.mono(size: 11, color: bt.tx2),
-            textAlign: TextAlign.center),
-      ]),
-    );
+        Text('Tap Refresh eBay to load them.',
+            style: BrikType.ui(size: 14, color: bt.tx2)),
+      ]));
+    }
+    final prices = [
+      if (s.paid != null) ('You paid', s.paid!, bt.tx),
+      if (s.retail != null) ('Retail', s.retail!, bt.tx2),
+      if (s.ebaySealed != null) ('Sealed on eBay', s.ebaySealed!, bt.sealed),
+      if (s.ebayOpen != null) ('Opened on eBay', s.ebayOpen!, bt.opened),
+    ];
+    final top = prices.fold(0.0, (a, p) => p.$2 > a ? p.$2 : a);
+    final history = [
+      for (final p in s.status == 'sealed' ? s.phSealed : s.phOpen)
+        if (p.avg != null) p,
+    ];
+    final title = BrikType.ui(size: 16, color: bt.tx, weight: FontWeight.w700);
+    final small = BrikType.ui(size: 13, color: bt.tx2);
+    String day(DateTime d) => '${d.month}/${d.day}/${d.year % 100}';
 
-    final spots = <FlSpot>[];
-    if (s.retail     != null) spots.add(FlSpot(0, s.retail!));
-    if (s.paid       != null) spots.add(FlSpot(1, s.paid!));
-    if (s.ebayOpen   != null) spots.add(FlSpot(2, s.ebayOpen!));
-    if (s.ebaySealed != null) spots.add(FlSpot(3, s.ebaySealed!));
-
-    final vals = spots.map((e) => e.y).toList();
-    final minY = (vals.reduce((a, b) => a < b ? a : b) * .9).floorToDouble();
-    final maxY = (vals.reduce((a, b) => a > b ? a : b) * 1.1).ceilToDouble();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-      child: Column(children: [
-        Expanded(
-          child: LineChart(LineChartData(
-            minY: minY, maxY: maxY,
-            gridData: const FlGridData(show: false),
-            borderData: FlBorderData(show: false),
-            titlesData: FlTitlesData(
-              bottomTitles: AxisTitles(sideTitles: SideTitles(
-                showTitles: true,
-                getTitlesWidget: (v, _) {
-                  const labels = ['MSRP', 'Paid', 'Open', 'Sealed'];
-                  final i = v.toInt();
-                  if (i < 0 || i >= labels.length) return const SizedBox();
-                  return Text(labels[i],
-                      style: BT.mono(size: 8, color: bt.tx3));
-                },
-              )),
-              leftTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false)),
-              topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false)),
-              rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false)),
-            ),
-            lineBarsData: [
-              LineChartBarData(
-                spots: spots,
-                isCurved: true,
-                color: BT.yellow3,
-                barWidth: 3,
-                dotData: FlDotData(
-                  getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
-                    radius: 5,
-                    color: BT.yellow,
-                    strokeColor: BT.ink,
-                    strokeWidth: BT.bw,
-                  ),
-                ),
-                belowBarData: BarAreaData(
-                  show: true,
-                  color: BT.yellow.withOpacity(.1),
-                ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.lg,
+          BrikSpace.lg, 100),
+      children: [
+        Text('Price comparison', style: title),
+        const SizedBox(height: BrikSpace.sm),
+        Container(
+          padding: const EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.lg,
+              BrikSpace.lg, 2),
+          decoration: bt.card(),
+          child: Column(children: [
+            for (final (label, value, color) in prices) ...[
+              Row(children: [
+                Expanded(child: Text(label, style: small)),
+                Text('\$${value.toStringAsFixed(2)}',
+                    style: BrikType.num(size: 15, color: bt.tx)),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                    value: top == 0 ? 0 : value / top, minHeight: 8,
+                    color: color, backgroundColor: bt.surface3),
               ),
+              const SizedBox(height: 14),
             ],
-          )),
+          ]),
         ),
-        const SizedBox(height: 16),
-        Wrap(spacing: 16, runSpacing: 8, children: [
-          if (s.retail     != null)
-            _legend(BT.yellow3, 'MSRP \$${s.retail!.toStringAsFixed(0)}',
-                bt),
-          if (s.paid       != null)
-            _legend(bt.tx,    'Paid \$${s.paid!.toStringAsFixed(0)}', bt),
-          if (s.ebayOpen   != null)
-            _legend(BT.green, 'Open \$${s.ebayOpen!.toStringAsFixed(0)}',
-                bt),
-          if (s.ebaySealed != null)
-            _legend(BT.blue,
-                'Sealed \$${s.ebaySealed!.toStringAsFixed(0)}', bt),
-        ]),
-      ]),
+        const SizedBox(height: BrikSpace.xl),
+        Text('${s.status == 'sealed' ? 'Sealed' : 'Opened'} price over time',
+            style: title),
+        const SizedBox(height: BrikSpace.sm),
+        Container(
+          padding: const EdgeInsets.all(BrikSpace.lg),
+          decoration: bt.card(),
+          child: history.length < 2
+              ? Text('Each price refresh adds a point. '
+                  'The line starts at two.', style: small)
+              : Column(children: [
+                  SizedBox(height: 120, width: double.infinity,
+                      child: Sparkline([for (final p in history) p.avg!])),
+                  const SizedBox(height: BrikSpace.sm),
+                  Row(children: [
+                    Expanded(child: Text(day(history.first.date),
+                        style: small)),
+                    Text(day(history.last.date), style: small),
+                  ]),
+                ]),
+        ),
+      ],
     );
   }
-
-  Widget _legend(Color color, String label, BrikStaxColors bt) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: 14, height: 3,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 5),
-        Text(label, style: BT.mono(size: 9, color: bt.tx2)),
-      ]);
 }
 
 // ── Details tab ───────────────────────────────────────────────────────────────
@@ -925,7 +882,9 @@ class _DetailsTabState extends State<_DetailsTab> {
                 autofocus: true,
                 style: BT.mono(size: 16, color: bt.tx),
                 decoration: const InputDecoration(
-                  border: InputBorder.none,
+                  border: kFieldBorder,
+                  enabledBorder: kFieldBorder,
+                  focusedBorder: kFieldBorder,
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
@@ -988,7 +947,9 @@ class _DetailsTabState extends State<_DetailsTab> {
                 decoration: InputDecoration(
                   prefixText: '\$',
                   prefixStyle: BT.mono(size: 16, color: bt.txMuted),
-                  border: InputBorder.none,
+                  border: kFieldBorder,
+                  enabledBorder: kFieldBorder,
+                  focusedBorder: kFieldBorder,
                   contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 12),
                 ),
@@ -1023,12 +984,15 @@ class _DetailsTabState extends State<_DetailsTab> {
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 100),
       children: [
         _card(bt, [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Column(children: [
           InfoRow(label: 'Set number', value: s.num),
           InfoRow(label: 'Year',       value: s.year?.toString() ?? '—'),
           InfoRow(label: 'Pieces',     value: s.pieces?.toString() ?? '—'),
           InfoRow(label: 'Theme',
               value: s.theme?.split(' > ').first ?? '—'),
           InfoRow(label: 'Subtheme',   value: s.subtheme ?? '—'),
+          ])),
         ]),
         const SizedBox(height: 12),
 
@@ -1092,8 +1056,6 @@ class _DetailsTabState extends State<_DetailsTab> {
                 color: bt.cardBg,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: bt.cardBorder, width: BT.bw),
-                boxShadow: [BoxShadow(color: bt.shadowColor,
-                    offset: const Offset(2, 2))],
               ),
               child: Row(children: [
                 const Text('🧩', style: TextStyle(fontSize: 20)),
@@ -1122,15 +1084,13 @@ class _DetailsTabState extends State<_DetailsTab> {
                 horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: s.purchaseSource.earnsInsiderPoints
-                  ? BT.yellowBg : bt.cardBg,
+                  ? BT.c.tint(BT.c.primary) : bt.cardBg,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: s.purchaseSource.earnsInsiderPoints
-                    ? BT.yellow3 : bt.cardBorder,
+                    ? BT.c.primary : bt.cardBorder,
                 width: BT.bw,
               ),
-              boxShadow: [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
             ),
             child: Row(children: [
               Text(s.purchaseSource.emoji,
@@ -1143,7 +1103,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                     (s.insiderPoints ?? 0) > 0)
                   Text(
                       '\$${s.insiderPoints!.toStringAsFixed(2)} Insider points',
-                      style: BT.mono(size: 9, color: BT.gold)),
+                      style: BT.mono(size: 9, color: BT.c.primary)),
               ])),
               Icon(Icons.chevron_right, color: bt.txMuted, size: 18),
             ]),
@@ -1178,8 +1138,6 @@ class _DetailsTabState extends State<_DetailsTab> {
               color: bt.cardBg,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: bt.cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
             ),
             child: TextField(
               controller: _notes,
@@ -1188,12 +1146,12 @@ class _DetailsTabState extends State<_DetailsTab> {
               decoration: InputDecoration(
                 hintText: 'Add notes…',
                 hintStyle: BT.mono(size: 13, color: bt.txMuted),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
+                border: kFieldBorder,
+                enabledBorder: kFieldBorder,
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide:
-                      const BorderSide(color: BT.yellow3, width: BT.bw),
+                      BorderSide(color: BT.c.primary, width: BT.bw),
                 ),
                 fillColor: Colors.transparent,
                 contentPadding: const EdgeInsets.all(12),
@@ -1213,8 +1171,6 @@ class _DetailsTabState extends State<_DetailsTab> {
       color: bt.cardBg,
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: bt.cardBorder, width: BT.bw),
-      boxShadow: [BoxShadow(color: bt.shadowColor,
-          offset: const Offset(2, 2))],
     ),
     child: Column(children: rows),
   );
@@ -1260,7 +1216,7 @@ class _DetailsTabState extends State<_DetailsTab> {
               Text(qty > 1 ? 'x$qty' : fig, style: BT.mono(size: 9, color: bt.tx3)),
             ])),
             if (owned)
-              Icon(Icons.check_circle, color: BT.green, size: 20)
+              Icon(Icons.check_circle, color: BT.c.positive, size: 20)
             else
               GestureDetector(
                 onTap: () => MinifigService.instance.add(Minifig(
@@ -1275,11 +1231,11 @@ class _DetailsTabState extends State<_DetailsTab> {
                 child: Container(
                   width: 28, height: 28,
                   decoration: BoxDecoration(
-                    color: BT.yellow,
+                    color: BT.c.primary,
                     borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: BT.ink, width: BT.bw),
+                    border: Border.all(color: BT.c.hairline, width: BT.bw),
                   ),
-                  child: const Icon(Icons.add, color: BT.ink, size: 16),
+                  child: Icon(Icons.add, color: BT.c.onPrimary, size: 16),
                 ),
               ),
           ]),
@@ -1292,8 +1248,6 @@ class _DetailsTabState extends State<_DetailsTab> {
       color: bt.cardBg,
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: bt.cardBorder, width: BT.bw),
-      boxShadow: [BoxShadow(color: bt.shadowColor,
-          offset: const Offset(2, 2))],
     ),
     child: Column(children: rows),
   );
@@ -1335,8 +1289,6 @@ class _DetailsTabState extends State<_DetailsTab> {
         color: bt.cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: bt.cardBorder, width: BT.bw),
-        boxShadow: [BoxShadow(color: bt.shadowColor,
-            offset: const Offset(2, 2))],
       ),
       child: Row(children: [
         Text('View on Rebrickable', style: BT.mono(size: 11, color: bt.tx3)),
@@ -1358,8 +1310,6 @@ class _DetailsTabState extends State<_DetailsTab> {
         color: bt.cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: bt.cardBorder, width: BT.bw),
-        boxShadow: [BoxShadow(color: bt.shadowColor,
-            offset: const Offset(2, 2))],
       ),
       child: Row(children: [
         Text('BrickSet rating', style: BT.mono(size: 11, color: bt.tx3)),
@@ -1400,8 +1350,6 @@ class _DetailsTabState extends State<_DetailsTab> {
         color: bt.cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: bt.cardBorder, width: BT.bw),
-        boxShadow: [BoxShadow(color: bt.shadowColor,
-            offset: const Offset(2, 2))],
       ),
       child: Column(children: [
         if (languages.length > 1) ...[
@@ -1426,7 +1374,7 @@ class _DetailsTabState extends State<_DetailsTab> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(children: [
-            const Icon(Icons.language, size: 16, color: BT.blue),
+            Icon(Icons.language, size: 16, color: BT.c.opened),
             const SizedBox(width: 10),
             Text('Language', style: BT.mono(size: 11, color: bt.tx3)),
             const Spacer(),
@@ -1465,10 +1413,10 @@ class _DetailsTabState extends State<_DetailsTab> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: lang == current ? BT.yellowBg : bt.cardBg,
+                    color: lang == current ? BT.c.tint(BT.c.primary) : bt.cardBg,
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(
-                      color: lang == current ? BT.yellow3 : bt.cardBorder,
+                      color: lang == current ? BT.c.primary : bt.cardBorder,
                       width: BT.bw,
                     ),
                   ),
@@ -1476,7 +1424,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                     Expanded(child: Text(lang,
                         style: BT.body(size: 14, color: bt.tx))),
                     if (lang == current)
-                      const Icon(Icons.check, color: BT.ink, size: 16),
+                      Icon(Icons.check, color: BT.c.onPrimary, size: 16),
                   ]),
                 ),
               ),
@@ -1499,7 +1447,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                 : Border(bottom: BorderSide(color: bt.surface2, width: 1)),
           ),
           child: Row(children: [
-            const Icon(Icons.menu_book_outlined, size: 16, color: BT.blue),
+            Icon(Icons.menu_book_outlined, size: 16, color: BT.c.opened),
             const SizedBox(width: 10),
             Expanded(child: Text(
                 instr.description.isNotEmpty
@@ -1544,15 +1492,10 @@ String _instructionLanguage(String description, int index) {
 class _StarRating extends StatelessWidget {
   final double rating;
   final int count;
-  // `light` switches to a white/translucent palette for use over a photo
-  // (the hero overlay) instead of the default card-on-surface colors used
-  // in the Details tab's rating card.
-  final bool light;
   final double iconSize;
   const _StarRating({
     required this.rating,
     required this.count,
-    this.light = false,
     this.iconSize = 15,
   });
 
@@ -1568,11 +1511,11 @@ class _StarRating extends StatelessWidget {
                   ? Icons.star_half
                   : Icons.star_border,
           size: iconSize,
-          color: light ? Colors.white : BT.yellow3,
+          color: BT.c.primary,
         ),
       const SizedBox(width: 6),
       Text('${rating.toStringAsFixed(1)} ($count)',
-          style: BT.mono(size: 10, color: light ? Colors.white70 : bt.tx2)),
+          style: BT.mono(size: 10, color: bt.tx2)),
     ]);
   }
 }

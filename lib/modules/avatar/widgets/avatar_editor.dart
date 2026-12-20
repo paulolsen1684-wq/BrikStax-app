@@ -25,6 +25,7 @@ import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
 import 'base_avatar_figure.dart';
 import '../data/trophy_sets.dart';
+import '../../../widgets/market.dart';
 
 class AvatarEditorScreen extends StatefulWidget {
   const AvatarEditorScreen({super.key});
@@ -91,28 +92,7 @@ class _EditorState extends State<AvatarEditorScreen>
     );
   }
 
-  Widget _header(BrikStaxColors bt) => SafeArea(
-    bottom: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Row(children: [
-        GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: Container(
-            width: 36, height: 36,
-            decoration: BoxDecoration(
-              color: bt.cardBg,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: bt.cardBorder, width: BT.bw),
-            ),
-            child: Icon(Icons.arrow_back_ios_new, color: bt.tx, size: 16),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Text('My Minifig', style: BT.display(size: 26, color: bt.tx)),
-      ]),
-    ),
-  );
+  Widget _header(BrikStaxColors bt) => const MarketTopBar('Edit avatar');
 
   // Small floating sparkle/star/dot accents around the backdrop -- a full
   // standing figure doesn't suit a strict circle crop (too much dead space
@@ -146,7 +126,6 @@ class _EditorState extends State<AvatarEditorScreen>
           ),
           borderRadius: BorderRadius.circular(36),
           border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(3, 3))],
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(alignment: Alignment.center, children: [
@@ -193,6 +172,8 @@ class _EditorState extends State<AvatarEditorScreen>
     child: TabBar(
       controller: _tabs,
       isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       indicatorSize: TabBarIndicatorSize.tab,
       indicator: BoxDecoration(
         color: bt.primary.withOpacity(.18),
@@ -223,8 +204,7 @@ class _EditorState extends State<AvatarEditorScreen>
   // equipped so they skip it. Everything else groups Unlocked/Locked then
   // by rarity tier, same shape as _bgGrid/_bgTierSection below.
   Widget _pixelGrid(BrikStaxColors bt, PixelSlot slot, AchievementService svc, AvatarState avatarState) {
-    final items = pixelCosmeticsForSlot(slot)
-        .where((c) => !trophyPieceHidden(c.id)).toList();
+    final items = pixelCosmeticsForSlot(slot);
     final equippedId = _equippedIdForSlot(avatarState, slot);
     final optional = slot == PixelSlot.hat || slot == PixelSlot.item;
     final unlockedIds = svc.state.unlockedIds;
@@ -339,16 +319,15 @@ class _EditorState extends State<AvatarEditorScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: BT.yellow,
+              color: BT.c.primary,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: BT.ink, width: BT.bw),
-              boxShadow: BT.shadow,
+              border: Border.all(color: BT.c.hairline, width: BT.bw),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.wallpaper, color: BT.ink, size: 16),
+              Icon(Icons.wallpaper, color: BT.c.onPrimary, size: 16),
               const SizedBox(width: 7),
               Text('Change Background',
-                  style: BT.body(size: 12, color: BT.ink, weight: FontWeight.w700)),
+                  style: BT.body(size: 12, color: BT.c.onPrimary, weight: FontWeight.w700)),
             ]),
           ),
         ),
@@ -480,8 +459,7 @@ class _PixelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final bt = context.bt;
     final rarity = cosmetic.rarity.color;
-    final badgeText = ThemeData.estimateBrightnessForColor(bt.primary) == Brightness.dark
-        ? Colors.white : BT.ink;
+    final badgeText = bt.onPrimary;
     // A locked isSecret item hides its name/preview entirely (sparkle icon,
     // "???") instead of the ordinary lock treatment -- an ordinary locked
     // item still tells you what it is as something to work toward; a
@@ -601,8 +579,7 @@ class _BgTile extends StatelessWidget {
     final rarity = cosmetic.rarity.color;
     final palette = bgArt.bgPalettes[cosmetic.id];
     final imageAsset = bgArt.denImageAsset(cosmetic.id);
-    final badgeText = ThemeData.estimateBrightnessForColor(bt.primary) == Brightness.dark
-        ? Colors.white : BT.ink;
+    final badgeText = bt.onPrimary;
     return GestureDetector(
       onTap: unlocked ? onTap : null,
       child: Container(

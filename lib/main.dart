@@ -15,25 +15,18 @@ import 'modules/community/services/community_service.dart';
 import 'services/feature_flag_service.dart';
 import 'services/device_identity.dart';
 import 'services/login_event_service.dart';
-import 'screens/dashboard.dart';
-import 'screens/inventory.dart';
 import 'screens/market_shell.dart';
 import 'screens/scanner.dart';
-import 'screens/settings.dart';
-import 'screens/add_set.dart';
-import 'screens/wishlist_screen.dart';
-import 'screens/community_feed_screen.dart';
 import 'screens/set_lookup_screen.dart';
 import 'screens/set_detail.dart';
-import 'theme/app_theme.dart';
 import 'services/theme_service.dart';
-import 'theme/app_themes.dart';
 import 'utils/brik_page_route.dart';
 import 'services/widget_service.dart';
 import 'services/deep_link_service.dart';
 import 'services/local_notification_service.dart';
 import 'services/whats_new_service.dart';
 import 'services/push_service.dart';
+import 'widgets/loading_screen.dart';
 import 'widgets/whats_new_popup.dart';
 
 /// Flip to false to hide the Wishlist tab everywhere. Single source of truth.
@@ -59,38 +52,50 @@ void main() async {
       WidgetsFlutterBinding.ensureInitialized();
       SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-      await AchievementService.instance.init();
-      await LootService.instance.init();
-      await DevMode.instance.init();
-      await DailyFiveService.instance.init();
-      // Real feature (not dev-gated, unlike push_service.dart's FCM stack)
-      // -- fully on-device, so there's no server-side risk in initializing
-      // it for every user. restoreOptedIn() only actually schedules
-      // anything if the Settings toggle was previously turned on.
-      await LocalNotificationService.instance.init();
-      await LocalNotificationService.instance.restoreOptedIn();
-      await HiddenThemeService.instance.init();
-      await WishlistService.instance.init();
-      await MinifigService.instance.init();
-      await ThemeService.instance.init();
-      await FeatureFlagService.instance.init();
-      await DeviceIdentity.instance.init();
-      await WhatsNewService.instance.init();
-      await LoginEventService.instance.init();
-
-      runApp(
-        MultiProvider(
+      // The logo draws straight away; everything else loads behind it.
+      final collection = CollectionProvider();
+      runApp(LoadingGate(
+        ready: _load(collection),
+        builder: (_) => MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => CollectionProvider()..init()),
+            ChangeNotifierProvider.value(value: collection),
             ChangeNotifierProvider.value(value: WishlistService.instance),
             ChangeNotifierProvider.value(value: CommunityService.instance),
             ChangeNotifierProvider.value(value: MinifigService.instance),
           ],
           child: const BrikStaxApp(),
         ),
-      );
+      ));
     },
   );
+}
+
+/// Never fails: a broken service is reported, and the app opens without it
+/// instead of staying on the loading screen.
+Future<void> _load(CollectionProvider collection) async {
+  try {
+    await AchievementService.instance.init();
+    await LootService.instance.init();
+    await DevMode.instance.init();
+    await DailyFiveService.instance.init();
+    // Real feature (not dev-gated, unlike push_service.dart's FCM stack)
+    // -- fully on-device, so there's no server-side risk in initializing
+    // it for every user. restoreOptedIn() only actually schedules
+    // anything if the Settings toggle was previously turned on.
+    await LocalNotificationService.instance.init();
+    await LocalNotificationService.instance.restoreOptedIn();
+    await HiddenThemeService.instance.init();
+    await WishlistService.instance.init();
+    await MinifigService.instance.init();
+    await ThemeService.instance.init();
+    await FeatureFlagService.instance.init();
+    await DeviceIdentity.instance.init();
+    await WhatsNewService.instance.init();
+    await LoginEventService.instance.init();
+  } catch (e, stack) {
+    await Sentry.captureException(e, stackTrace: stack);
+  }
+  await collection.init(); // whatever happened above, the sets must load
 }
 
 class BrikStaxApp extends StatelessWidget {
@@ -117,8 +122,6 @@ class _Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<_Shell> {
-  int _tab = 0;
-
   @override
   void initState() {
     super.initState();
@@ -214,148 +217,7 @@ class _ShellState extends State<_Shell> {
     }
   }
 
-  // Body screens (scanner is excluded — it opens as a modal).
-  // Wishlist and Community are appended only when their flags are on.
-  // Index map: 0 Home · 1 Sets · 2 Tools (Settings screen) · 3 Wishlist · 4 Community
-  List<Widget> get _bodyScreens => [
-    const DashboardScreen(),
-    const InventoryScreen(),
-    const SettingsScreen(),
-    if (kWishlistEnabled)  const WishlistScreen(),
-    if (kCommunityEnabled) const CommunityFeedScreen(),
-  ];
-
   @override
-  Widget build(BuildContext context) {
-    if (context.bt.flat) {
-      // Concept 2 redesign
-      return const MarketShell(
-          wishlist: kWishlistEnabled, community: kCommunityEnabled);
-    }
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: IndexedStack(index: _tab, children: _bodyScreens),
-      bottomNavigationBar: _BottomNav(
-        current: _tab,
-        onScan: () => Navigator.push(context,
-            BrikPageRoute(page: const ScannerScreen())),
-        onTab: (i) => setState(() => _tab = i),
-      ),
-      floatingActionButton: _tab == 1
-          ? FloatingActionButton(
-              heroTag: 'add_set_fab',
-              onPressed: () => Navigator.push(context,
-                  BrikPageRoute(page: const AddSetScreen())),
-              backgroundColor: BT.yellow,
-              foregroundColor: BT.ink,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: BT.ink, width: BT.bw),
-              ),
-              elevation: 0,
-              child: const Icon(Icons.add, size: 26),
-            )
-          : null,
-    );
-  }
-}
-
-class _BottomNav extends StatelessWidget {
-  final int current;
-  final VoidCallback onScan;
-  final void Function(int) onTab;
-  const _BottomNav({
-    required this.current,
-    required this.onScan,
-    required this.onTab,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bt = context.bt;
-    return Container(
-      height: 68 + MediaQuery.of(context).padding.bottom,
-      decoration: BoxDecoration(
-        color: bt.navBg,
-        border: Border(top: BorderSide(color: bt.cardBorder, width: BT.bw)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).padding.bottom),
-        child: Row(children: [
-          _btn(context, Icons.grid_view_outlined, Icons.grid_view, 'Home',
-              active: current == 0, onTap: () => onTab(0)),
-          _btn(context, Icons.inventory_2_outlined, Icons.inventory_2, 'Sets',
-              active: current == 1, onTap: () => onTab(1)),
-
-          // Scan — centre action, opens modal
-          Expanded(child: GestureDetector(
-            onTap: onScan,
-            behavior: HitTestBehavior.opaque,
-            child: Column(
-                mainAxisAlignment: MainAxisAlignment.center, children: [
-              Container(
-                width: 46, height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(Icons.qr_code_scanner,
-                    color: bt.navInactive, size: 22),
-              ),
-              const SizedBox(height: 2),
-              Text('Scan',
-                  style: BT.mono(size: 8, color: bt.navInactive)),
-            ]),
-          )),
-
-          if (kCommunityEnabled)
-            _btn(context, Icons.photo_library_outlined, Icons.photo_library,
-                'Community',
-                active: current == 4, onTap: () => onTab(4)),
-
-          if (kWishlistEnabled)
-            _btn(context, Icons.favorite_border, Icons.favorite, 'Wishlist',
-                active: current == 3, onTap: () => onTab(3)),
-
-          _btn(context, Icons.settings_outlined, Icons.settings, 'Tools',
-              active: current == 2, onTap: () => onTab(2)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _btn(BuildContext context, IconData icon, IconData activeIcon,
-      String label,
-      {required bool active, required VoidCallback onTap}) {
-    final bt = context.bt;
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-            mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 46, height: 46,
-            decoration: BoxDecoration(
-              color: active ? bt.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(13),
-              border: active
-                  ? Border.all(color: bt.cardBorder, width: BT.bw)
-                  : null,
-            ),
-            child: Icon(active ? activeIcon : icon,
-                color: active ? bt.navBg : bt.navInactive, size: 22),
-          ),
-          const SizedBox(height: 2),
-          Text(label,
-              style: BT.mono(size: 8,
-                  color: active ? bt.navActive : bt.navInactive,
-                  weight: active
-                      ? FontWeight.w500 : FontWeight.w400)),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const MarketShell(
+      wishlist: kWishlistEnabled, community: kCommunityEnabled);
 }

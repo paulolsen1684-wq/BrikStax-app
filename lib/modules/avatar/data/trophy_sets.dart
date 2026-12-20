@@ -3,11 +3,8 @@
 // The two animated sets handed out with the Den's Bronze / Silver / Gold
 // trophies (2026-12-19), on top of each achievement's own reward. Art:
 // tools/avatar_base/milestone.js.
-//
-// They only exist in the redrawn art style, so like the rest of it they are
-// dev-mode-only for now. Pieces for trophies someone already has are handed
-// over as soon as that changes, see AchievementService.check.
-import '../services/dev_mode.dart';
+// Trophies earned before the sets existed pay out too, see
+// AchievementService.check.
 
 class TrophyPiece {
   final String id;     // pixel_cosmetics.dart
@@ -32,10 +29,3 @@ const trophyPieces = <String, TrophyPiece>{
 };
 
 final trophyPieceById = {for (final p in trophyPieces.values) p.id: p};
-
-/// False = the app behaves as if these pieces don't exist.
-bool get trophyPiecesOn => DevMode.instance.isOn;
-
-/// True when [id] must not be drawn or listed (see above).
-bool trophyPieceHidden(String? id) =>
-    !trophyPiecesOn && trophyPieceById.containsKey(id);

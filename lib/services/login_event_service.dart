@@ -14,7 +14,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../modules/avatar/data/background_cosmetics.dart';
 import '../modules/avatar/data/pixel_cosmetics.dart';
-import '../modules/avatar/data/trophy_sets.dart';
 import '../modules/avatar/services/achievement_service.dart';
 import '../modules/avatar/services/loot_service.dart';
 import 'constants.dart';
@@ -41,7 +40,7 @@ class LoginEvent {
       final j = json as Map<String, dynamic>;
       final prize = j['prizeId'] as String;
       final known = backgroundCosmeticsById.containsKey(prize) ||
-          pixelCosmeticsById.containsKey(prize) && !trophyPieceHidden(prize);
+          pixelCosmeticsById.containsKey(prize);
       final e = LoginEvent(
         id: j['id'] as String, title: j['title'] as String, prizeId: prize,
         start: _day(DateTime.parse(j['startsAt'] as String)),

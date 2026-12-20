@@ -7,10 +7,12 @@ import '../providers/collection.dart';
 import '../services/api.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import '../utils/haptics.dart';
 import '../widgets/atoms.dart';
 import '../widgets/sheets.dart';
 import '../widgets/set_added_celebration.dart';
+import '../widgets/market.dart';
 
 class AddSetScreen extends StatefulWidget {
   final String?               initialNum;
@@ -172,62 +174,17 @@ class _State extends State<AddSetScreen> {
         key: _form,
         child: CustomScrollView(slivers: [
 
-          // ── Header (always yellow — brand mark) ──────────────────────────
+          // ── Header ───────────────────────────────────────────────────────
           SliverToBoxAdapter(
-            child: StudBackground(
-              color: BT.yellow,
-              child: Container(
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: BT.ink, width: BT.bw)),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    child: Row(children: [
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          width: 36, height: 36,
-                          decoration: BoxDecoration(
-                            color: BT.ink,
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Icon(Icons.arrow_back_ios_new,
-                              color: BT.yellow, size: 16),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text('Add Set', style: BT.display(size: 26, color: bt.tx)),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: _saving ? null : _save,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: BT.ink,
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: _saving
-                              ? const SizedBox(
-                                  width: 16, height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor:
-                                        AlwaysStoppedAnimation(BT.yellow),
-                                  ))
-                              : Text('Save',
-                                  style: BT.display(size: 16,
-                                      color: BT.yellow)),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
+            child: MarketTopBar('Add set', actions: [
+              TextButton(
+                onPressed: _saving ? null : _save,
+                style: TextButton.styleFrom(foregroundColor: bt.primary,
+                    minimumSize: const Size(56, 48)),
+                child: Text('Save', style: BT.body(size: 16,
+                    color: _saving ? bt.tx2 : bt.primary)),
               ),
-            ),
+            ]),
           ),
 
           SliverToBoxAdapter(
@@ -247,8 +204,6 @@ class _State extends State<AddSetScreen> {
                       color: bt.cardBg,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: bt.cardBorder, width: BT.bw),
-                      boxShadow: [BoxShadow(color: bt.shadowColor,
-                          offset: const Offset(3, 3))],
                     ),
                     child: Row(children: [
                       if (_rb!['set_img_url'] != null)
@@ -282,16 +237,15 @@ class _State extends State<AddSetScreen> {
                           ThemeBadge(
                               theme: (_rb!['theme_name'] as String)
                                   .split(' > ')
-                                  .first,
-                              compact: true),
+                                  .first),
                         ],
                       ])),
                       Container(
                         width: 26, height: 26,
                         decoration: BoxDecoration(
-                          color: BT.green,
+                          color: BT.c.positive,
                           shape: BoxShape.circle,
-                          border: Border.all(color: BT.ink, width: BT.bw),
+                          border: Border.all(color: BT.c.hairline, width: BT.bw),
                         ),
                         child: const Icon(Icons.check,
                             color: Colors.white, size: 14),
@@ -308,13 +262,13 @@ class _State extends State<AddSetScreen> {
                   validator: (v) =>
                       v == null || v.trim().isEmpty ? 'Required' : null,
                   suffix: _looking
-                      ? const SizedBox(width: 16, height: 16,
+                      ? SizedBox(width: 16, height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2,
                               valueColor:
-                                  AlwaysStoppedAnimation(BT.green)))
+                                  AlwaysStoppedAnimation(BT.c.positive)))
                       : _rb != null
-                          ? const Icon(Icons.check_circle,
-                              color: BT.green, size: 18)
+                          ? Icon(Icons.check_circle,
+                              color: BT.c.positive, size: 18)
                           : null,
                 ),
 
@@ -346,8 +300,6 @@ class _State extends State<AddSetScreen> {
                         color: bt.cardBg,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: bt.cardBorder, width: BT.bw),
-                        boxShadow: [BoxShadow(color: bt.shadowColor,
-                            offset: const Offset(2, 2))],
                       ),
                       child: Row(children: [
                         Text(_extras.emoji,
@@ -407,18 +359,13 @@ class _State extends State<AddSetScreen> {
                         horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
                       color: _source.earnsInsiderPoints
-                          ? BT.yellowBg : bt.cardBg,
+                          ? BT.c.tint(BT.c.primary) : bt.cardBg,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _source.earnsInsiderPoints
-                            ? BT.yellow3 : bt.cardBorder,
+                            ? BT.c.primary : bt.cardBorder,
                         width: BT.bw,
                       ),
-                      boxShadow: _source.earnsInsiderPoints
-                          ? [const BoxShadow(
-                              color: BT.yellow3, offset: Offset(2, 2))]
-                          : [BoxShadow(color: bt.shadowColor,
-                              offset: const Offset(2, 2))],
                     ),
                     child: Row(children: [
                       Text(_source.emoji,
@@ -433,7 +380,7 @@ class _State extends State<AddSetScreen> {
                             _insiderPts > 0
                                 ? '\$${_insiderPts.toStringAsFixed(2)} Insider points (5%)'
                                 : '5% back in Insider points',
-                            style: BT.mono(size: 9, color: BT.gold),
+                            style: BT.mono(size: 9, color: BT.c.primary),
                           ),
                         if (!_source.earnsInsiderPoints)
                           Text('Tap to change',
@@ -454,25 +401,23 @@ class _State extends State<AddSetScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     decoration: BoxDecoration(
-                      color: BT.ink,
+                      color: BT.c.primary,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: BT.ink, width: BT.bw),
-                      boxShadow: [BoxShadow(color: bt.shadowColor,
-                          offset: const Offset(3, 3))],
+                      border: Border.all(color: BT.c.hairline, width: BT.bw),
                     ),
                     child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                       if (_saving)
-                        const SizedBox(width: 18, height: 18,
+                        SizedBox(width: 18, height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2,
                                 valueColor:
-                                    AlwaysStoppedAnimation(BT.yellow)))
+                                    AlwaysStoppedAnimation(BT.c.onPrimary)))
                       else ...[
-                        const Icon(Icons.add, color: BT.yellow, size: 20),
+                        Icon(Icons.add, color: BT.c.onPrimary, size: 20),
                         const SizedBox(width: 8),
                         Text('Add to BrikStax',
-                            style: BT.body(size: 16, color: BT.yellow)),
+                            style: BT.body(size: 16, color: BT.c.onPrimary)),
                       ],
                     ]),
                   ),
@@ -496,18 +441,15 @@ class _State extends State<AddSetScreen> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: _status == value ? BT.ink : bt.cardBg,
+          color: _status == value ? bt.tint(bt.primary) : bt.cardBg,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: _status == value
-              ? []
-              : [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
+          border: Border.all(color: _status == value
+              ? bt.primary : bt.cardBorder, width: BT.bw),
         ),
         child: Text(label,
             textAlign: TextAlign.center,
             style: BT.body(size: 13,
-                color: _status == value ? BT.yellow : bt.tx)),
+                color: _status == value ? BT.c.primary : bt.tx)),
       ),
     ),
   );
@@ -526,8 +468,6 @@ class _State extends State<AddSetScreen> {
               color: bt.cardBg,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: bt.cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor,
-                  offset: const Offset(2, 2))],
             ),
             child: TextFormField(
               controller: ctrl,
@@ -543,12 +483,12 @@ class _State extends State<AddSetScreen> {
                     ? Padding(padding: const EdgeInsets.only(right: 10),
                         child: suffix)
                     : null,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
+                border: kFieldBorder,
+                enabledBorder: kFieldBorder,
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                      color: BT.yellow3, width: BT.bw),
+                  borderSide: BorderSide(
+                      color: BT.c.primary, width: BT.bw),
                 ),
                 fillColor: bt.cardBg,
                 filled: true,

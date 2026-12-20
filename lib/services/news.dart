@@ -25,13 +25,30 @@ class NewsItem {
   factory NewsItem.fromJson(Map<String, dynamic> j) => NewsItem(
     id:       j['id'] as int,
     title:    j['title'] as String,
-    summary:  j['summary'] as String?,
+    summary:  _plain(j['summary'] as String?),
     url:      j['url'] as String?,
     imageUrl: j['image_url'] as String?,
     postedAt: DateTime.fromMillisecondsSinceEpoch(
         (j['posted_at'] as int?) ?? 0),
     source:   j['source'] as String? ?? 'discord',
   );
+
+  /// Some feeds send HTML, cut off mid-tag. Keeps only the readable text.
+  static String? _plain(String? s) => s
+      ?.replaceAll(RegExp(r'<[^>]*(>|$)'), ' ')
+      .replaceAllMapped(RegExp(r'&#(\d+);'),
+          (m) => String.fromCharCode(int.parse(m[1]!)))
+      // &iacute; and friends become the plain letter.
+      .replaceAllMapped(
+          RegExp(r'&([a-zA-Z])(?:acute|grave|uml|circ|tilde|cedil);'),
+          (m) => m[1]!)
+      .replaceAllMapped(RegExp(r'&([a-z]+);'), (m) => const {
+            'amp': '&', 'quot': '"', 'apos': "'", 'nbsp': ' ',
+            'rsquo': '’', 'lsquo': '‘', 'ldquo': '“', 'rdquo': '”',
+            'ndash': '–', 'mdash': '—', 'hellip': '…', 'lt': '<', 'gt': '>',
+          }[m[1]] ?? '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 
   String get timeAgo {
     final diff = DateTime.now().difference(postedAt);

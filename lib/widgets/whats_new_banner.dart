@@ -35,7 +35,6 @@ void showWhatsNewFeedback(BuildContext context, WhatsNewTaskResult result) {
       const TextSpan(text: ' Quest task complete!'),
     ])),
     duration: const Duration(seconds: 2),
-    backgroundColor: BT.ink,
   ));
 }
 
@@ -77,28 +76,27 @@ class _WhatsNewBannerState extends State<WhatsNewBanner> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: BT.white,
+            color: BT.c.cardBg,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: BT.ink, width: BT.bw),
-            boxShadow: BT.shadowSm,
+            border: Border.all(color: BT.c.hairline, width: BT.bw),
           ),
           child: Row(children: [
             Container(
               width: 9, height: 9,
-              decoration: const BoxDecoration(color: BT.red, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: BT.c.negative, shape: BoxShape.circle),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(entry.questTitle,
-                    style: BT.body(size: 12.5, color: BT.ink),
+                    style: BT.body(size: 12.5, color: BT.c.onPrimary),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
                 Text('$done/$total done · free gift inside',
-                    style: BT.mono(size: 9.5, color: BT.tx3)),
+                    style: BT.mono(size: 9.5, color: BT.c.tx3)),
               ]),
             ),
-            const Icon(Icons.chevron_right, color: BT.tx3, size: 20),
+            Icon(Icons.chevron_right, color: BT.c.tx3, size: 20),
           ]),
         ),
       ),

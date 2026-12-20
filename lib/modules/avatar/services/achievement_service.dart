@@ -41,7 +41,6 @@ class AchievementService extends ChangeNotifier {
   /// Looks at every earned trophy, not just new ones, so anyone who earned
   /// them before the sets existed gets their pieces too.
   Future<void> _grantTrophyPieces() async {
-    if (!trophyPiecesOn) return;
     final fresh = [
       for (final e in trophyPieces.entries)
         if (_state.earnedIds.contains(e.key) &&

@@ -35,7 +35,6 @@ void main() {
   test('only running events with a usable prize count', () async {
     await load([
       event(id: 'unknown', prize: 'px_hat_from_the_future'),
-      event(id: 'hidden', prize: 'px_hat_storm'), // dev mode is off
       event(id: 'bad', need: 9),
       event(id: 'long', end: '2027-01-05'),
       event(),

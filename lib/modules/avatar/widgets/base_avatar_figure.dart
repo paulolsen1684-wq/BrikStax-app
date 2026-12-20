@@ -1,6 +1,6 @@
 // lib/modules/avatar/widgets/base_avatar_figure.dart
 //
-// Preview of the from-scratch avatar art (2026-12-19). DEV MODE ONLY.
+// The from-scratch avatar art (2026-12-19), shown to everyone since 2.5.0.
 //
 // Every layer in assets/avatar_base/ is a full 96x182 canvas with the item
 // already in position (exported by tools/avatar_base/export_layers.js), so
@@ -12,7 +12,6 @@
 // Most ground items still use the old art.
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
-import '../services/dev_mode.dart';
 import 'pixel_avatar_widget.dart';
 
 class BaseAvatarFigure extends StatelessWidget {
@@ -167,13 +166,12 @@ class BaseAvatarFigure extends StatelessWidget {
   }
 
   /// Wardrobe picture for a redrawn item; null = use the catalog's own.
-  static String? thumbFor(String id) => DevMode.instance.isOn && _art[id] != null
+  static String? thumbFor(String id) => _art[id] != null
       ? '$_dir/thumb_${_art[id]}.png' : null;
 
   /// New name for an item whose redraw is a different design; null = use the
   /// catalog's. Same id, so anyone who unlocked the old one keeps it.
-  static String? nameFor(String id) =>
-      DevMode.instance.isOn ? _names[id] : null;
+  static String? nameFor(String id) => _names[id];
 
   static const _names = {
     'px_item_secretxwing': 'Comet Skimmer',
@@ -204,10 +202,10 @@ class BaseAvatarFigure extends StatelessWidget {
               filterQuality: FilterQuality.medium, gaplessPlayback: true);
 
   /// Redrawn ground item and its canvas size in figure pixels, or null when
-  /// it isn't redrawn (or this isn't dev mode).
+  /// it isn't redrawn.
   static ({Widget child, Size size})? groundItem(String? id,
       {bool animated = true}) {
-    final name = DevMode.instance.isOn ? _art[id] : null;
+    final name = _art[id];
     final size = _itemSize[name];
     return name == null || size == null
         ? null : (child: _layer(name, animated), size: size);

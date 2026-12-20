@@ -50,7 +50,6 @@ class _State extends State<PixelAvatarPreviewScreen> {
               color: bt.cardBg,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: bt.cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(4, 4))],
             ),
             child: PixelAvatarWidget(state: state, size: 240),
           ),

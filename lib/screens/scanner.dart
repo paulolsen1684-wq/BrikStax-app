@@ -13,12 +13,14 @@ import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import '../modules/avatar/services/dev_mode.dart';
 import '../services/feature_flag_service.dart';
 import '../services/device_identity.dart';
 import '../services/api.dart';
 import 'add_set.dart';
 import 'set_lookup_screen.dart';
+import '../widgets/market.dart';
 
 const String _kWorkerUrl =
     'https://brikstax-worker.paul-olsen1684.workers.dev';
@@ -54,33 +56,7 @@ class _ComingSoonScreen extends StatelessWidget {
       backgroundColor: bt.surface,
       body: SafeArea(
         child: Column(children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            decoration: BoxDecoration(
-              color: bt.surface,
-              border: Border(
-                  bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-            ),
-            child: Row(children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: bt.cardBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: bt.cardBorder, width: BT.bw),
-                    boxShadow: [BoxShadow(color: bt.shadowColor,
-                        offset: const Offset(2, 2))],
-                  ),
-                  child: Icon(Icons.arrow_back_ios_new,
-                      color: bt.tx, size: 16),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text('Scan Set', style: BT.display(size: 26, color: bt.tx)),
-            ]),
-          ),
+          const MarketTopBar('Scan Set'),
 
           Expanded(
             child: Column(
@@ -89,14 +65,13 @@ class _ComingSoonScreen extends StatelessWidget {
                 Container(
                   width: 120, height: 120,
                   decoration: BoxDecoration(
-                    color: BT.yellow,
+                    color: BT.c.primary,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: BT.ink, width: BT.bw),
-                    boxShadow: BT.shadow,
+                    border: Border.all(color: BT.c.hairline, width: BT.bw),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(Icons.qr_code_scanner,
-                        size: 64, color: BT.ink),
+                        size: 64, color: BT.c.onPrimary),
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -104,11 +79,11 @@ class _ComingSoonScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: BT.ink,
+                    color: BT.c.surface3,
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text('COMING SOON',
-                      style: BT.display(size: 14, color: BT.yellow)),
+                      style: BT.display(size: 14, color: BT.c.primary)),
                 ),
                 const SizedBox(height: 20),
                 Text('Barcode Scanner',
@@ -133,18 +108,17 @@ class _ComingSoonScreen extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         decoration: BoxDecoration(
-                          color: BT.yellow,
+                          color: BT.c.primary,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: BT.yellow, width: BT.bw),
-                          boxShadow: BT.shadow,
+                          border: Border.all(color: BT.c.primary, width: BT.bw),
                         ),
                         child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                          const Icon(Icons.search, color: BT.ink, size: 20),
+                          Icon(Icons.search, color: BT.c.onPrimary, size: 20),
                           const SizedBox(width: 8),
                           Text('Research a set',
-                              style: BT.body(size: 15, color: BT.ink)),
+                              style: BT.body(size: 15, color: BT.c.onPrimary)),
                         ]),
                       ),
                     ),
@@ -159,18 +133,17 @@ class _ComingSoonScreen extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         decoration: BoxDecoration(
-                          color: BT.ink,
+                          color: BT.c.surface3,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: BT.ink, width: BT.bw),
-                          boxShadow: BT.shadow,
+                          border: Border.all(color: BT.c.hairline, width: BT.bw),
                         ),
                         child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                          const Icon(Icons.add, color: BT.yellow, size: 20),
+                          Icon(Icons.add, color: BT.c.primary, size: 20),
                           const SizedBox(width: 8),
                           Text('Add set manually',
-                              style: BT.body(size: 15, color: BT.yellow)),
+                              style: BT.body(size: 15, color: BT.c.primary)),
                         ]),
                       ),
                     ),
@@ -366,14 +339,13 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: BT.ink, width: BT.bw),
-                  boxShadow: BT.shadow,
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: Text('Scan another',
                     textAlign: TextAlign.center,
-                    style: BT.body(size: 15, color: BT.ink)),
+                    style: BT.body(size: 15, color: BT.c.onPrimary)),
               ),
             ),
           ]),
@@ -384,11 +356,11 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
 
   Widget _priceRow(BrikStaxColors bt, String label, double price,
       {bool isMsrp = false, bool isEbay = false}) {
-    final color = isEbay ? BT.blue : (isMsrp ? bt.tx2 : BT.green);
-    final bg    = isEbay ? const Color(0xFFE3F2FD)
-        : (isMsrp ? bt.surface2 : BT.greenBg);
-    final border = isEbay ? BT.blue : (isMsrp ? bt.cardBorder : BT.green);
-    final valueColor = isEbay ? BT.blue : (isMsrp ? bt.tx : BT.green);
+    final color = isEbay ? BT.c.opened : (isMsrp ? bt.tx2 : BT.c.positive);
+    final bg    = isEbay ? BT.c.tint(BT.c.opened)
+        : (isMsrp ? bt.surface2 : BT.c.tint(BT.c.positive));
+    final border = isEbay ? BT.c.opened : (isMsrp ? bt.cardBorder : BT.c.positive);
+    final valueColor = isEbay ? BT.c.opened : (isMsrp ? bt.tx : BT.c.positive);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -464,7 +436,9 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                       decoration: InputDecoration(
                         hintText: 'e.g. 75192',
                         hintStyle: BT.mono(size: 14, color: bt.txMuted),
-                        border: InputBorder.none,
+                        border: kFieldBorder,
+                        enabledBorder: kFieldBorder,
+                        focusedBorder: kFieldBorder,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 12),
                       ),
@@ -490,9 +464,9 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 12),
                     decoration: BoxDecoration(
-                      color: BT.green,
+                      color: BT.c.positive,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: BT.ink, width: BT.bw),
+                      border: Border.all(color: BT.c.hairline, width: BT.bw),
                     ),
                     child: submitting
                         ? const SizedBox(
@@ -510,16 +484,16 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: BT.greenBg,
+                  color: BT.c.tint(BT.c.positive),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: BT.green, width: BT.bw),
+                  border: Border.all(color: BT.c.positive, width: BT.bw),
                 ),
                 child: Row(children: [
-                  const Icon(Icons.check_circle, color: BT.green, size: 18),
+                  Icon(Icons.check_circle, color: BT.c.positive, size: 18),
                   const SizedBox(width: 10),
                   Expanded(child: Text(
                       resultMsg ?? 'Thanks for the submission!',
-                      style: BT.mono(size: 11, color: BT.green))),
+                      style: BT.mono(size: 11, color: BT.c.positive))),
                 ]),
               ),
               const SizedBox(height: 18),
@@ -536,14 +510,13 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(
-                    color: BT.yellow,
+                    color: BT.c.primary,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: BT.ink, width: BT.bw),
-                    boxShadow: BT.shadow,
+                    border: Border.all(color: BT.c.hairline, width: BT.bw),
                   ),
                   child: Text('Add set manually',
                       textAlign: TextAlign.center,
-                      style: BT.body(size: 15, color: BT.ink)),
+                      style: BT.body(size: 15, color: BT.c.onPrimary)),
                 ),
               ),
             const SizedBox(height: 10),
@@ -624,7 +597,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
             width: 260, height: 260,
             decoration: BoxDecoration(
               border: Border.all(
-                color: _looking ? BT.green : BT.yellow,
+                color: _looking ? BT.c.positive : BT.c.primary,
                 width: 3,
               ),
               borderRadius: BorderRadius.circular(20),
@@ -654,11 +627,11 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: BT.green.withOpacity(.2),
+                    color: BT.c.positive.withOpacity(.2),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: BT.green, width: 1.5),
+                    border: Border.all(color: BT.c.positive, width: 1.5),
                   ),
-                  child: Text('DEV', style: BT.mono(size: 8, color: BT.green)),
+                  child: Text('DEV', style: BT.mono(size: 8, color: BT.c.positive)),
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
@@ -670,14 +643,14 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                     width: 40, height: 40,
                     decoration: BoxDecoration(
                       color: _torchOn
-                          ? BT.yellow
+                          ? BT.c.primary
                           : Colors.black.withOpacity(.5),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.white24, width: BT.bw),
                     ),
                     child: Icon(
                       _torchOn ? Icons.flash_on : Icons.flash_off,
-                      color: _torchOn ? BT.ink : Colors.white,
+                      color: _torchOn ? BT.c.onPrimary : Colors.white,
                       size: 20,
                     ),
                   ),
@@ -719,12 +692,12 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                   ),
                   child: _looking
                       ? Row(mainAxisSize: MainAxisSize.min, children: [
-                          const SizedBox(
+                          SizedBox(
                             width: 14, height: 14,
                             child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 valueColor:
-                                    AlwaysStoppedAnimation(BT.yellow)),
+                                    AlwaysStoppedAnimation(BT.c.primary)),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -749,16 +722,15 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: BT.yellow.withOpacity(0.9),
+                          color: BT.c.primary.withOpacity(0.9),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: BT.ink, width: BT.bw),
-                          boxShadow: BT.shadow,
+                          border: Border.all(color: BT.c.hairline, width: BT.bw),
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.search, color: BT.ink, size: 16),
+                          Icon(Icons.search, color: BT.c.onPrimary, size: 16),
                           const SizedBox(width: 6),
                           Text('Research',
-                              style: BT.body(size: 12, color: BT.ink)),
+                              style: BT.body(size: 12, color: BT.c.onPrimary)),
                         ]),
                       ),
                     ),
@@ -770,16 +742,15 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: BT.yellow.withOpacity(0.9),
+                          color: BT.c.primary.withOpacity(0.9),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: BT.ink, width: BT.bw),
-                          boxShadow: BT.shadow,
+                          border: Border.all(color: BT.c.hairline, width: BT.bw),
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.keyboard, color: BT.ink, size: 16),
+                          Icon(Icons.keyboard, color: BT.c.onPrimary, size: 16),
                           const SizedBox(width: 6),
                           Text('Enter number',
-                              style: BT.body(size: 12, color: BT.ink)),
+                              style: BT.body(size: 12, color: BT.c.onPrimary)),
                         ]),
                       ),
                     ),
@@ -800,12 +771,12 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? BT.yellow : Colors.transparent,
+          color: selected ? BT.c.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
         ),
         child: Text(label,
             style: BT.body(size: 13,
-                color: selected ? BT.ink : Colors.white70)),
+                color: selected ? BT.c.onPrimary : Colors.white70)),
       ),
     );
   }

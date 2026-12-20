@@ -107,6 +107,44 @@ class SetArt {
   }
 }
 
+/// One large set photo with its white backdrop removed (the set page).
+class SetArtView extends StatefulWidget {
+  final String url;
+  const SetArtView(this.url, {super.key});
+  @override State<SetArtView> createState() => _SetArtViewState();
+}
+
+class _SetArtViewState extends State<SetArtView> {
+  SetArt? _art;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final art = await SetArt.load(widget.url);
+      if (mounted) {
+        setState(() => _art = art);
+      } else {
+        art.dispose();
+      }
+    } catch (_) {} // the page works without the picture
+  }
+
+  @override
+  void dispose() {
+    _art?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawImage(image: _art?.image,
+      fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+}
+
 class _Cutouts {
   static const _px = 240;   // decode box; wells are ~68dp
   static const _max = 150;  // ~230KB each

@@ -12,7 +12,7 @@
      the manifest entry has to exist regardless for the prompt to work. -->
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:label="brikstax"
+        android:label="BrikStax"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -48,6 +48,11 @@
            android:name="com.yalantis.ucrop.UCropActivity"
            android:screenOrientation="portrait"
            android:theme="@style/BrikStaxCropTheme"/>
+
+        <!-- White-on-clear: Android draws notification icons as a silhouette. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_brikstax" />
 
         <meta-data
             android:name="flutterEmbedding"

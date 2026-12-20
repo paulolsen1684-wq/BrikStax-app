@@ -14,13 +14,13 @@
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
     <!-- BrikStax-themed crop screen for image_cropper's UCropActivity.
-         Dark background, yellow toolbar/accent to match the app. -->
+         Slate background, gold toolbar/accent to match the app. -->
     <style name="BrikStaxCropTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="colorPrimary">#0A0907</item>
-        <item name="colorPrimaryDark">#0A0907</item>
-        <item name="colorAccent">#FFCB00</item>
-        <item name="android:windowBackground">#121212</item>
-        <item name="android:statusBarColor">#0A0907</item>
-        <item name="android:navigationBarColor">#0A0907</item>
+        <item name="colorPrimary">#0F141A</item>
+        <item name="colorPrimaryDark">#0F141A</item>
+        <item name="colorAccent">#F5B942</item>
+        <item name="android:windowBackground">#0F141A</item>
+        <item name="android:statusBarColor">#0F141A</item>
+        <item name="android:navigationBarColor">#0F141A</item>
     </style>
 </resources>

@@ -252,7 +252,7 @@ class _DenSceneContentState extends State<DenSceneContent>
           if (top3.isNotEmpty)
             Container(
               width: double.infinity,
-              color: BT.ink,
+              color: BT.c.cardBg,
               padding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 8),
               child: Row(
@@ -273,7 +273,7 @@ class _DenSceneContentState extends State<DenSceneContent>
                       ),
                       Text(
                         '\$${((s.ebayAvg ?? 0) as num).toStringAsFixed(0)}',
-                        style: BT.mono(size: 9, color: BT.yellow)),
+                        style: BT.mono(size: 9, color: BT.c.primary)),
                     ],
                   ),
                 )).toList(),
@@ -304,11 +304,11 @@ class _DenSceneContentState extends State<DenSceneContent>
                         'Next: ${f.goldHint} → Gold',
                     _Tier.gold => 'Maxed out!',
                   };
-                  final prize = trophyPiecesOn ? trophyPieces[switch (tier) {
+                  final prize = trophyPieces[switch (tier) {
                     _Tier.none   => f.bronzeId,
                     _Tier.bronze => f.silverId,
                     _ => f.goldId,
-                  }] : null;
+                  }];
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(12),
@@ -371,7 +371,7 @@ class _DenSceneContentState extends State<DenSceneContent>
                         child: Text(_tierLabel(tier),
                             style: BT.mono(size: 9,
                                 color: tier == _Tier.none
-                                    ? bt.txMuted : bt.flat ? color : BT.ink)),
+                                    ? bt.txMuted : color)),
                       ),
                     ]),
                   );

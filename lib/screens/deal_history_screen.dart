@@ -67,8 +67,8 @@ class _State extends State<DealHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
-    // Flat themes show this as the Deals tab: same list, own header.
-    final asTab = bt.flat && !(ModalRoute.of(context)?.canPop ?? false);
+    // The Deals tab, or pushed from elsewhere with its own app bar.
+    final asTab = !(ModalRoute.of(context)?.canPop ?? false);
     return Scaffold(
       backgroundColor: bt.surface,
       appBar: asTab ? null : AppBar(
@@ -91,26 +91,19 @@ class _State extends State<DealHistoryScreen> {
             ),
           Expanded(child: _deals == null
             ? Center(child: _error != null
-                ? (bt.flat ? _retry(bt) : Text('Couldn\'t load deals: $_error',
-                    style: BT.body(size: 13, color: BT.red),
-                    textAlign: TextAlign.center))
-                : const CircularProgressIndicator(color: BT.yellow))
+                ? (_retry(bt))
+                : CircularProgressIndicator(color: BT.c.primary))
             : _deals!.isEmpty
-                ? (bt.flat ? _none(bt) : Center(child: Text('No live deals right now',
-                    style: BT.body(size: 14, color: bt.txMuted))))
+                ? (_none(bt))
                 : RefreshIndicator(
                     onRefresh: _load,
-                    color: BT.yellow,
+                    color: BT.c.primary,
                     child: ListView.builder(
-                      padding: bt.flat
-                          ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
-                          : const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                       itemCount: _deals!.length,
                       itemBuilder: (_, i) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: bt.flat
-                            ? _MarketDealTile(deal: _deals![i])
-                            : _DealTile(deal: _deals![i]),
+                        child: MarketDealTile(deal: _deals![i]),
                       ),
                     ),
                   )),
@@ -135,9 +128,9 @@ Widget _message(BrikStaxColors bt, IconData icon, String title, String sub) =>
     );
 
 /// Concept 2 deal card.
-class _MarketDealTile extends StatelessWidget {
+class MarketDealTile extends StatelessWidget {
   final Deal deal;
-  const _MarketDealTile({required this.deal});
+  const MarketDealTile({super.key, required this.deal});
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +144,7 @@ class _MarketDealTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(BrikRadius.card),
-        onTap: _DealTile(deal: deal)._open,
+        onTap: () => _open(deal),
         child: Ink(
           padding: const EdgeInsets.all(BrikSpace.md),
           decoration: bt.card(),
@@ -213,96 +206,9 @@ class _MarketDealTile extends StatelessWidget {
   }
 }
 
-class _DealTile extends StatelessWidget {
-  final Deal deal;
-  const _DealTile({required this.deal});
-
-  // Matches DealOfDayCard's own _open() exactly -- same launch pattern.
-  Future<void> _open() async {
-    final uri = Uri.tryParse(deal.url);
-    if (uri != null && await canLaunchUrl(uri)) {
-      launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bt = context.bt;
-    final off = deal.percentOff;
-    return GestureDetector(
-      onTap: _open,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: bt.cardBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (deal.imageUrl != null)
-            Container(
-              width: 56, height: 56,
-              margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: bt.cardBorder, width: BT.bw),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.network(deal.imageUrl!, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) =>
-                      Icon(Icons.image_not_supported, color: bt.txMuted, size: 20)),
-            ),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(deal.title,
-                  style: BT.body(size: 13, weight: FontWeight.w700, color: bt.tx),
-                  maxLines: 2, overflow: TextOverflow.ellipsis)),
-              if (deal.featured) ...[
-                const SizedBox(width: 6),
-                const Text('⭐', style: TextStyle(fontSize: 12)),
-              ],
-            ]),
-            if (deal.setNum != null || deal.retailer != null)
-              Text(
-                [if (deal.setNum != null) '#${deal.setNum}', if (deal.retailer != null) deal.retailer!]
-                    .join(' · '),
-                style: BT.mono(size: 9, color: bt.tx3),
-              ),
-            const SizedBox(height: 4),
-            Row(children: [
-              if (deal.dealPrice != null)
-                Text('\$${deal.dealPrice!.toStringAsFixed(2)}',
-                    style: BT.display(size: 15, color: BT.green)),
-              if (deal.retailPrice != null && deal.dealPrice != null) ...[
-                const SizedBox(width: 6),
-                Text('\$${deal.retailPrice!.toStringAsFixed(2)}',
-                    style: BT.mono(size: 10, color: bt.txMuted)
-                        .copyWith(decoration: TextDecoration.lineThrough)),
-              ],
-              const Spacer(),
-              if (off != null && off > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: BT.greenBg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: BT.green, width: BT.bw),
-                  ),
-                  child: Text('-$off%', style: BT.display(size: 11, color: BT.green)),
-                )
-              else if (off != null && off < 0)
-                Text('above retail', style: BT.mono(size: 9, color: BT.red)),
-            ]),
-            if (deal.expires != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('Expires ${deal.expires}',
-                    style: BT.mono(size: 8, color: bt.tx3)),
-              ),
-          ])),
-        ]),
-      ),
-    );
+Future<void> _open(Deal deal) async {
+  final uri = Uri.tryParse(deal.url);
+  if (uri != null && await canLaunchUrl(uri)) {
+    launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }

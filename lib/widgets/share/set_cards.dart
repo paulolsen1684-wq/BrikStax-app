@@ -37,7 +37,7 @@ const _c = BrikColors.slate;
 
 class SetShareCard extends StatelessWidget {
   static const double width = 360;
-  static double heightFor(ShareFormat f) => f == ShareFormat.story ? 640 : 450;
+  static double heightFor(ShareFormat f) => f.height;
 
   final SetCardStyle style;
   final ShareFormat format;
@@ -121,10 +121,10 @@ class SetShareCard extends StatelessWidget {
               child: CustomPaint(painter: _LinePainter(line, _gainColor))),
         Positioned(left: 18, bottom: 52, width: artW, height: artH,
             child: photo != null
-                ? _Photo(photo!, radius: 14)
+                ? SharePhoto(photo!, radius: 14)
                 : _Art(art, alignment: Alignment.bottomLeft)),
         Positioned(left: 24, right: 24, top: 24, child: Row(children: [
-          const _Brand(),
+          const ShareBrand(),
           const Spacer(),
           ConditionTag(set.status),
         ])),
@@ -171,7 +171,7 @@ class SetShareCard extends StatelessWidget {
     final onStand = photo == null && (art?.cutOut ?? false);
     return Stack(fit: StackFit.expand, children: [
       if (photo != null)
-        _Photo(photo!)
+        SharePhoto(photo!)
       else ...[
         const DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(
           center: Alignment(0, -.12), radius: .95,
@@ -195,7 +195,7 @@ class SetShareCard extends StatelessWidget {
           colors: [_c.surface.withValues(alpha: .8),
               _c.surface.withValues(alpha: 0)],
         )))),
-      const Positioned(left: 24, top: 24, child: _Brand()),
+      const Positioned(left: 24, top: 24, child: ShareBrand()),
       Positioned(left: 0, right: 0, bottom: 0, child: Container(
         constraints: BoxConstraints(maxHeight: h),
         padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
@@ -282,7 +282,7 @@ class SetShareCard extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: photo != null
-                    ? _Photo(photo!)
+                    ? SharePhoto(photo!)
                     : Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
@@ -317,7 +317,7 @@ class SetShareCard extends StatelessWidget {
               color: _c.surfaceElevated,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(children: [
-                const _Brand(),
+                const ShareBrand(),
                 const Spacer(),
                 // Opens the set in BrikStax, see deep_link_service.dart.
                 QrImageView(
@@ -337,12 +337,13 @@ class SetShareCard extends StatelessWidget {
 
 // ── Pieces ────────────────────────────────────────────────────────────────────
 
-class _Brand extends StatelessWidget {
-  const _Brand();
+class ShareBrand extends StatelessWidget {
+  const ShareBrand({super.key});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min,
       children: [
-        const BrikStaxMark(size: 23),
+        BrikStaxMark(size: 22, color: _c.primary,
+            accent: _c.positive),
         const SizedBox(width: 7),
         Text('BrikStax', style: BrikType.ui(size: 14, color: _c.tx,
             weight: FontWeight.w700)),
@@ -386,10 +387,10 @@ class _ArtPainter extends CustomPainter {
 
 /// The whole photo, never cropped: the leftover space is filled with a
 /// blurred copy of it.
-class _Photo extends StatelessWidget {
+class SharePhoto extends StatelessWidget {
   final File file;
   final double radius;
-  const _Photo(this.file, {this.radius = 0});
+  const SharePhoto(this.file, {super.key, this.radius = 0});
 
   @override
   Widget build(BuildContext context) => ClipRRect(

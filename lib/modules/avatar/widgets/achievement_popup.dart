@@ -1,7 +1,7 @@
 // lib/modules/avatar/widgets/achievement_popup.dart
 //
 // NOTE: This popup is always rendered over a dark barrier (Colors.black87).
-// The card intentionally uses fixed light colors (BT.white / BT.yellow / BT.ink)
+// The card intentionally uses fixed light colors (BT.c.cardBg / BT.c.primary)
 // so it reads clearly against the overlay regardless of the app theme.
 // Only secondary text colors are migrated to bt.* tokens.
 //
@@ -106,24 +106,20 @@ class _AchievementPopupState extends State<AchievementPopup>
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              // Fixed white — must read against dark barrier
-              color: BT.white,
+              color: BT.c.cardBg,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: BT.yellow, width: 3),
-              boxShadow: const [
-                BoxShadow(color: BT.yellow, offset: Offset(4, 4)),
-              ],
+              border: Border.all(color: BT.c.primary, width: 1.5),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 16, vertical: 6),
                 decoration: BoxDecoration(
-                  color: BT.ink,
+                  color: BT.c.surface3,
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text('ACHIEVEMENT UNLOCKED',
-                    style: BT.display(size: 12, color: BT.yellow)),
+                    style: BT.display(size: 12, color: BT.c.primary)),
               ),
               const SizedBox(height: 20),
               achievement.emoji == '🧱'
@@ -136,15 +132,14 @@ class _AchievementPopupState extends State<AchievementPopup>
                   textAlign: TextAlign.center),
               const SizedBox(height: 6),
               Text(achievement.description,
-                  style: BT.mono(size: 11, color: BT.tx2),
+                  style: BT.mono(size: 11, color: BT.c.tx2),
                   textAlign: TextAlign.center),
               const SizedBox(height: 20),
-              // Divider stays cream — it's inside the fixed-white card
-              const Divider(color: BT.cream2),
+              Divider(color: BT.c.surface2),
               const SizedBox(height: 16),
               if (hasReward) ...[
-                Text('New cosmetic unlocked!',
-                    style: BT.mono(size: 9, color: BT.tx3)),
+                Text('You unlocked',
+                    style: BT.mono(size: 9, color: BT.c.tx3)),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -214,15 +209,14 @@ class _AchievementPopupState extends State<AchievementPopup>
                       padding:
                           const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: BT.yellow,
+                        color: BT.c.primary,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                            color: BT.ink, width: BT.bw),
-                        boxShadow: BT.shadowSm,
+                            color: BT.c.hairline, width: BT.bw),
                       ),
                       child: Text('Equip!',
                           textAlign: TextAlign.center,
-                          style: BT.body(size: 14)),
+                          style: BT.body(size: 14, color: BT.c.onPrimary)),
                     ),
                   ),
                 ),

@@ -21,6 +21,8 @@ import '../models/merge_part.dart';
 import '../services/api.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
+import '../widgets/market.dart';
 
 const int _kMaxSets = 20;
 
@@ -127,30 +129,7 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
     );
   }
 
-  Widget _header(BrikStaxColors bt) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        decoration: BoxDecoration(
-          color: bt.surface,
-          border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-        ),
-        child: Row(children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(
-                color: bt.cardBg,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: bt.cardBorder, width: BT.bw),
-                boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-              ),
-              child: Icon(Icons.arrow_back_ios_new, color: bt.tx, size: 16),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text('Parts Merger', style: BT.display(size: 26, color: bt.tx)),
-        ]),
-      );
+  Widget _header(BrikStaxColors bt) => const MarketTopBar('Parts Merger');
 
   Widget _inputBody(BrikStaxColors bt) => SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -169,7 +148,6 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: bt.cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
             ),
             child: TextField(
               controller: _idsCtrl,
@@ -180,7 +158,9 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
               decoration: InputDecoration(
                 hintText: 'e.g.\n75192\n10307, 21332',
                 hintStyle: BT.mono(size: 13, color: bt.txMuted),
-                border: InputBorder.none,
+                border: kFieldBorder,
+                enabledBorder: kFieldBorder,
+                focusedBorder: kFieldBorder,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 fillColor: bt.cardBg,
                 filled: true,
@@ -197,7 +177,7 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 13),
               decoration: BoxDecoration(
-                color: bt.tx,
+                color: bt.primary,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: bt.cardBorder, width: BT.bw),
               ),
@@ -205,15 +185,15 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
                 child: _loading
                     ? SizedBox(width: 18, height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation(bt.surface)))
+                            valueColor: AlwaysStoppedAnimation(bt.onPrimary)))
                     : Text('Merge Parts',
-                        style: BT.body(size: 14, weight: FontWeight.w700, color: bt.surface)),
+                        style: BT.body(size: 14, weight: FontWeight.w700, color: bt.onPrimary)),
               ),
             ),
           ),
           if (_error != null) Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text(_error!, style: BT.body(size: 13, color: BT.red)),
+            child: Text(_error!, style: BT.body(size: 13, color: BT.c.negative)),
           ),
         ]),
       );
@@ -227,24 +207,24 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (r.warnings.isNotEmpty) ...[
               _banner(bt,
-                  '⚠️ ${r.warnings.join(' ')}', BT.gold),
+                  '⚠️ ${r.warnings.join(' ')}', BT.c.primary),
               const SizedBox(height: 10),
             ],
             Row(children: [
-              _statChip(bt, '${r.setCount}', 'Sets', BT.blue),
+              _statChip(bt, '${r.setCount}', 'Sets', BT.c.opened),
               const SizedBox(width: 8),
               _statChip(bt, '${r.parts.length}', 'Parts', bt.tx),
               const SizedBox(width: 8),
-              _statChip(bt, '$_xmlItemCount', 'BrickLink-ready', BT.green),
+              _statChip(bt, '$_xmlItemCount', 'BrickLink-ready', BT.c.positive),
             ]),
             if (_xmlSkipped > 0) ...[
               const SizedBox(height: 10),
               _banner(bt,
                   "$_xmlSkipped part+colour combo${_xmlSkipped == 1 ? '' : 's'} couldn't be matched to a BrickLink id and ${_xmlSkipped == 1 ? "isn't" : "aren't"} in the export.",
-                  BT.gold),
+                  BT.c.primary),
             ],
             const SizedBox(height: 12),
-            _smallButton(bt, '⬇ Export BrickLink XML', onTap: _exportXml, full: true, primary: true),
+            _smallButton(bt, 'Export BrickLink XML', onTap: _exportXml, full: true, primary: true),
             const SizedBox(height: 8),
             _smallButton(bt, 'New Merge', onTap: _reset, full: true),
             const SizedBox(height: 14),
@@ -295,12 +275,12 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
           width: full ? double.infinity : null,
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: primary ? BT.yellow3 : bt.cardBg,
+            color: primary ? BT.c.primary : bt.cardBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: bt.cardBorder, width: BT.bw),
           ),
           child: Center(
-            child: Text(label, style: BT.mono(size: 11, weight: FontWeight.w700, color: bt.tx)),
+            child: Text(label, style: BT.mono(size: 11, weight: FontWeight.w700, color: primary ? bt.onPrimary : bt.tx)),
           ),
         ),
       );
@@ -316,7 +296,7 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
           Icon(
             p.hasBrickLinkIds ? Icons.check_circle : Icons.error_outline,
             size: 16,
-            color: p.hasBrickLinkIds ? BT.green : BT.gold,
+            color: p.hasBrickLinkIds ? BT.c.positive : BT.c.primary,
           ),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

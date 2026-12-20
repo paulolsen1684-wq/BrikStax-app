@@ -18,8 +18,10 @@ import '../services/api.dart';
 import '../services/minifig_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import '../widgets/atoms.dart';
 import 'minifig_detail_screen.dart';
+import '../widgets/market.dart';
 
 /// Curated shortlist for the theme filter row -- the full Rebrickable theme
 /// tree runs several hundred entries; these are the ones a minifig
@@ -160,30 +162,7 @@ class _State extends State<MinifigLookupScreen> {
       backgroundColor: bt.surface,
       body: SafeArea(
         child: Column(children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            decoration: BoxDecoration(
-              color: bt.surface,
-              border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-            ),
-            child: Row(children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: bt.cardBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: bt.cardBorder, width: BT.bw),
-                    boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-                  ),
-                  child: Icon(Icons.arrow_back_ios_new, color: bt.tx, size: 16),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text('Find a Minifig', style: BT.display(size: 24, color: bt.tx)),
-            ]),
-          ),
+          const MarketTopBar('Find a minifig'),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -193,7 +172,6 @@ class _State extends State<MinifigLookupScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: bt.cardBorder, width: BT.bw),
-                  boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
                 ),
                 child: TextField(
                   controller: _nameCtrl,
@@ -203,14 +181,16 @@ class _State extends State<MinifigLookupScreen> {
                     hintStyle: BT.mono(size: 13, color: bt.txMuted),
                     prefixIcon: Icon(Icons.search, size: 18, color: bt.txMuted),
                     suffixIcon: _searching
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.all(14),
                             child: SizedBox(width: 16, height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation(BT.green))),
+                                    valueColor: AlwaysStoppedAnimation(BT.c.positive))),
                           )
                         : null,
-                    border: InputBorder.none,
+                    border: kFieldBorder,
+                    enabledBorder: kFieldBorder,
+                    focusedBorder: kFieldBorder,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                     fillColor: bt.cardBg,
                     filled: true,
@@ -233,7 +213,7 @@ class _State extends State<MinifigLookupScreen> {
                       decoration: BoxDecoration(
                         color: (_themeId != null &&
                                 !_curatedThemes.any((t) => t.$1 == _themeId))
-                            ? bt.tx : bt.cardBg,
+                            ? bt.tint(bt.primary) : bt.cardBg,
                         borderRadius: BorderRadius.circular(100),
                         border: Border.all(color: bt.cardBorder, width: BT.bw),
                       ),
@@ -244,13 +224,13 @@ class _State extends State<MinifigLookupScreen> {
                           style: BT.body(size: 12, weight: FontWeight.w600,
                               color: (_themeId != null &&
                                       !_curatedThemes.any((t) => t.$1 == _themeId))
-                                  ? bt.surface : bt.tx),
+                                  ? bt.primary : bt.tx),
                         ),
                         const SizedBox(width: 3),
                         Icon(Icons.expand_more, size: 14,
                             color: (_themeId != null &&
                                     !_curatedThemes.any((t) => t.$1 == _themeId))
-                                ? bt.surface : bt.tx),
+                                ? bt.primary : bt.tx),
                       ]),
                     ),
                   ),
@@ -298,12 +278,12 @@ class _State extends State<MinifigLookupScreen> {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? bt.tx : bt.cardBg,
+          color: selected ? bt.tint(bt.primary) : bt.cardBg,
           borderRadius: BorderRadius.circular(100),
           border: Border.all(color: bt.cardBorder, width: BT.bw),
         ),
         child: Text(label, style: BT.body(size: 12, weight: FontWeight.w600,
-            color: selected ? bt.surface : bt.tx)),
+            color: selected ? bt.primary : bt.tx)),
       ),
     );
   }
@@ -357,18 +337,18 @@ class _State extends State<MinifigLookupScreen> {
             ),
           ])),
           if (owned)
-            const Icon(Icons.check_circle, color: BT.green, size: 22)
+            Icon(Icons.check_circle, color: BT.c.positive, size: 22)
           else
             GestureDetector(
               onTap: () => _showPreview(rb),
               child: Container(
                 width: 30, height: 30,
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
-                child: const Icon(Icons.add, color: BT.ink, size: 18),
+                child: Icon(Icons.add, color: BT.c.onPrimary, size: 18),
               ),
             ),
         ]),
@@ -430,12 +410,12 @@ class _State extends State<MinifigLookupScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: Center(child: Text('Add to my minifigs',
-                    style: BT.body(size: 14, weight: FontWeight.w700, color: BT.ink))),
+                    style: BT.body(size: 14, weight: FontWeight.w700, color: BT.c.onPrimary))),
               ),
             ),
             const SizedBox(height: 8),
@@ -512,7 +492,9 @@ class _AllThemesSheetState extends State<_AllThemesSheet> {
                     hintText: 'Filter themes…',
                     hintStyle: BT.mono(size: 12, color: bt.txMuted),
                     prefixIcon: Icon(Icons.search, size: 16, color: bt.txMuted),
-                    border: InputBorder.none,
+                    border: kFieldBorder,
+                    enabledBorder: kFieldBorder,
+                    focusedBorder: kFieldBorder,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),

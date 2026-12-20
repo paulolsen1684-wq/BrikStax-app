@@ -1,9 +1,6 @@
 // lib/screens/market_dashboard.dart — Concept 2 Dashboard (2026-12-17).
 //
-// Shown instead of the classic dashboard whenever the active theme is
-// `flat` (today: only the dev-mode `slate`/"Market" theme) -- see the
-// early return in DashboardScreen.build. Mockup: docs/redesign/
-// concept2_dashboard.webp.
+// Mockup: docs/redesign/concept2_dashboard.webp.
 //
 // Deliberate departures from the mockup, because the data doesn't exist yet
 // (don't fake it):
@@ -27,16 +24,19 @@ import '../modules/avatar/widgets/brick_den.dart';
 import '../modules/avatar/widgets/daily_five_screen.dart';
 import '../modules/avatar/widgets/deal_of_day_card.dart';
 import '../modules/avatar/widgets/near_miss_card.dart';
-import '../modules/avatar/widgets/parts_checker_card.dart';
+import '../modules/avatar/widgets/hidden_themes_screen.dart';
 import '../providers/collection.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
 import '../widgets/market.dart';
+import '../widgets/news_feed.dart';
 import '../widgets/set_image.dart';
+import '../widgets/share/brand_mark.dart';
 import '../widgets/whats_new_banner.dart';
 import 'add_set.dart';
 import 'login_event_screen.dart';
 import 'market_shell.dart';
+import 'parts_checker_screen.dart';
 import 'scanner.dart';
 import 'set_detail.dart';
 import 'set_lookup_screen.dart';
@@ -71,7 +71,9 @@ class _SettingsRoute extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      backgroundColor: context.bt.surface, body: const SettingsScreen());
+      backgroundColor: context.bt.surface, 
+      // Keeps the list from scrolling up behind the clock.
+      body: const SafeArea(bottom: false, child: SettingsScreen()));
 }
 
 class MarketDashboard extends StatelessWidget {
@@ -122,8 +124,15 @@ class MarketDashboard extends StatelessWidget {
                 const MarketSectionHeader('Discover'),
                 const SizedBox(height: BrikSpace.sm),
                 const DealOfDayCard(),
+                MarketLinkCard(emoji: '🗝️', title: 'Hidden Themes',
+                    subtitle: 'Complete themes to unlock secret rewards',
+                    open: (_) => const HiddenThemesScreen()),
                 gap,
-                const PartsCheckerCard(),
+                MarketLinkCard(emoji: '🧩', title: 'Parts Checker',
+                    subtitle: 'Check a used set for missing pieces',
+                    open: (_) => const PartsCheckerScreen()),
+                const SizedBox(height: BrikSpace.xl),
+                const NewsFeed(),
               ],
             ),
           ),
@@ -150,7 +159,7 @@ class MarketHeader extends StatelessWidget {
         final loot = LootService.instance;
         final streak = loot.streak;
         return Row(children: [
-          Icon(Icons.view_in_ar_rounded, color: bt.primary, size: 26),
+          BrikStaxMark(size: 27, color: bt.primary, accent: bt.positive),
           const SizedBox(width: BrikSpace.sm),
           Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: BrikType.ui(size: 22, color: bt.tx,
@@ -173,7 +182,7 @@ class MarketHeader extends StatelessWidget {
                   '${streak.streak}🔥',
                 ],
                 onTap: () => streak.canClaim
-                    ? _push(context, const DailyClaimScreen())
+                    ? _push(context, const MarketDailyReward())
                     : _openDen(context),
               ),
               // Unclaimed daily brick: a gold dot instead of a whole card.
@@ -264,6 +273,15 @@ class _PortfolioCard extends StatelessWidget {
             const SizedBox(width: BrikSpace.md),
             Expanded(child: _SplitCell(label: 'Opened', count: openN,
                 value: openV, share: openV / splitTotal)),
+          ]),
+        ],
+        if (col.totalInsider > 0) ...[
+          const SizedBox(height: BrikSpace.md),
+          Row(children: [
+            Expanded(child: Text('LEGO Insiders points earned',
+                style: BrikType.ui(size: 13, color: bt.tx2))),
+            Text('worth ${fmtMoney(col.totalInsider, cents: true)}',
+                style: BrikType.num(size: 13, color: bt.tx)),
           ]),
         ],
       ]),

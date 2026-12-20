@@ -12,8 +12,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../services/minifig_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import 'minifig_detail_screen.dart';
 import 'minifig_lookup_screen.dart';
+import '../widgets/market.dart';
 
 class MinifigCollectionScreen extends StatefulWidget {
   const MinifigCollectionScreen({super.key});
@@ -41,44 +43,12 @@ class _State extends State<MinifigCollectionScreen> {
       backgroundColor: bt.surface,
       body: SafeArea(
         child: Column(children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            decoration: BoxDecoration(
-              color: bt.surface,
-              border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-            ),
-            child: Row(children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: bt.cardBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: bt.cardBorder, width: BT.bw),
-                    boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-                  ),
-                  child: Icon(Icons.arrow_back_ios_new, color: bt.tx, size: 16),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text('My Minifigs', style: BT.display(size: 24, color: bt.tx))),
-              GestureDetector(
-                onTap: () => Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const MinifigLookupScreen())),
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: BT.yellow,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: BT.ink, width: BT.bw),
-                    boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-                  ),
-                  child: const Icon(Icons.add, color: BT.ink, size: 20),
-                ),
-              ),
-            ]),
-          ),
+          MarketTopBar('My Minifigs', actions: [
+            IconButton(tooltip: 'Add a minifig',
+                icon: Icon(Icons.add_rounded, color: bt.primary, size: 26),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => const MinifigLookupScreen()))),
+          ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Column(children: [
@@ -94,7 +64,9 @@ class _State extends State<MinifigCollectionScreen> {
                     hintText: 'Search my minifigs…',
                     hintStyle: BT.mono(size: 12, color: bt.txMuted),
                     prefixIcon: Icon(Icons.search, size: 18, color: bt.txMuted),
-                    border: InputBorder.none,
+                    border: kFieldBorder,
+                    enabledBorder: kFieldBorder,
+                    focusedBorder: kFieldBorder,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     fillColor: bt.cardBg,
                     filled: true,
@@ -111,13 +83,13 @@ class _State extends State<MinifigCollectionScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                         decoration: BoxDecoration(
-                          color: _filter == f ? bt.tx : bt.cardBg,
+                          color: _filter == f ? bt.tint(bt.primary) : bt.cardBg,
                           borderRadius: BorderRadius.circular(100),
                           border: Border.all(color: bt.cardBorder, width: BT.bw),
                         ),
                         child: Text(f == 'all' ? 'All' : f == 'owned' ? 'Owned' : 'Wanted',
                             style: BT.body(size: 12, weight: FontWeight.w600,
-                                color: _filter == f ? bt.surface : bt.tx)),
+                                color: _filter == f ? bt.primary : bt.tx)),
                       ),
                     ),
                   ),
@@ -181,7 +153,7 @@ class _State extends State<MinifigCollectionScreen> {
                             ])),
                             if (m.hasValue)
                               Text('\$${m.valueUsd!.toStringAsFixed(0)}',
-                                  style: BT.body(size: 13, weight: FontWeight.w700, color: BT.green))
+                                  style: BT.body(size: 13, weight: FontWeight.w700, color: BT.c.positive))
                             else
                               Icon(Icons.chevron_right, color: bt.txMuted, size: 18),
                           ]),

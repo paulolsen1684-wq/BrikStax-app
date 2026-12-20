@@ -81,7 +81,7 @@ class _State extends State<PushTestScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 _registerOk! ? '✓ Registered' : '✗ Registration failed',
-                style: BT.body(size: 12, color: _registerOk! ? BT.green : BT.red),
+                style: BT.body(size: 12, color: _registerOk! ? BT.c.positive : BT.c.negative),
               ),
             ),
             const SizedBox(height: 20),
@@ -116,7 +116,7 @@ class _State extends State<PushTestScreen> {
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _row(bt, 'Firebase', _svc.firebaseReady ? 'Initialized' : 'Not initialized',
-          color: _svc.firebaseReady ? BT.green : bt.txMuted),
+          color: _svc.firebaseReady ? BT.c.positive : bt.txMuted),
       const SizedBox(height: 8),
       _row(bt, 'Permission', _statusLabel(_svc.permissionStatus)),
       const SizedBox(height: 8),
@@ -150,7 +150,7 @@ class _State extends State<PushTestScreen> {
         Text('—', style: BT.mono(size: 12, color: bt.txMuted)),
       if (_svc.lastError != null) ...[
         const SizedBox(height: 10),
-        Text('Error: ${_svc.lastError}', style: BT.body(size: 11, color: BT.red)),
+        Text('Error: ${_svc.lastError}', style: BT.body(size: 11, color: BT.c.negative)),
       ],
     ]),
   );
@@ -169,13 +169,13 @@ class _State extends State<PushTestScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 13),
       decoration: BoxDecoration(
-        color: onTap == null ? bt.surface2 : BT.yellow,
+        color: onTap == null ? bt.surface2 : BT.c.primary,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: bt.cardBorder, width: BT.bw),
       ),
       child: Center(child: Text(label,
           style: BT.body(size: 13, weight: FontWeight.w700,
-              color: onTap == null ? bt.txMuted : BT.ink))),
+              color: onTap == null ? bt.txMuted : BT.c.onPrimary))),
     ),
   );
 }

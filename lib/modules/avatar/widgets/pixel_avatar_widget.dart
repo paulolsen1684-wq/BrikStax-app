@@ -177,9 +177,6 @@
 // evenly-paced, not one skipping steps to match the other's count).
 import 'package:flutter/material.dart';
 import '../data/pixel_cosmetics.dart';
-import '../data/trophy_sets.dart';
-import '../models/avatar_state.dart';
-import '../services/dev_mode.dart';
 import 'base_avatar_figure.dart';
 
 class PixelAvatarState {
@@ -268,17 +265,9 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
   // ticker at a time regardless.
   AnimationController? _ctrl;
 
-  PixelCosmetic? _resolve(String? id) {
-    if (id == null) return null;
-    final c = widget.overrides?[id] ?? pixelCosmeticsById[id];
-    if (!trophyPieceHidden(id)) return c;
-    // No old-style art exists for these: fall back to the starter clothes.
-    return switch (c?.slot) {
-      PixelSlot.torso => pixelCosmeticsById[AvatarState.defaults.torsoId],
-      PixelSlot.legs  => pixelCosmeticsById[AvatarState.defaults.legsId],
-      _ => null,
-    };
-  }
+  PixelCosmetic? _resolve(String? id) => id == null
+      ? null
+      : (widget.overrides?[id] ?? pixelCosmeticsById[id]);
 
   bool _anyAnimated() => [
     _resolve(widget.state.headId), _resolve(widget.state.hatId),
@@ -447,10 +436,10 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
             fit: BoxFit.contain, alignment: Alignment.bottomCenter)),
     ]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
 
-    // Dev-mode preview of the from-scratch art (see base_avatar_figure.dart).
+    // The from-scratch art (see base_avatar_figure.dart).
     // Same footprint, centre line and ground line as the old figure, so no
     // caller has to change. The tuner (overrides) always gets the old art.
-    final redraw = DevMode.instance.isOn && widget.overrides == null
+    final redraw = widget.overrides == null
         ? BaseAvatarFigure.of(
             headId: widget.state.headId, hatId: widget.state.hatId,
             torsoId: widget.state.torsoId, legsId: widget.state.legsId,

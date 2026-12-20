@@ -1,6 +1,6 @@
 // lib/modules/avatar/widgets/bundle_popup.dart
 //
-// NOTE: Card chrome stays fixed light (BT.white / BT.ink) — always shown over
+// NOTE: Card chrome stays fixed light (BT.c.cardBg) — always shown over
 // a dark barrier, same rationale as achievement_popup and loot_roll_widget.
 // The "Save for later" button and pieces list use bt.* so they're readable
 // against the fixed-white card in both light and dark mode.
@@ -9,7 +9,6 @@ import '../data/pixel_cosmetics.dart' as pixel;
 import '../data/background_cosmetics.dart' as bg;
 import '../models/bundle.dart';
 import '../models/avatar_state.dart';
-import '../services/dev_mode.dart';
 import '../services/loot_service.dart';
 import 'avatar_widget.dart';
 import 'base_avatar_figure.dart';
@@ -74,11 +73,10 @@ class _BundlePopupState extends State<BundlePopup>
   // AvatarState (no head/torso/legs) rather than the player's real
   // equipped state, same as before -- this is meant to preview ONLY the
   // bundle's own pieces, not blend with whatever's currently worn.
-  // The redrawn avatar (dev mode) needs a body to dress, so it starts from
+  // The avatar needs a body to dress, so it starts from
   // the plain starter figure.
   AvatarState _bundlePreview() {
-    var state = DevMode.instance.isOn
-        ? AvatarState.defaults : const AvatarState();
+    var state = AvatarState.defaults;
     for (final id in widget.bundle.cosmeticIds) {
       final sc = bg.backgroundCosmeticsById[id];
       if (sc != null) {
@@ -113,13 +111,9 @@ class _BundlePopupState extends State<BundlePopup>
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            // Fixed white — must pop against dark barrier
-            color: BT.white,
+            color: BT.c.cardBg,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: color, width: 3),
-            boxShadow: [
-              BoxShadow(color: color, offset: const Offset(4, 4))
-            ],
+            border: Border.all(color: color, width: 1.5),
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             // Header
@@ -127,7 +121,7 @@ class _BundlePopupState extends State<BundlePopup>
               padding: const EdgeInsets.symmetric(
                   horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: BT.ink,
+                color: BT.c.surface3,
                 borderRadius: BorderRadius.circular(100),
               ),
               child: Text('BUNDLE UNLOCKED',
@@ -142,7 +136,7 @@ class _BundlePopupState extends State<BundlePopup>
                 textAlign: TextAlign.center),
             const SizedBox(height: 4),
             Text(bundle.description,
-                style: BT.mono(size: 11, color: BT.tx2),
+                style: BT.mono(size: 11, color: BT.c.tx2),
                 textAlign: TextAlign.center),
             const SizedBox(height: 16),
 
@@ -188,7 +182,7 @@ class _BundlePopupState extends State<BundlePopup>
                         const SizedBox(width: 8),
                         Text(label ?? '',
                             style: BT.mono(size: 8,
-                                color: color ?? BT.tx3)),
+                                color: color ?? BT.c.tx3)),
                       ]),
                     );
                   }),
@@ -229,12 +223,12 @@ class _BundlePopupState extends State<BundlePopup>
                     decoration: BoxDecoration(
                       color: color,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: BT.ink, width: BT.bw),
-                      boxShadow: BT.shadowSm,
+                      border: Border.all(color: BT.c.hairline, width: BT.bw),
                     ),
                     child: Text('Equip all!',
                         textAlign: TextAlign.center,
-                        style: BT.body(size: 13)),
+                        style: BT.body(size: 13,
+                            color: BrikStaxColors.on(color))),
                   ),
                 ),
               ),

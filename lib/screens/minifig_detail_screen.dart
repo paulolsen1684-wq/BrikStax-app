@@ -135,7 +135,7 @@ class _State extends State<MinifigDetailScreen> {
                   border: Border.all(color: bt.cardBorder, width: BT.bw),
                 ),
                 child: Center(child: Text('Remove from my minifigs',
-                    style: BT.body(size: 13, weight: FontWeight.w700, color: BT.red))),
+                    style: BT.body(size: 13, weight: FontWeight.w700, color: BT.c.negative))),
               ),
             ),
           ]),
@@ -228,7 +228,7 @@ class _State extends State<MinifigDetailScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 11),
               decoration: BoxDecoration(
-                color: bt.tx,
+                color: bt.primary,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: bt.cardBorder, width: BT.bw),
               ),
@@ -236,15 +236,15 @@ class _State extends State<MinifigDetailScreen> {
                 child: _checkingValue
                     ? SizedBox(width: 16, height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation(bt.surface)))
+                            valueColor: AlwaysStoppedAnimation(bt.onPrimary)))
                     : Text('Check current value',
-                        style: BT.body(size: 13, weight: FontWeight.w700, color: bt.surface)),
+                        style: BT.body(size: 13, weight: FontWeight.w700, color: bt.onPrimary)),
               ),
             ),
           ),
         if (_valueError != null) Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(_valueError!, style: BT.body(size: 12, color: BT.red)),
+          child: Text(_valueError!, style: BT.body(size: 12, color: BT.c.negative)),
         ),
       ]),
     );

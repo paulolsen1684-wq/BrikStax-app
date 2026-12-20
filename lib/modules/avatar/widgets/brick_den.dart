@@ -13,7 +13,6 @@
 // for anyone who viewed their Den that way instead. Moved into
 // DenSceneContent itself so both embeddings trigger it.
 import 'package:flutter/material.dart';
-import '../../../theme/app_theme.dart';
 import '../../../theme/app_themes.dart';
 import '../../../theme/tokens.dart';
 import 'avatar_editor.dart';
@@ -28,9 +27,9 @@ class BrickDenScreen extends StatefulWidget {
 }
 
 class _BrickDenScreenState extends State<BrickDenScreen> {
-  /// Flat themes: The Den is a bottom tab (no back arrow at the root), and
-  /// the only way to the avatar editor.
-  Widget _marketHeader(BrikStaxColors bt) {
+  /// The Den is a bottom tab (no back arrow at the root), and the only way to
+  /// the avatar editor.
+  Widget _header(BrikStaxColors bt) {
     void push(Widget s) => Navigator.push(context,
         MaterialPageRoute(builder: (_) => s));
     return Row(children: [
@@ -60,61 +59,9 @@ class _BrickDenScreenState extends State<BrickDenScreen> {
       backgroundColor: bt.surface,
       body: Column(children: [
         // Header
-        Container(
-          decoration: BoxDecoration(
-            color: bt.surface,
-            border: Border(
-                bottom: BorderSide(
-                    color: bt.hairline, width: bt.flat ? 1 : BT.bw)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: bt.flat ? _marketHeader(bt) : Row(children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: bt.cardBg,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                          color: bt.cardBorder, width: BT.bw),
-                      boxShadow: [BoxShadow(
-                          color: bt.shadowColor,
-                          offset: const Offset(2, 2))],
-                    ),
-                    child: Icon(Icons.arrow_back_ios_new,
-                        color: bt.tx, size: 16),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text('The Brick Den',
-                    style: BT.display(size: 26, color: bt.tx)),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) =>
-                               DenShareScreen())),
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: BT.yellow,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                          color: BT.ink, width: BT.bw),
-                      boxShadow: BT.shadowSm,
-                    ),
-                    child: const Icon(Icons.ios_share,
-                        color: BT.ink, size: 18),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
+        SafeArea(bottom: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          child: _header(bt))),
 
         Expanded(
           child: const DenSceneContent(),

@@ -1,246 +1,165 @@
-// lib/widgets/sheets.dart — BrikStax bottom sheets
+// lib/widgets/sheets.dart — bottom sheets for what came with an open set and
+// where a set was bought.
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../models/lego_set.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import 'atoms.dart';
 
-// ── Open Extras Sheet ──────────────────────────────────────────────────────────
+// ── Open set extras ───────────────────────────────────────────────────────────
 class OpenExtrasSheet extends StatefulWidget {
   final OpenExtras initial;
-  final void Function(OpenExtras) onSave;
-  const OpenExtrasSheet({super.key, required this.initial, required this.onSave});
+  const OpenExtrasSheet({super.key, required this.initial});
 
-  static Future<OpenExtras?> show(BuildContext ctx, OpenExtras current) async {
-    OpenExtras? result;
-    await showModalBottomSheet(
-      context: ctx,
-      isScrollControlled: true,
-      backgroundColor: BT.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: BT.ink, width: BT.bw),
-      ),
-      builder: (_) => OpenExtrasSheet(
-        initial: current,
-        onSave: (v) { result = v; Navigator.pop(ctx); },
-      ),
-    );
-    return result;
-  }
+  static Future<OpenExtras?> show(BuildContext context, OpenExtras current) =>
+      showModalBottomSheet<OpenExtras>(
+        context: context, isScrollControlled: true,
+        builder: (_) => OpenExtrasSheet(initial: current),
+      );
 
-  @override
-  State<OpenExtrasSheet> createState() => _OpenExtrasSheetState();
+  @override State<OpenExtrasSheet> createState() => _OpenExtrasSheetState();
 }
 
 class _OpenExtrasSheetState extends State<OpenExtrasSheet> {
-  late bool _box, _manual;
+  late bool _box = widget.initial.hasBox;
+  late bool _manual = widget.initial.hasManual;
 
   @override
-  void initState() {
-    super.initState();
-    _box    = widget.initial.hasBox;
-    _manual = widget.initial.hasManual;
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SheetHandle(),
-        const SizedBox(height: 14),
-        Text('Open set accessories', style: BT.display(size: 24))
-            .animate().fadeIn(duration: 250.ms).slideY(begin: -.1, end: 0),
-        const SizedBox(height: 4),
-        Text('Track what came with this open set',
-            style: BT.mono(size: 10)).animate().fadeIn(delay: 50.ms),
-        const SizedBox(height: 18),
-        _Toggle(
-          icon: Icons.inventory_2_outlined,
-          label: 'Original box',
-          sub: 'Still has original packaging',
-          value: _box,
-          onChange: (v) => setState(() => _box = v),
-        ).animate().fadeIn(delay: 80.ms, duration: 240.ms),
-        const SizedBox(height: 10),
-        _Toggle(
-          icon: Icons.menu_book_outlined,
-          label: 'Instruction manual',
-          sub: 'Still has building instructions',
-          value: _manual,
-          onChange: (v) => setState(() => _manual = v),
-        ).animate().fadeIn(delay: 130.ms, duration: 240.ms),
-        const SizedBox(height: 18),
-        // Summary
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: BT.cream,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: BT.ink, width: BT.bw),
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    return _SheetBody(
+      title: 'What came with it?',
+      sub: 'Boxes and manuals affect what an opened set is worth.',
+      children: [
+        _OptionRow(
+          leading: Icon(Icons.inventory_2_outlined, size: 22,
+              color: _box ? bt.primary : bt.tx2),
+          label: 'Original box', selected: _box,
+          onTap: () => setState(() => _box = !_box),
+        ),
+        _OptionRow(
+          leading: Icon(Icons.menu_book_outlined, size: 22,
+              color: _manual ? bt.primary : bt.tx2),
+          label: 'Instruction manual', selected: _manual,
+          onTap: () => setState(() => _manual = !_manual),
+        ),
+        const SizedBox(height: BrikSpace.sm),
+        FilledButton(
+          onPressed: () => Navigator.pop(context,
+              OpenExtras(hasBox: _box, hasManual: _manual)),
+          style: FilledButton.styleFrom(
+            backgroundColor: bt.primary, foregroundColor: bt.onPrimary,
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(BrikRadius.control)),
           ),
-          child: Row(children: [
-            const Icon(Icons.info_outline, size: 15, color: BT.tx3),
-            const SizedBox(width: 10),
-            Text(_summary(), style: BT.mono(size: 11, color: BT.tx2)),
-          ]),
+          child: Text('Save', style: BrikType.ui(size: 16,
+              color: bt.onPrimary, weight: FontWeight.w700)),
         ),
-        const SizedBox(height: 16),
-        ElevatedButton(
-          onPressed: () =>
-              widget.onSave(OpenExtras(hasBox: _box, hasManual: _manual)),
-          child: const Text('Save'),
-        ),
-      ]),
-    ),
-  );
-
-  String _summary() {
-    if (_box && _manual) return 'Complete — original box + manual';
-    if (_box)            return 'Has original box, no manual';
-    if (_manual)         return 'Has manual, no original box';
-    return 'No box or manual';
+      ],
+    );
   }
 }
 
-class _Toggle extends StatelessWidget {
-  final IconData icon;
-  final String   label;
-  final String   sub;
-  final bool     value;
-  final void Function(bool) onChange;
-  const _Toggle({required this.icon, required this.label, required this.sub, required this.value, required this.onChange});
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: () => onChange(!value),
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: value ? BT.yellowBg : BT.cream,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: value ? BT.yellow3 : BT.ink, width: BT.bw),
-        boxShadow: value ? [] : BT.shadowSm,
-      ),
-      child: Row(children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 38, height: 38,
-          decoration: BoxDecoration(
-            color: value ? BT.yellow : BT.white,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: BT.ink, width: BT.bw),
-          ),
-          child: Icon(icon, size: 18, color: BT.ink),
-        ),
-        const SizedBox(width: 13),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: BT.body(size: 14)),
-          Text(sub, style: BT.mono(size: 10)),
-        ])),
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 24, height: 24,
-          decoration: BoxDecoration(
-            color: value ? BT.ink : BT.white,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: BT.ink, width: BT.bw),
-          ),
-          child: value
-              ? const Icon(Icons.check, color: BT.yellow, size: 14)
-              : null,
-        ),
-      ]),
-    ),
-  );
-}
-
-// ── Purchase Source Sheet ──────────────────────────────────────────────────────
+// ── Purchase source ───────────────────────────────────────────────────────────
 class PurchaseSourceSheet extends StatelessWidget {
   final PurchaseSource current;
-  final void Function(PurchaseSource) onSelect;
-  const PurchaseSourceSheet({super.key, required this.current, required this.onSelect});
+  const PurchaseSourceSheet({super.key, required this.current});
 
-  static Future<PurchaseSource?> show(BuildContext ctx, PurchaseSource current) async {
-    PurchaseSource? result;
-    await showModalBottomSheet(
-      context: ctx,
-      isScrollControlled: true,
-      backgroundColor: BT.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: BT.ink, width: BT.bw),
-      ),
-      builder: (_) => PurchaseSourceSheet(
-        current: current,
-        onSelect: (v) { result = v; Navigator.pop(ctx); },
-      ),
-    );
-    return result;
-  }
+  static Future<PurchaseSource?> show(
+          BuildContext context, PurchaseSource current) =>
+      showModalBottomSheet<PurchaseSource>(
+        context: context, isScrollControlled: true,
+        builder: (_) => PurchaseSourceSheet(current: current),
+      );
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      child: Column(mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SheetHandle(),
-        const SizedBox(height: 14),
-        Text('Where did you buy it?', style: BT.display(size: 24)),
-        const SizedBox(height: 4),
-        Text('LEGO Store & LEGO.com earn 5% back in Insider points',
-            style: BT.mono(size: 10)),
-        const SizedBox(height: 16),
-        ...PurchaseSource.values.asMap().entries.map((e) {
-          final src = e.value;
-          final sel  = src == current;
-          final lego = src.earnsInsiderPoints;
-          return GestureDetector(
-            onTap: () => onSelect(src),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              margin: const EdgeInsets.only(bottom: 7),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-              decoration: BoxDecoration(
-                color:        sel ? (lego ? BT.yellowBg : BT.cream2) : BT.white,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: sel ? (lego ? BT.yellow3 : BT.ink) : BT.cream3,
-                  width: sel ? BT.bw : 1.5,
-                ),
-                boxShadow: sel ? [] : BT.shadowSm,
-              ),
-              child: Row(children: [
-                Text(src.emoji, style: const TextStyle(fontSize: 19)),
-                const SizedBox(width: 12),
-                Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(src.label, style: BT.body(size: 14)),
-                  if (lego) Text('Earns 5% Insider points',
-                      style: BT.mono(size: 9, color: BT.gold)),
-                ])),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: 22, height: 22,
-                  decoration: BoxDecoration(
-                    color: sel ? BT.ink : BT.white,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: BT.ink, width: BT.bw),
-                  ),
-                  child: sel
-                      ? const Icon(Icons.check, color: BT.yellow, size: 13)
-                      : null,
-                ),
-              ]),
-            ).animate().fadeIn(
-              delay: Duration(milliseconds: 25 * e.key), duration: 200.ms),
-          );
-        }),
-      ]),
-    ),
-  );
+  Widget build(BuildContext context) => _SheetBody(
+        title: 'Where did you buy it?',
+        sub: 'The LEGO Store and LEGO.com earn 5% back in Insider points.',
+        children: [
+          for (final s in PurchaseSource.values)
+            _OptionRow(
+              leading: Text(s.emoji, style: const TextStyle(fontSize: 20)),
+              label: s.label,
+              sub: s.earnsInsiderPoints ? 'Earns 5% Insider points' : null,
+              selected: s == current,
+              onTap: () => Navigator.pop(context, s),
+            ),
+        ],
+      );
+}
+
+// ── Pieces ────────────────────────────────────────────────────────────────────
+class _SheetBody extends StatelessWidget {
+  final String title, sub;
+  final List<Widget> children;
+  const _SheetBody({required this.title, required this.sub,
+      required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    return SafeArea(child: ConstrainedBox(
+      constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .85),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.md,
+            BrikSpace.lg, BrikSpace.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const SheetHandle(),
+          const SizedBox(height: BrikSpace.sm),
+          Text(title, style: BrikType.ui(size: 20, color: bt.tx,
+              weight: FontWeight.w700)),
+          const SizedBox(height: BrikSpace.xs),
+          Text(sub, style: BrikType.ui(size: 14, color: bt.tx2)),
+          const SizedBox(height: BrikSpace.lg),
+          ...children,
+        ]),
+      ),
+    ));
+  }
+}
+
+class _OptionRow extends StatelessWidget {
+  final Widget leading;
+  final String label;
+  final String? sub;
+  final bool selected;
+  final VoidCallback onTap;
+  const _OptionRow({required this.leading, required this.label, this.sub,
+      required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BrikSpace.sm),
+      child: Semantics(button: true, selected: selected, child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(BrikRadius.control),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(
+              horizontal: BrikSpace.md, vertical: BrikSpace.md),
+          decoration: BoxDecoration(
+            color: selected ? bt.tint(bt.primary) : bt.cardBg,
+            borderRadius: BorderRadius.circular(BrikRadius.control),
+            border: Border.all(color: selected ? bt.primary : bt.hairline),
+          ),
+          child: Row(children: [
+            SizedBox(width: 28, child: Center(child: leading)),
+            const SizedBox(width: BrikSpace.md),
+            Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: BrikType.ui(size: 15, color: bt.tx,
+                  weight: FontWeight.w600)),
+              if (sub != null)
+                Text(sub!, style: BrikType.ui(size: 13, color: bt.tx2)),
+            ])),
+            if (selected) Icon(Icons.check_rounded, size: 20, color: bt.primary),
+          ]),
+        ),
+      )),
+    );
+  }
 }

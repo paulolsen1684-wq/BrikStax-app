@@ -39,7 +39,7 @@ class BrickBurstPainter extends CustomPainter {
 
       // fade out toward the end
       final fade = (1.0 - (progress - 0.5).clamp(0.0, 0.5) * 2).clamp(0.0, 1.0);
-      final pal = [color, BT.yellow, BT.ink];
+      final pal = [color, BT.c.primary, BT.c.tx];
       p.color = pal[i % pal.length].withOpacity(0.85 * fade);
 
       final s = 5.0 + (i % 3) * 2.0;

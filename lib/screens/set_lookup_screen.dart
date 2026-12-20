@@ -21,8 +21,10 @@ import '../services/api.dart';
 import '../services/rebrickable_link.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
 import 'add_set.dart';
 import 'set_detail.dart';
+import '../widgets/market.dart';
 
 class SetLookupScreen extends StatefulWidget {
   /// Looked up straight away, e.g. from a scanned share card.
@@ -149,30 +151,7 @@ class _State extends State<SetLookupScreen> {
       backgroundColor: bt.surface,
       body: SafeArea(
         child: Column(children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            decoration: BoxDecoration(
-              color: bt.surface,
-              border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-            ),
-            child: Row(children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: bt.cardBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: bt.cardBorder, width: BT.bw),
-                    boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-                  ),
-                  child: Icon(Icons.arrow_back_ios_new, color: bt.tx, size: 16),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text('Set Lookup', style: BT.display(size: 26, color: bt.tx)),
-            ]),
-          ),
+          const MarketTopBar('Set Lookup'),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(18),
@@ -187,7 +166,7 @@ class _State extends State<SetLookupScreen> {
                 _numField(bt),
                 if (_error != null) Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_error!, style: BT.body(size: 13, color: BT.red)),
+                  child: Text(_error!, style: BT.body(size: 13, color: BT.c.negative)),
                 ),
                 if (_rb != null) ...[
                   const SizedBox(height: 18),
@@ -210,7 +189,6 @@ class _State extends State<SetLookupScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
         ),
         child: TextField(
           controller: _numCtrl,
@@ -221,18 +199,20 @@ class _State extends State<SetLookupScreen> {
             hintText: 'e.g. 75192',
             hintStyle: BT.mono(size: 13, color: bt.txMuted),
             suffixIcon: _looking
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(14),
                     child: SizedBox(width: 16, height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation(BT.green))),
+                            valueColor: AlwaysStoppedAnimation(BT.c.positive))),
                   )
                 : _rb != null
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(12),
-                        child: Icon(Icons.check_circle, color: BT.green, size: 20))
+                        child: Icon(Icons.check_circle, color: BT.c.positive, size: 20))
                     : null,
-            border: InputBorder.none,
+            border: kFieldBorder,
+            enabledBorder: kFieldBorder,
+            focusedBorder: kFieldBorder,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             fillColor: bt.cardBg,
             filled: true,
@@ -263,7 +243,6 @@ class _State extends State<SetLookupScreen> {
         color: bt.cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: bt.cardBorder, width: BT.bw),
-        boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(3, 3))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -313,11 +292,11 @@ class _State extends State<SetLookupScreen> {
           _stat(bt, 'eBay sealed',
               _ebayLoading && _ebaySealed == null ? '…' :
               _ebaySealed != null ? '\$${_ebaySealed!.toStringAsFixed(0)}' : '—',
-              color: BT.green),
+              color: BT.c.positive),
           _stat(bt, 'eBay open',
               _ebayLoading && _ebayOpen == null ? '…' :
               _ebayOpen != null ? '\$${_ebayOpen!.toStringAsFixed(0)}' : '—',
-              color: BT.green),
+              color: BT.c.positive),
         ]),
 
         const SizedBox(height: 14),
@@ -329,7 +308,7 @@ class _State extends State<SetLookupScreen> {
             onTap: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => SetDetailScreen(setId: owned.first.id))),
             child: _actionButton(bt, '✓ Already in your collection — view it',
-                bg: BT.green, fg: BT.white),
+                bg: BT.c.positive, fg: BT.c.cardBg),
           )
         else
           GestureDetector(
@@ -353,14 +332,14 @@ class _State extends State<SetLookupScreen> {
       color = bt.txMuted;
     } else if (DateTime.now().isBefore(exitDate)) {
       label = 'Retiring ~${_monthYear(exitDate)}';
-      color = BT.gold;
+      color = BT.c.primary;
     } else {
       final now = DateTime.now();
       final months = (now.year - exitDate.year) * 12 + (now.month - exitDate.month);
       final climbing = months >= 18 && months <= 24;
       label = 'Retired ${_monthYear(exitDate)}'
           '${climbing ? ' · in price-climb window' : ''}';
-      color = climbing ? BT.green : bt.tx2;
+      color = climbing ? BT.c.positive : bt.tx2;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

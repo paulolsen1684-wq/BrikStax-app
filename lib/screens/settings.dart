@@ -9,6 +9,7 @@ import '../providers/collection.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
+import '../widgets/market.dart';
 import '../widgets/atoms.dart';
 import '../screens/theme_picker_screen.dart';
 import '../modules/avatar/services/dev_mode.dart';
@@ -53,39 +54,24 @@ class _State extends State<SettingsScreen> {
 
           // ── Header ───────────────────────────────────────────────────────
           SliverToBoxAdapter(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-              decoration: BoxDecoration(
-                color: bt.surface,
-                border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-              ),
-              child: SafeArea(
-                bottom: false,
-                child: Row(children: [
-                  // Pushed from the header gear on flat themes; a tab elsewhere.
-                  if (ModalRoute.of(context)?.canPop ?? false)
-                    IconButton(icon: Icon(Icons.arrow_back_rounded, color: bt.tx),
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.pop(context)),
-                  Text(bt.flat ? 'Settings' : 'BrikStax',
-                      style: bt.flat
-                          ? BrikType.ui(size: 22, color: bt.tx,
-                              weight: FontWeight.w800)
-                          : BT.display(size: 26, color: bt.tx)),
-                  const Spacer(),
-                  Text('v2.1.0', style: BT.mono(size: 9, color: bt.tx3)),
-                ]),
-              ),
-            ),
+            child: MarketTopBar('Settings', actions: [
+              Padding(padding: const EdgeInsets.only(right: 8),
+                  child: FutureBuilder<PackageInfo>(
+                    future: PackageInfo.fromPlatform(),
+                    builder: (_, v) => Text(
+                        v.hasData ? 'v${v.data!.version}' : '',
+                        style: BT.mono(size: 10)),
+                  )),
+            ]),
           ),
 
           // ── Appearance ───────────────────────────────────────────────────
           _header(bt, 'Appearance'),
           _tile(bt,
-            icon: Icons.palette_outlined, bg: BT.yellowBg,
-            iconColor: BT.gold,
+            icon: Icons.palette_outlined, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
             title: 'Themes',
-            sub: 'Choose your colour palette · unlock new themes',
+            sub: 'Change the colors, and unlock more',
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const ThemePickerScreen())),
           ),
@@ -93,16 +79,16 @@ class _State extends State<SettingsScreen> {
           // ── Tools ────────────────────────────────────────────────────────
           _header(bt, 'Tools'),
           _tile(bt,
-            icon: Icons.merge_type, bg: const Color(0xFFE6E9FF),
-            iconColor: BT.blue,
+            icon: Icons.merge_type, bg: BT.c.tint(BT.c.opened),
+            iconColor: BT.c.opened,
             title: 'Parts Merger',
             sub: 'Combine piece lists from up to 20 sets into one BrickLink export',
             onTap: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => const PartsMergerScreen())),
           ),
           _tile(bt,
-            icon: Icons.ios_share, bg: const Color(0xFFFFF3D6),
-            iconColor: BT.gold,
+            icon: Icons.ios_share, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
             title: 'Share Your Collection',
             sub: 'A stat card for Instagram & co. — dollar amounts hidden by default',
             onTap: () => Navigator.push(context, MaterialPageRoute(
@@ -115,8 +101,8 @@ class _State extends State<SettingsScreen> {
           // -- this is the only place the rest are actually visible.
           _header(bt, 'Deals'),
           _tile(bt,
-            icon: Icons.local_offer_outlined, bg: const Color(0xFFE1F5EE),
-            iconColor: BT.green,
+            icon: Icons.local_offer_outlined, bg: BT.c.tint(BT.c.positive),
+            iconColor: BT.c.positive,
             title: 'Deal History',
             sub: 'Every live deal, not just today\'s featured one',
             onTap: () => Navigator.push(context, MaterialPageRoute(
@@ -141,8 +127,8 @@ class _State extends State<SettingsScreen> {
           // ── eBay ─────────────────────────────────────────────────────────
           _header(bt, 'eBay Prices'),
           _tile(bt,
-            icon: Icons.refresh, bg: const Color(0xFFFFF0E6),
-            iconColor: BT.orange,
+            icon: Icons.refresh, bg: BT.c.tint(BT.c.warning),
+            iconColor: BT.c.warning,
             title: 'Refresh eBay prices',
             sub: '${col.quotaLeft}/3 calls remaining · only fetches stale sets',
             busy: col.ebayState == RefreshState.running,
@@ -201,8 +187,8 @@ class _State extends State<SettingsScreen> {
           // ── Fill missing ─────────────────────────────────────────────────
           _header(bt, 'Fill missing data'),
           _tile(bt,
-            icon: Icons.sell_outlined, bg: BT.yellowBg,
-            iconColor: BT.gold,
+            icon: Icons.sell_outlined, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
             title: 'Fill retail prices',
             sub: _fillRetailBusy
                 ? 'Filling $_progDone / $_progTotal…'
@@ -212,8 +198,8 @@ class _State extends State<SettingsScreen> {
             onTap: _fillRetailBusy ? null : () => _fillRetail(col),
           ),
           _tile(bt,
-            icon: Icons.image_outlined, bg: BT.yellowBg,
-            iconColor: BT.gold,
+            icon: Icons.image_outlined, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
             title: 'Fill images',
             sub: _fillImagesBusy
                 ? 'Fetching $_progDone / $_progTotal…'
@@ -226,8 +212,8 @@ class _State extends State<SettingsScreen> {
           // ── Import ───────────────────────────────────────────────────────
           _header(bt, 'Import'),
           _tile(bt,
-            icon: Icons.cloud_download_outlined, bg: BT.greenBg,
-            iconColor: BT.green,
+            icon: Icons.cloud_download_outlined, bg: BT.c.tint(BT.c.positive),
+            iconColor: BT.c.positive,
             title: 'Import from Rebrickable',
             sub: 'Sync your full Rebrickable collection',
             busy: _importRbBusy,
@@ -254,15 +240,15 @@ class _State extends State<SettingsScreen> {
           // ── Feedback & support ───────────────────────────────────────────
           _header(bt, 'Feedback & support'),
           _tile(bt,
-            icon: Icons.feedback_outlined, bg: BT.yellowBg,
-            iconColor: BT.gold,
+            icon: Icons.feedback_outlined, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
             title: 'Send feedback',
             sub: 'Report a bug or share an idea',
             onTap: () => _openUrl(_kFeedbackForm, 'feedback form'),
           ),
           _tile(bt,
-            icon: Icons.star_outline, bg: BT.yellowBg,
-            iconColor: BT.gold,
+            icon: Icons.star_outline, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
             title: 'Rate BrikStax',
             sub: 'Leave a review on Google Play',
             onTap: () => _openUrl(_kPlayListing, 'Play Store'),
@@ -271,8 +257,8 @@ class _State extends State<SettingsScreen> {
           // ── Restore ──────────────────────────────────────────────────────
           _header(bt, 'Restore'),
           _tile(bt,
-            icon: Icons.settings_backup_restore, bg: BT.greenBg,
-            iconColor: BT.green,
+            icon: Icons.settings_backup_restore, bg: BT.c.tint(BT.c.positive),
+            iconColor: BT.c.positive,
             title: 'Restore from backup',
             sub: 'Paste a backup .json to import your sets',
             onTap: () => _showRestore(col),
@@ -305,8 +291,8 @@ class _State extends State<SettingsScreen> {
           // ── Danger ───────────────────────────────────────────────────────
           _header(bt, 'Danger zone'),
           _tile(bt,
-            icon: Icons.delete_outline, bg: BT.redBg,
-            iconColor: BT.red,
+            icon: Icons.delete_outline, bg: BT.c.tint(BT.c.negative),
+            iconColor: BT.c.negative,
             title: 'Clear all data',
             sub: 'Remove all sets — cannot be undone. Backup first!',
             onTap: () => _clearAll(col, bt),
@@ -370,8 +356,6 @@ class _State extends State<SettingsScreen> {
                 color: bt.cardBg,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: bt.cardBorder, width: BT.bw),
-                boxShadow: [BoxShadow(color: bt.shadowColor,
-                    offset: const Offset(2, 2))],
               ),
               child: TextField(
                 controller: _rbCtrl,
@@ -379,8 +363,8 @@ class _State extends State<SettingsScreen> {
                 decoration: InputDecoration(
                   hintText: 'e.g. abc123xyz',
                   hintStyle: BT.mono(size: 14, color: bt.txMuted),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
+                  border: kFieldBorder,
+                  enabledBorder: kFieldBorder,
                   fillColor: bt.cardBg,
                   filled: true,
                   contentPadding: const EdgeInsets.symmetric(
@@ -400,8 +384,8 @@ class _State extends State<SettingsScreen> {
                 _snack('Imported $count set${count!=1?"s":""}');
               },
               child: _importRbBusy
-                  ? const CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation(BT.yellow))
+                  ? CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation(BT.c.primary))
                   : const Text('Import collection'),
             ),
           ]),
@@ -456,7 +440,7 @@ class _State extends State<SettingsScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-                backgroundColor: BT.red, foregroundColor: Colors.white),
+                backgroundColor: BT.c.negative, foregroundColor: Colors.white),
             child: const Text('Delete all'),
           ),
         ],
@@ -521,8 +505,6 @@ class _State extends State<SettingsScreen> {
                 color: bt.cardBg,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: bt.cardBorder, width: BT.bw),
-                boxShadow: [BoxShadow(color: bt.shadowColor,
-                    offset: const Offset(2, 2))],
               ),
               child: TextField(
                 controller: ctrl,
@@ -531,8 +513,8 @@ class _State extends State<SettingsScreen> {
                 decoration: InputDecoration(
                   hintText: '{"sets":[...],"v":"v2",...}',
                   hintStyle: BT.mono(size: 12, color: bt.txMuted),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
+                  border: kFieldBorder,
+                  enabledBorder: kFieldBorder,
                   fillColor: bt.cardBg,
                   filled: true,
                   contentPadding: const EdgeInsets.symmetric(
@@ -594,9 +576,9 @@ class _State extends State<SettingsScreen> {
                 padding: const EdgeInsets.symmetric(
                     horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: BT.yellow,
+                  color: BT.c.primary,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
@@ -604,7 +586,7 @@ class _State extends State<SettingsScreen> {
                       snap.hasData
                           ? 'v${snap.data!.version} (${snap.data!.buildNumber})'
                           : '',
-                      style: BT.mono(size: 10, color: BT.ink)),
+                      style: BT.mono(size: 10, color: BT.c.onPrimary)),
                 ),
               ),
             ]),
@@ -686,10 +668,6 @@ class _State extends State<SettingsScreen> {
               border: Border.all(
                   color: onTap != null ? bt.cardBorder : bt.surface2,
                   width: BT.bw),
-              boxShadow: onTap != null
-                  ? [BoxShadow(color: bt.shadowColor,
-                      offset: const Offset(2, 2))]
-                  : [],
             ),
             child: Row(children: [
               Container(
@@ -697,7 +675,7 @@ class _State extends State<SettingsScreen> {
                 decoration: BoxDecoration(
                   color: bg,
                   borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: BT.ink, width: BT.bw),
+                  border: Border.all(color: BT.c.hairline, width: BT.bw),
                 ),
                 child: Icon(icon, color: iconColor, size: 18),
               ),
@@ -769,16 +747,19 @@ class _DailyReminderOptInState extends State<_DailyReminderOptIn> {
   Widget build(BuildContext context) {
     final bt = context.bt;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: bt.cardBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: bt.cardBorder, width: BT.bw),
         ),
         child: SwitchListTile(
-          activeColor: BT.green,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          activeTrackColor: bt.primary,
+          inactiveThumbColor: bt.tx2,
+          inactiveTrackColor: bt.surfaceElevated,
+          trackOutlineColor: WidgetStatePropertyAll(bt.hairline),
           title: Text('Remind me about the Daily Five',
               style: BT.body(size: 14, weight: FontWeight.w700, color: bt.tx)),
           subtitle: Text(
@@ -857,20 +838,18 @@ class _EbayUsageTileState extends State<_EbayUsageTile> {
         color: bt.cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-            color: nearCap ? BT.red : bt.cardBorder, width: BT.bw),
-        boxShadow: [BoxShadow(color: bt.shadowColor,
-            offset: const Offset(2, 2))],
+            color: nearCap ? BT.c.negative : bt.cardBorder, width: BT.bw),
       ),
       child: Row(children: [
         Container(
           width: 38, height: 38,
           decoration: BoxDecoration(
-            color: nearCap ? BT.redBg : bt.surface2,
+            color: nearCap ? BT.c.tint(BT.c.negative) : bt.surface2,
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: BT.ink, width: BT.bw),
+            border: Border.all(color: BT.c.hairline, width: BT.bw),
           ),
           child: Icon(Icons.api, size: 18,
-              color: nearCap ? BT.red : bt.tx2),
+              color: nearCap ? BT.c.negative : bt.tx2),
         ),
         const SizedBox(width: 12),
         Expanded(child: Column(
@@ -880,11 +859,11 @@ class _EbayUsageTileState extends State<_EbayUsageTile> {
           if (_loading)
             Text('Loading…', style: BT.mono(size: 9, color: bt.tx3))
           else if (_error != null)
-            Text(_error!, style: BT.mono(size: 9, color: BT.red))
+            Text(_error!, style: BT.mono(size: 9, color: BT.c.negative))
           else
             Text('$_calls / $_cap calls used',
                 style: BT.mono(size: 9,
-                    color: nearCap ? BT.red : bt.tx3)),
+                    color: nearCap ? BT.c.negative : bt.tx3)),
         ])),
         GestureDetector(
           onTap: _fetch,

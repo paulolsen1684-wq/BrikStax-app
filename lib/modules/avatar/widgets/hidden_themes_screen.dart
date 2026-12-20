@@ -7,6 +7,7 @@ import '../../../theme/app_themes.dart';
 import '../data/hidden_themes.dart';
 import '../data/background_cosmetics.dart' as bg;
 import '../services/hidden_theme_service.dart';
+import '../../../widgets/market.dart';
 
 class HiddenThemesScreen extends StatefulWidget {
   const HiddenThemesScreen({super.key});
@@ -52,40 +53,7 @@ class _State extends State<HiddenThemesScreen> {
     return Scaffold(
       backgroundColor: bt.surface,
       body: Column(children: [
-        Container(
-          decoration: BoxDecoration(
-            color: bt.surface,
-            border: Border(
-                bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Row(children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 36, height: 36,
-                    decoration: BoxDecoration(
-                      color: bt.cardBg,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                          color: bt.cardBorder, width: BT.bw),
-                      boxShadow: [BoxShadow(
-                          color: bt.shadowColor,
-                          offset: const Offset(2, 2))],
-                    ),
-                    child: Icon(Icons.arrow_back_ios_new,
-                        color: bt.tx, size: 16),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text('Hidden Themes', style: BT.display(size: 24, color: bt.tx)),
-              ]),
-            ),
-          ),
-        ),
+        const MarketTopBar('Hidden Themes'),
 
         Expanded(child: ListView.builder(
           padding: const EdgeInsets.all(14),
@@ -140,12 +108,6 @@ class _State extends State<HiddenThemesScreen> {
         border: Border.all(
             color: complete ? const Color(0xFFFFD700) : tierColor,
             width: complete ? 2 : BT.bw),
-        boxShadow: complete
-            ? [BoxShadow(
-                color: const Color(0xFFFFD700).withOpacity(.3),
-                offset: const Offset(3, 3))]
-            : [BoxShadow(color: bt.shadowColor,
-                offset: const Offset(2, 2))],
       ),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [

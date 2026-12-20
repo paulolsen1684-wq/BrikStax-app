@@ -69,7 +69,7 @@ class LocalNotificationService extends ChangeNotifier {
       // than failing to schedule anything at all.
     }
 
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidInit = AndroidInitializationSettings('ic_stat_brikstax');
     // requestAlertPermission/etc. true here means iOS prompts for
     // notification permission during initialize() itself -- the standard
     // iOS pattern, no separate platform-specific call needed the way

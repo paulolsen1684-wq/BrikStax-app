@@ -2,9 +2,7 @@
 // decorations. Groundwork for the Concept 2 redesign (2026-12-17, mockups in
 // docs/redesign/).
 //
-// New and migrated UI should use these instead of literal radii/paddings and
-// instead of BT.borderSide / BT.shadow, so one widget renders correctly in
-// both the original brick themes and the flat `slate` theme.
+// Use these instead of literal radii, paddings and borders.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_theme.dart';
@@ -55,29 +53,21 @@ class BrikType {
           letterSpacing: 1.1);
 }
 
-/// Theme-aware decorations: brick look on the original themes, hairline
-/// look on flat ones. Use via `context.bt.card()` etc.
+/// Theme-aware decorations. Use via `context.bt.card()` etc.
 extension BrikDecorations on BrikStaxColors {
   /// Primary card container.
   BoxDecoration card({Color? color, double? radius, bool elevated = false}) =>
-      flat
-          ? BoxDecoration(
-              color: color ?? (elevated ? surfaceElevated : cardBg),
-              borderRadius: BorderRadius.circular(radius ?? BrikRadius.card),
-              border: Border.all(color: hairline, width: 1),
-            )
-          : BoxDecoration(
-              color: color ?? cardBg,
-              borderRadius: BorderRadius.circular(radius ?? 12),
-              border: Border.all(color: cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: shadowColor, offset: const Offset(3, 3))],
-            );
+      BoxDecoration(
+        color: color ?? (elevated ? surfaceElevated : cardBg),
+        borderRadius: BorderRadius.circular(radius ?? BrikRadius.card),
+        border: Border.all(color: hairline),
+      );
 
   /// Secondary surface inside a card (sub-cards, inputs, thumbnails).
   BoxDecoration inset({double radius = BrikRadius.control}) => BoxDecoration(
-        color: flat ? surfaceElevated : surface2,
+        color: surfaceElevated,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: hairline, width: flat ? 1 : 1.5),
+        border: Border.all(color: hairline),
       );
 
   /// Colored label pill: tinted fill + matching outline.
@@ -85,8 +75,7 @@ extension BrikDecorations on BrikStaxColors {
         color: tint(c),
         borderRadius: BorderRadius.circular(BrikRadius.badge),
         border: outlined
-            ? Border.all(color: c.withValues(alpha: flat ? .55 : 1),
-                width: flat ? 1 : 1.8)
+            ? Border.all(color: c.withValues(alpha: .55))
             : null,
       );
 
@@ -95,3 +84,9 @@ extension BrikDecorations on BrikStaxColors {
   Color conditionColor(String status) =>
       status == 'sealed' ? sealed : opened;
 }
+
+/// For a text field inside a bordered container: no line of its own, and a
+/// fill that follows the container's rounded corners.
+const kFieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(9)),
+    borderSide: BorderSide.none);

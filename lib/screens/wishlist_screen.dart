@@ -98,14 +98,14 @@ class _State extends State<WishlistScreen> {
         if (!svc.isPro)
           Container(
             width: double.infinity,
-            color: BT.yellowBg,
+            color: BT.c.tint(BT.c.primary),
             padding: const EdgeInsets.symmetric(
                 horizontal: 14, vertical: 7),
             child: Text(
               svc.atCap
                   ? '★ Free limit reached (${WishlistService.freeTierCap}). Upgrade to Pro for unlimited wishlist + auto alerts.'
                   : '${svc.remainingFreeSlots} of ${WishlistService.freeTierCap} free slots left · Pro = unlimited + auto alerts',
-              style: BT.mono(size: 9, color: BT.tx2),
+              style: BT.mono(size: 9, color: BT.c.tx2),
             ),
           ),
 
@@ -122,11 +122,11 @@ class _State extends State<WishlistScreen> {
       floatingActionButton: FloatingActionButton(
         heroTag: 'wishlist_fab',
         onPressed: svc.atCap ? _showUpgrade : _showAdd,
-        backgroundColor: BT.yellow,
-        foregroundColor: BT.ink,
+        backgroundColor: BT.c.primary,
+        foregroundColor: BT.c.onPrimary,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: BT.ink, width: BT.bw),
+          side: BorderSide(color: BT.c.hairline, width: BT.bw),
         ),
         elevation: 0,
         child: const Icon(Icons.add, size: 26),
@@ -296,10 +296,10 @@ class _State extends State<WishlistScreen> {
         padding: const EdgeInsets.only(right: 20),
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: BT.redBg,
+          color: BT.c.tint(BT.c.negative),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Icon(Icons.delete_outline, color: BT.red),
+        child: Icon(Icons.delete_outline, color: BT.c.negative),
       ),
       onDismissed: (_) => WishlistService.instance.remove(w.id),
       child: GestureDetector(
@@ -308,12 +308,10 @@ class _State extends State<WishlistScreen> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: atTarget ? const Color(0xFFE1F5EE) : bt.cardBg,
+            color: atTarget ? bt.tint(bt.positive) : bt.cardBg,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-                color: atTarget ? BT.green : bt.cardBorder, width: BT.bw),
-            boxShadow: [BoxShadow(color: bt.shadowColor,
-                offset: const Offset(2, 2))],
+                color: atTarget ? BT.c.positive : bt.cardBorder, width: BT.bw),
           ),
           child: Row(children: [
             if (w.imageUrl != null)
@@ -343,7 +341,7 @@ class _State extends State<WishlistScreen> {
                   if (w.currentPrice != null)
                     Text('\$${w.currentPrice!.toStringAsFixed(0)}',
                         style: BT.body(size: 14,
-                            color: atTarget ? BT.green : bt.tx))
+                            color: atTarget ? BT.c.positive : bt.tx))
                   else
                     Text('— check price',
                         style: BT.mono(size: 10, color: bt.txMuted)),
@@ -359,7 +357,7 @@ class _State extends State<WishlistScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: BT.green,
+                        color: BT.c.positive,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text('AT TARGET',
@@ -368,7 +366,7 @@ class _State extends State<WishlistScreen> {
                     )
                   else if (pct != null && pct > 0)
                     Text('-$pct%',
-                        style: BT.mono(size: 10, color: BT.green)),
+                        style: BT.mono(size: 10, color: BT.c.positive)),
                 ]),
                 if (w.progressToTarget != null) ...[
                   const SizedBox(height: 6),
@@ -378,7 +376,7 @@ class _State extends State<WishlistScreen> {
                       value: w.progressToTarget,
                       backgroundColor: bt.surface2,
                       valueColor: AlwaysStoppedAnimation(
-                          atTarget ? BT.green : BT.gold),
+                          atTarget ? BT.c.positive : BT.c.primary),
                       minHeight: 5,
                     ),
                   ),
@@ -400,10 +398,10 @@ class _State extends State<WishlistScreen> {
   // Flutter's gesture arena resolves the tap to whichever recognizer is
   // innermost, so tapping a chip opens the link instead of the edit sheet.
   Widget _buyLinks(BrikStaxColors bt, WishlistItem w) => Row(children: [
-    Expanded(child: _buyChip(bt, 'Amazon', BT.orange,
+    Expanded(child: _buyChip(bt, 'Amazon', BT.c.warning,
         () => _openBuyLink(amazonSearchUrl(w.num, w.name)))),
     const SizedBox(width: 6),
-    Expanded(child: _buyChip(bt, 'eBay', BT.blue, () => _openEbayLink(w))),
+    Expanded(child: _buyChip(bt, 'eBay', BT.c.opened, () => _openEbayLink(w))),
   ]);
 
   // Tries a real, currently-active listing first (Api.fetchEbayProductUrl,
@@ -522,7 +520,7 @@ class _State extends State<WishlistScreen> {
             const SizedBox(height: 6),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeColor: BT.green,
+              activeColor: BT.c.positive,
               title: Text('Alert at target price',
                   style: BT.body(size: 13, color: bt.tx)),
               value: nTarget,
@@ -530,7 +528,7 @@ class _State extends State<WishlistScreen> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              activeColor: BT.green,
+              activeColor: BT.c.positive,
               title: Text('Alert on big price drop',
                   style: BT.body(size: 13, color: bt.tx)),
               subtitle: Text('When it falls 10%+ since last check',
@@ -558,7 +556,7 @@ class _State extends State<WishlistScreen> {
                 Navigator.pop(ctx);
               },
               child: Text('Remove from wishlist',
-                  style: BT.body(size: 13, color: BT.red)),
+                  style: BT.body(size: 13, color: BT.c.negative)),
             )),
           ]),
         ),
@@ -726,14 +724,14 @@ class _AddWishSheetState extends State<_AddWishSheet> {
             keyboard: TextInputType.number,
             digitsOnly: true,
             suffix: _looking
-                ? const SizedBox(width: 16, height: 16,
+                ? SizedBox(width: 16, height: 16,
                     child: CircularProgressIndicator(
                         strokeWidth: 2,
                         valueColor:
-                            AlwaysStoppedAnimation(BT.green)))
+                            AlwaysStoppedAnimation(BT.c.positive)))
                 : _found
-                    ? const Icon(Icons.check_circle,
-                        color: BT.green, size: 18)
+                    ? Icon(Icons.check_circle,
+                        color: BT.c.positive, size: 18)
                     : null,
           ),
           _SheetField(
@@ -762,12 +760,12 @@ class _AddWishSheetState extends State<_AddWishSheet> {
           ElevatedButton(
             onPressed: _busy ? null : _add,
             child: _busy
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18, height: 18,
                     child: CircularProgressIndicator(
                         strokeWidth: 2,
                         valueColor:
-                            AlwaysStoppedAnimation(BT.yellow)))
+                            AlwaysStoppedAnimation(BT.c.primary)))
                 : const Text('Add to wishlist'),
           ),
         ]),
@@ -824,7 +822,9 @@ class _SheetField extends StatelessWidget {
                   : null,
               suffixIconConstraints:
                   const BoxConstraints(minWidth: 0, minHeight: 0),
-              border: InputBorder.none,
+              border: kFieldBorder,
+              enabledBorder: kFieldBorder,
+              focusedBorder: kFieldBorder,
               fillColor: bt.cardBg,
               filled: true,
               contentPadding: const EdgeInsets.symmetric(

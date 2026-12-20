@@ -76,7 +76,7 @@ class _SetAddedOverlay extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: BT.white,
+                color: BT.c.cardBg,
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(color: tier.rarity.color, width: 2),
                 boxShadow: [BoxShadow(

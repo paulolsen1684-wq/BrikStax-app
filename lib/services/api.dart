@@ -48,72 +48,92 @@ class Api {
     return d;
   }
 
-  /// Full piece checklist for a set (images, needed qty per part+color) --
-  /// the same Worker endpoint cloudflare-site/checker.html has always used
-  /// (GET /parts?set=, see handleParts in cloudflare-worker/worker.js), now
-  /// also the backend for the native Parts Checker screen. Returns null on
-  /// any failure (bad set number, network error) -- callers show a generic
-  /// "couldn't load" message, matching fetchSet's own null-on-failure style.
-  Future<({CheckerSetInfo set, List<CheckerPart> parts})?> fetchPartsChecklist(
-      String num) async {
-    final d = await _get(Uri.parse(
-        '${K.workerUrl}parts?set=${Uri.encodeComponent(num)}'));
-    if (d == null) return null;
-    final s = d['set'] as Map<String, dynamic>?;
-    final p = d['parts'] as List<dynamic>?;
-    if (s == null || p == null) return null;
+  /// Every part in a set, as Rebrickable lists it. Asked directly, like the
+  /// rest of this section: since December 2026 Rebrickable's firewall blocks
+  /// our Worker, which is what the parts tools used to go through.
+  /// Null `rows` means it failed; `notFound` says whether the number is wrong.
+  Future<({List<Map<String, dynamic>>? rows, bool notFound})> _setParts(
+      String setNum) async {
+    final sn = setNum.contains('-') ? setNum : '$setNum-1';
+    final rows = <Map<String, dynamic>>[];
+    String? next = 'https://rebrickable.com/api/v3/lego/sets/$sn/parts/'
+        '?page_size=1000';
+    var retries = 0;
+    while (next != null) {
+      try {
+        final r = await _client.get(Uri.parse(next),
+            headers: {'Authorization': 'key ${K.rbKey}'})
+            .timeout(const Duration(seconds: 20));
+        if (r.statusCode == 429 && retries++ < 3) { // asked too fast
+          await Future.delayed(Duration(seconds: 2 * retries));
+          continue;
+        }
+        if (r.statusCode != 200) {
+          return (rows: null, notFound: r.statusCode == 404);
+        }
+        final d = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+        rows.addAll((d['results'] as List).cast<Map<String, dynamic>>());
+        next = d['next'] as String?;
+      } catch (_) {
+        return (rows: null, notFound: false);
+      }
+    }
+    return (rows: rows, notFound: rows.isEmpty);
+  }
+
+  /// The piece checklist for the Parts Checker. `set` is null on failure.
+  Future<({CheckerSetInfo? set, List<CheckerPart> parts, bool notFound})>
+      fetchPartsChecklist(String num) async {
+    final sn = num.contains('-') ? num : '$num-1';
+    final (:rows, :notFound) = await _setParts(sn);
+    if (rows == null || rows.isEmpty) {
+      return (set: null, parts: const <CheckerPart>[], notFound: notFound);
+    }
+    final info = await _get(
+        Uri.parse('https://rebrickable.com/api/v3/lego/sets/$sn/'),
+        headers: {'Authorization': 'key ${K.rbKey}'});
     return (
-      set: CheckerSetInfo.fromJson(s),
-      parts: p
-          .map((e) => CheckerPart.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      set: CheckerSetInfo(
+        num: sn.replaceFirst(RegExp(r'-1$'), ''), // as sets are stored
+        name: info?['name'] as String? ?? 'Set $num',
+        year: info?['year'] as int?,
+        numParts: info?['num_parts'] as int?,
+        imgUrl: info?['set_img_url'] as String?,
+      ),
+      parts: checkerPartsFrom(rows),
+      notFound: false,
     );
   }
 
-  /// Merges up to 20 official LEGO sets' piece lists into one combined list
-  /// via the Worker's POST /parts-merge (see handlePartsMerge in
-  /// cloudflare-worker/worker.js / PARTS_MERGE_WORKER.js) -- same endpoint
-  /// cloudflare-site/parts-merger.html uses, MOC upload not supported here
-  /// (see merge_part.dart's file doc comment for why). Unlike _get's blanket
-  /// null-on-failure, a failed merge can still carry real per-set reasons
-  /// (e.g. one typo'd set number among five valid ones) worth showing the
-  /// user, so failures come back as a `MergeResult` with `error` set, not
-  /// null -- callers should check `.success` rather than null-check this.
+  /// Merges up to 20 official sets' piece lists into one. Sets that can't be
+  /// loaded are named in `warnings`; it only fails if none could be.
   Future<MergeResult> mergeParts(List<String> setNums) async {
-    try {
-      final r = await _client
-          .post(
-            Uri.parse('${K.workerUrl}parts-merge'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'ids': setNums}),
-          )
-          .timeout(const Duration(seconds: 40));
-      final data = jsonDecode(r.body) as Map<String, dynamic>?;
-      if (data == null) {
-        return MergeResult.failure('Server error (${r.statusCode})');
+    final all = <Map<String, dynamic>>[];
+    final warnings = <String>[];
+    var loaded = 0;
+    for (final num in setNums.toSet()) {
+      if (num.toLowerCase().startsWith('moc')) {
+        warnings.add('"$num" is a MOC. Only official set numbers work.');
+        continue;
       }
-      final warnings = (data['warnings'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [];
-      if (data['success'] != true) {
-        return MergeResult.failure(
-          warnings.isNotEmpty
-              ? warnings.join(' ')
-              : (data['error'] as String? ?? 'Server error (${r.statusCode})'),
-          warnings: warnings,
-        );
+      // Rebrickable allows about one request a second.
+      if (loaded + warnings.length > 0) {
+        await Future.delayed(const Duration(milliseconds: 1100));
       }
-      final parts = parseMergeCsv(data['csv'] as String? ?? '');
-      return MergeResult.success(
-        parts: parts,
-        setCount: data['setCount'] as int? ?? 0,
-        warnings: warnings,
-      );
-    } catch (_) {
-      return MergeResult.failure(
-          'Network error -- check your connection and try again.');
+      final (:rows, :notFound) = await _setParts(num);
+      if (rows == null || rows.isEmpty) {
+        warnings.add(notFound ? 'No parts found for "$num". Check the number.'
+            : 'Couldn\'t load "$num". Try again in a moment.');
+      } else {
+        loaded++;
+        all.addAll(rows);
+      }
     }
+    if (loaded == 0) {
+      return MergeResult.failure(warnings.join('\n'), warnings: warnings);
+    }
+    return MergeResult.success(parts: mergePartsFrom(all), setCount: loaded,
+        warnings: warnings);
   }
 
   /// Resolve theme_id → full name (e.g. 246 → "Star Wars > UCS"). Public

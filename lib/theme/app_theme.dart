@@ -1,11 +1,21 @@
-// lib/theme/app_theme.dart — BrikStax Brick UI Design System
+// lib/theme/app_theme.dart — shared text styles and fixed brand colors.
+//
+// BT began as the old "brick" look. Since 2026-12-19 the Market layout is the
+// only one, so the same names now give Market type (Inter), hairlines and no
+// offset shadows, which restyled every older screen at once. New code should
+// use context.bt and tokens.dart. `BT.c` is the active palette, for widgets
+// and text styles that have no BuildContext at hand.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'app_themes.dart';
 
 // ── BT static class ───────────────────────────────────────────────────────────
 class BT {
   BT._();
+
+  /// Active palette. Set by ThemeService.
+  static BrikStaxColors c = BrikColors.slate;
 
   static const cream    = Color(0xFFF2EFE9);
   static const cream2   = Color(0xFFE8E4DC);
@@ -28,96 +38,24 @@ class BT {
   static const tx3      = Color(0xFF888888);
   static const txMuted  = Color(0xFFB0A898);
 
-  static const bw         = 2.5;
-  static const borderSide = BorderSide(color: ink, width: bw);
+  static const bw = 1.0;
 
-  static const shadow   = [BoxShadow(color: ink, offset: Offset(3, 3))];
-  static const shadowSm = [BoxShadow(color: ink, offset: Offset(2, 2))];
+  /// Headings. Inter is wider than the old condensed face, hence the scale.
+  static TextStyle display({double size = 24, Color? color}) =>
+      GoogleFonts.inter(fontSize: size >= 18 ? size * .82 : size.clamp(12, 18),
+          color: color ?? c.tx, fontWeight: FontWeight.w700, letterSpacing: 0,
+          fontFeatures: const [FontFeature.tabularFigures()]);
 
-  static TextStyle display({double size = 24, Color color = ink}) =>
-      GoogleFonts.bebasNeue(fontSize: size, color: color, letterSpacing: size * .04);
+  static TextStyle body({double size = 14, Color? color,
+      FontWeight weight = FontWeight.w600}) =>
+      GoogleFonts.inter(fontSize: size < 13 ? 13 : size, color: color ?? c.tx,
+          fontWeight: weight, letterSpacing: 0);
 
-  static TextStyle body({double size = 14, Color color = ink,
-      FontWeight weight = FontWeight.w700}) =>
-      GoogleFonts.spaceGrotesk(fontSize: size, color: color, fontWeight: weight);
-
-  static TextStyle mono({double size = 12, Color color = tx3,
-      FontWeight weight = FontWeight.w400}) =>
-      GoogleFonts.dmMono(fontSize: size, color: color, fontWeight: weight);
-
-  static ThemeData get light => ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.light,
-    scaffoldBackgroundColor: cream,
-    colorScheme: const ColorScheme.light(
-      primary: yellow, secondary: yellow, surface: white, onPrimary: ink, error: red),
-    textTheme: GoogleFonts.spaceGroteskTextTheme(ThemeData.light().textTheme),
-    appBarTheme: AppBarTheme(
-      backgroundColor: cream, surfaceTintColor: Colors.transparent, elevation: 0,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
-      titleTextStyle: GoogleFonts.bebasNeue(color: ink, fontSize: 24, letterSpacing: .05),
-      iconTheme: const IconThemeData(color: ink),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true, fillColor: white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: borderSide),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: borderSide),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: yellow3, width: bw)),
-      hintStyle: mono(size: 13, color: txMuted),
-      labelStyle: mono(size: 10, color: tx3),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
-      backgroundColor: ink, foregroundColor: yellow, minimumSize: const Size(double.infinity, 52),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: borderSide),
-      textStyle: GoogleFonts.spaceGrotesk(fontSize: 16, fontWeight: FontWeight.w800), elevation: 0)),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
-      foregroundColor: ink, side: borderSide,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      minimumSize: const Size(double.infinity, 48))),
-    cardTheme: CardThemeData(color: white, elevation: 0, margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: borderSide)),
-    dividerTheme: const DividerThemeData(color: ink, thickness: bw, space: 0),
-    snackBarTheme: SnackBarThemeData(backgroundColor: ink,
-      contentTextStyle: mono(size: 13, color: cream),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: yellow3)), behavior: SnackBarBehavior.floating),
-    dialogTheme: DialogThemeData(backgroundColor: white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: borderSide)),
-    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          side: BorderSide(color: ink, width: bw))),
-  );
-}
-
-// ── StudBackground ────────────────────────────────────────────────────────────
-class StudBackground extends StatelessWidget {
-  final Color  color;
-  final Widget child;
-  const StudBackground({super.key, required this.color, required this.child});
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _StudPainter(color),
-    child: child,
-  );
-}
-
-class _StudPainter extends CustomPainter {
-  final Color bg;
-  const _StudPainter(this.bg);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = bg);
-    final p = Paint()..color = Colors.black.withOpacity(.09);
-    const spacing = 16.0, radius = 2.5;
-    for (double x = spacing / 2; x < size.width + spacing; x += spacing)
-      for (double y = spacing / 2; y < size.height + spacing; y += spacing)
-        canvas.drawCircle(Offset(x, y), radius, p);
-  }
-
-  @override
-  bool shouldRepaint(covariant _StudPainter old) => old.bg != bg;
+  /// Small supporting text. Sizes of 7 to 10 were readable only in the old
+  /// wide monospace, so they are lifted to at least 11.
+  static TextStyle mono({double size = 12, Color? color,
+      FontWeight weight = FontWeight.w500}) =>
+      GoogleFonts.inter(fontSize: size <= 8 ? 11 : size <= 10 ? 12 : size + 1,
+          color: color ?? c.tx3, fontWeight: weight, letterSpacing: 0,
+          fontFeatures: const [FontFeature.tabularFigures()]);
 }

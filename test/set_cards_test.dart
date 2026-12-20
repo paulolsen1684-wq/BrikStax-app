@@ -37,8 +37,9 @@ void main() {
           addTearDown(t.view.reset);
           await t.pumpWidget(MaterialApp(
             theme: ThemeData(extensions: const [BrikColors.slate]),
-            home: Center(child: SetShareCard(style: style, format: format,
-                set: e.value, showDollars: true)),
+            home: Center(child: SizedBox(width: 360, height: format.height,
+                child: SetShareCard(style: style, format: format,
+                    set: e.value, showDollars: true))),
           ));
           expect(t.getSize(find.byType(SetShareCard)),
               Size(360, format == ShareFormat.story ? 640 : 450));

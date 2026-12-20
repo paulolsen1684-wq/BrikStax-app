@@ -78,7 +78,6 @@ class WhatsNewPopup extends StatelessWidget {
           const TextSpan(text: ' Quest task complete!'),
         ])),
         duration: const Duration(seconds: 2),
-        backgroundColor: BT.ink,
       ));
     }
   }
@@ -98,20 +97,19 @@ class WhatsNewPopup extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
               decoration: BoxDecoration(
-                color: BT.white,
+                color: BT.c.cardBg,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: BT.ink, width: BT.bw),
-                boxShadow: BT.shadow,
+                border: Border.all(color: BT.c.hairline, width: BT.bw),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                   decoration: BoxDecoration(
-                    color: BT.yellow,
+                    color: BT.c.primary,
                     borderRadius: BorderRadius.circular(100),
-                    border: Border.all(color: BT.ink, width: BT.bw),
+                    border: Border.all(color: BT.c.hairline, width: BT.bw),
                   ),
-                  child: Text("WHAT'S NEW", style: BT.display(size: 11, color: BT.ink)),
+                  child: Text("WHAT'S NEW", style: BT.display(size: 11, color: BT.c.onPrimary)),
                 ),
                 const SizedBox(height: 14),
 
@@ -130,22 +128,22 @@ class WhatsNewPopup extends StatelessWidget {
                           width: 20, height: 20,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: isDone ? BT.green : Colors.transparent,
-                            border: Border.all(color: BT.ink, width: 2),
+                            color: isDone ? BT.c.positive : Colors.transparent,
+                            border: Border.all(color: BT.c.hairline, width: 2),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: isDone
-                              ? const Icon(Icons.check, size: 13, color: BT.white)
+                              ? Icon(Icons.check, size: 13, color: BT.c.cardBg)
                               : null,
                         ),
                         const SizedBox(width: 10),
                         Expanded(child: Text(t.label,
                             style: BT.body(size: 13,
-                                color: isDone ? BT.tx3 : BT.ink,
+                                color: isDone ? BT.c.tx3 : BT.c.tx,
                                 weight: FontWeight.w600),
                             )),
                         Text.rich(TextSpan(
-                          style: BT.mono(size: 10, color: BT.gold),
+                          style: BT.mono(size: 10, color: BT.c.primary),
                           children: [
                             TextSpan(text: '+${t.briksReward} '),
                             const WidgetSpan(
@@ -169,10 +167,9 @@ class WhatsNewPopup extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: BT.yellow,
+                      color: BT.c.primary,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: BT.ink, width: BT.bw),
-                      boxShadow: BT.shadowSm,
+                      border: Border.all(color: BT.c.hairline, width: BT.bw),
                     ),
                     child: Text(allDone ? 'Awesome!' : "Let's Go!",
                         textAlign: TextAlign.center, style: BT.body(size: 16)),
@@ -215,10 +212,9 @@ class QuestCompletePopup extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
         decoration: BoxDecoration(
-          color: BT.white,
+          color: BT.c.cardBg,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: BT.ink, width: BT.bw),
-          boxShadow: BT.shadow,
+          border: Border.all(color: BT.c.hairline, width: BT.bw),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('🎉', style: TextStyle(fontSize: 40)),
@@ -226,13 +222,13 @@ class QuestCompletePopup extends StatelessWidget {
           Text('Quest Complete!', style: BT.display(size: 20), textAlign: TextAlign.center),
           const SizedBox(height: 4),
           Text('Every task done -- here\'s your gift.',
-              style: BT.mono(size: 11, color: BT.tx3), textAlign: TextAlign.center),
+              style: BT.mono(size: 11, color: BT.c.tx3), textAlign: TextAlign.center),
           const SizedBox(height: 16),
           _RewardCard(cosmeticId: result.bonusCosmeticId!, locked: false),
           if (result.bonusWasDupe && result.bonusBriks > 0) ...[
             const SizedBox(height: 10),
             Text.rich(TextSpan(
-              style: BT.mono(size: 10, color: BT.tx3),
+              style: BT.mono(size: 10, color: BT.c.tx3),
               children: [
                 TextSpan(text: 'Already owned -- +${result.bonusBriks} '),
                 const WidgetSpan(
@@ -250,10 +246,9 @@ class QuestCompletePopup extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(
-                color: BT.yellow,
+                color: BT.c.primary,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: BT.ink, width: BT.bw),
-                boxShadow: BT.shadowSm,
+                border: Border.all(color: BT.c.hairline, width: BT.bw),
               ),
               child: Text('Nice!', textAlign: TextAlign.center, style: BT.body(size: 16)),
             ),
@@ -304,20 +299,20 @@ class _RewardCard extends StatelessWidget {
     final pxC = pixel.pixelCosmeticsById[cosmeticId];
     final name  = bgC?.name ?? pxC?.name ?? cosmeticId;
     final desc  = bgC?.description ?? pxC?.description;
-    final color = bgC?.rarity.color ?? pxC?.rarity.color ?? BT.gold;
+    final color = bgC?.rarity.color ?? pxC?.rarity.color ?? BT.c.primary;
     final label = bgC?.rarity.label ?? pxC?.rarity.label ?? '';
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: BT.cream2,
+        color: BT.c.surface2,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color, width: 2),
       ),
       child: Column(children: [
         Text(locked ? 'FINISH EVERY TASK TO UNLOCK' : '🎁 A GIFT, ON US',
-            style: BT.mono(size: 9, color: BT.tx3)),
+            style: BT.mono(size: 9, color: BT.c.tx3)),
         const SizedBox(height: 8),
         Text(name, style: BT.display(size: 16), textAlign: TextAlign.center),
         const SizedBox(height: 5),
@@ -334,7 +329,7 @@ class _RewardCard extends StatelessWidget {
         AvatarWidget(state: _previewState(), size: 110),
         if (desc != null) ...[
           const SizedBox(height: 7),
-          Text(desc, style: BT.mono(size: 10, color: BT.tx3), textAlign: TextAlign.center),
+          Text(desc, style: BT.mono(size: 10, color: BT.c.tx3), textAlign: TextAlign.center),
         ],
       ]),
     );

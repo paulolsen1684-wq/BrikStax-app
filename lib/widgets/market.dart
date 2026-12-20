@@ -2,7 +2,7 @@
 //
 // Shared pieces the redesigned Dashboard / Inventory / Den screens are
 // assembled from (mockups: docs/redesign/). Everything reads colors from
-// context.bt, so they also render sensibly on the original brick themes.
+// context.bt, so they follow every color theme.
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_themes.dart';
@@ -169,7 +169,7 @@ class RatioBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(height),
       child: Container(
         height: height,
-        color: bt.flat ? bt.hairline : bt.surface3,
+        color: bt.surface3,
         alignment: Alignment.centerLeft,
         child: FractionallySizedBox(
           widthFactor: f,
@@ -338,5 +338,66 @@ class MarketSectionHeader extends StatelessWidget {
               style: BrikType.ui(size: 14, color: bt.primary)),
         ),
     ]);
+  }
+}
+
+// ── Top bar of a pushed screen: back arrow, title, actions ────────────────────
+class MarketTopBar extends StatelessWidget {
+  final String title;
+  final List<Widget> actions;
+  const MarketTopBar(this.title, {super.key, this.actions = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    return SafeArea(bottom: false, child: Padding(
+      padding: EdgeInsets.fromLTRB(4, 4, actions.isEmpty ? BrikSpace.lg
+          : BrikSpace.sm, 4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(children: [
+          IconButton(tooltip: 'Back',
+              icon: Icon(Icons.arrow_back_rounded, color: bt.tx),
+              onPressed: () => Navigator.maybePop(context)),
+          Expanded(child: Text(title, maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BrikType.ui(size: 20, color: bt.tx,
+                  weight: FontWeight.w700))),
+          ...actions,
+        ]),
+      ),
+    ));
+  }
+}
+
+// ── Card that opens another screen: emoji, title, one line ────────────────────
+class MarketLinkCard extends StatelessWidget {
+  final String emoji, title, subtitle;
+  final WidgetBuilder open;
+  const MarketLinkCard({super.key, required this.emoji, required this.title,
+      required this.subtitle, required this.open});
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    return Material(color: Colors.transparent, child: InkWell(
+      borderRadius: BorderRadius.circular(BrikRadius.card),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: open)),
+      child: Ink(
+        padding: const EdgeInsets.all(BrikSpace.lg),
+        decoration: bt.card(),
+        child: Row(children: [
+          Text(emoji, style: const TextStyle(fontSize: 24)),
+          const SizedBox(width: BrikSpace.md),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Text(title, style: BrikType.ui(size: 16, color: bt.tx,
+                weight: FontWeight.w600)),
+            Text(subtitle, style: BrikType.ui(size: 13, color: bt.tx2)),
+          ])),
+          Icon(Icons.chevron_right_rounded, color: bt.tx2, size: 22),
+        ]),
+      ),
+    ));
   }
 }

@@ -29,7 +29,6 @@ dependencies:
   mobile_scanner: ^7.0.0
   image_picker: ^1.1.2
   # Charts
-  fl_chart: ^0.67.0
   # Fonts
   google_fonts: ^6.1.0
   # UI / Animation
@@ -76,12 +75,15 @@ dependencies:
   timezone: ^0.9.4
   flutter_timezone: ^3.0.1
 
+# Blank on purpose: the logo is drawn by lib/widgets/loading_screen.dart, and a
+# still logo first would jump when its blocks start to fall. The clear image
+# stops Android 12+ from showing the app icon instead.
 flutter_native_splash:
-  color: "#0A0907"
-  image: assets/splash/splash_logo.png
+  color: "#0F141A"
+  image: assets/splash/clear.png
   android_12:
-    color: "#0A0907"
-    image: assets/splash/splash_logo.png
+    color: "#0F141A"
+    image: assets/splash/clear.png
   android: true
   ios: true
 
@@ -103,7 +105,6 @@ flutter:
     - assets/avatar_pixel/torsos/
     - assets/avatar_pixel/legs/
     - assets/avatar_pixel/items/
-    - assets/brand/
     - assets/blocks/
     - assets/chestani/
 
@@ -114,3 +115,6 @@ flutter_launcher_icons:
   ios: true
   remove_alpha_ios: true
   image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "assets/icon/icon_background.png"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  min_sdk_android: 24

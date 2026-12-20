@@ -2,9 +2,8 @@
 //
 // Native port of cloudflare-site/checker.html's Parts Checker: pull a set's
 // full piece list, mark what you actually have, see complete/partial/
-// missing at a glance, export what's still missing. Same Worker endpoint
-// (GET /parts?set=) and the same core idea, but two real upgrades over the
-// website version:
+// missing at a glance, export what's still missing. Two real upgrades over
+// the website version:
 //   - Progress persists to SQLite via PartCheckService, keyed by set
 //     number, with no slot limit and no dependency on staying on the same
 //     device/browser tab (the website has exactly 3 localStorage slots).
@@ -26,6 +25,8 @@ import '../services/api.dart';
 import '../services/part_check_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../theme/tokens.dart';
+import '../widgets/market.dart';
 
 class PartsCheckerScreen extends StatefulWidget {
   /// Pre-fill and auto-check this set number on open (e.g. launched from
@@ -82,18 +83,21 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
 
     final result = await Api.instance.fetchPartsChecklist(num);
     if (!mounted) return;
-    if (result == null) {
+    final set = result.set;
+    if (set == null) {
       setState(() {
         _loading = false;
-        _error = 'Could not load parts for "$num" -- check the set number.';
+        _error = result.notFound
+            ? 'No parts found for "$num". Check the set number.'
+            : 'Couldn\'t load the parts. Check your connection and try again.';
       });
       return;
     }
 
-    final saved = await PartCheckService.instance.load(result.set.num);
+    final saved = await PartCheckService.instance.load(set.num);
     if (!mounted) return;
     setState(() {
-      _setInfo = result.set;
+      _setInfo = set;
       _parts = result.parts;
       _have
         ..clear()
@@ -180,30 +184,7 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
     );
   }
 
-  Widget _header(BrikStaxColors bt) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        decoration: BoxDecoration(
-          color: bt.surface,
-          border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-        ),
-        child: Row(children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(
-                color: bt.cardBg,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: bt.cardBorder, width: BT.bw),
-                boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
-              ),
-              child: Icon(Icons.arrow_back_ios_new, color: bt.tx, size: 16),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text('Parts Checker', style: BT.display(size: 26, color: bt.tx)),
-        ]),
-      );
+  Widget _header(BrikStaxColors bt) => const MarketTopBar('Parts Checker');
 
   Widget _preCheckBody(BrikStaxColors bt) => SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -221,7 +202,6 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: bt.cardBorder, width: BT.bw),
-              boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(2, 2))],
             ),
             child: TextField(
               controller: _numCtrl,
@@ -232,7 +212,9 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
               decoration: InputDecoration(
                 hintText: 'e.g. 75192',
                 hintStyle: BT.mono(size: 13, color: bt.txMuted),
-                border: InputBorder.none,
+                border: kFieldBorder,
+                enabledBorder: kFieldBorder,
+                focusedBorder: kFieldBorder,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 fillColor: bt.cardBg,
                 filled: true,
@@ -246,7 +228,7 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 13),
               decoration: BoxDecoration(
-                color: bt.tx,
+                color: bt.primary,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: bt.cardBorder, width: BT.bw),
               ),
@@ -254,14 +236,14 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
                 child: _loading
                     ? SizedBox(width: 18, height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation(bt.surface)))
-                    : Text('Check Parts', style: BT.body(size: 14, weight: FontWeight.w700, color: bt.surface)),
+                            valueColor: AlwaysStoppedAnimation(bt.onPrimary)))
+                    : Text('Check Parts', style: BT.body(size: 14, weight: FontWeight.w700, color: bt.onPrimary)),
               ),
             ),
           ),
           if (_error != null) Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text(_error!, style: BT.body(size: 13, color: BT.red)),
+            child: Text(_error!, style: BT.body(size: 13, color: BT.c.negative)),
           ),
         ]),
       );
@@ -288,18 +270,18 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
         sliver: SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (widget.ownedSetName != null)
-              _banner(bt, '📋 Checking your copy of ${widget.ownedSetName} — progress saves automatically.', BT.green)
+              _banner(bt, '📋 Checking your copy of ${widget.ownedSetName} — progress saves automatically.', BT.c.positive)
             else if (owned.isNotEmpty)
-              _banner(bt, '✓ This matches "${owned.first.name}" in your collection — progress is saved either way.', BT.gold),
+              _banner(bt, '✓ This matches "${owned.first.name}" in your collection — progress is saved either way.', BT.c.primary),
             if (widget.ownedSetName != null || owned.isNotEmpty) const SizedBox(height: 10),
             _setBanner(bt, s),
             const SizedBox(height: 12),
             Row(children: [
-              _statChip(bt, '$complete', 'Complete', BT.green),
+              _statChip(bt, '$complete', 'Complete', BT.c.positive),
               const SizedBox(width: 8),
-              _statChip(bt, '$partial', 'Partial', BT.gold),
+              _statChip(bt, '$partial', 'Partial', BT.c.primary),
               const SizedBox(width: 8),
-              _statChip(bt, '$missing', 'Missing', BT.red),
+              _statChip(bt, '$missing', 'Missing', BT.c.negative),
             ]),
             const SizedBox(height: 12),
             Row(children: [
@@ -308,24 +290,17 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
               Expanded(child: _smallButton(bt, 'Clear All', onTap: _clearAll)),
             ]),
             const SizedBox(height: 8),
-            _smallButton(bt, '⬇ Export Missing (CSV)', onTap: _exportMissing, full: true, primary: true),
+            _smallButton(bt, 'Export Missing (CSV)', onTap: _exportMissing, full: true, primary: true),
             const SizedBox(height: 14),
           ]),
         ),
       ),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 170,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.72,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (_, i) => _partCard(bt, _parts[i]),
-            childCount: _parts.length,
-          ),
+        sliver: SliverList.separated(
+          itemCount: _parts.length,
+          separatorBuilder: (_, __) => const SizedBox(height: BrikSpace.sm),
+          itemBuilder: (_, i) => _partRow(bt, _parts[i]),
         ),
       ),
     ]);
@@ -348,7 +323,6 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
           color: bt.cardBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: bt.cardBorder, width: BT.bw),
-          boxShadow: [BoxShadow(color: bt.shadowColor, offset: const Offset(3, 3))],
         ),
         child: Row(children: [
           Container(
@@ -400,94 +374,87 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
           width: full ? double.infinity : null,
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: primary ? BT.yellow3 : bt.cardBg,
+            color: primary ? BT.c.primary : bt.cardBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: bt.cardBorder, width: BT.bw),
           ),
           child: Center(
-            child: Text(label, style: BT.mono(size: 11, weight: FontWeight.w700, color: bt.tx)),
+            child: Text(label, style: BT.mono(size: 11, weight: FontWeight.w700, color: primary ? bt.onPrimary : bt.tx)),
           ),
         ),
       );
 
-  Widget _partCard(BrikStaxColors bt, CheckerPart p) {
+  Widget _partRow(BrikStaxColors bt, CheckerPart p) {
     final have = _have[p.id] ?? 0;
-    final status = checkerPartStatus(have, p.qty);
-    final color = switch (status) {
-      CheckerPartStatus.complete => BT.green,
-      CheckerPartStatus.partial => BT.gold,
-      CheckerPartStatus.missing => BT.red,
+    final (color, label) = switch (checkerPartStatus(have, p.qty)) {
+      CheckerPartStatus.complete => (bt.positive, 'Complete'),
+      CheckerPartStatus.partial => (bt.primary, 'Need ${p.qty - have} more'),
+      CheckerPartStatus.missing => (bt.negative, 'Missing all ${p.qty}'),
     };
-    final label = switch (status) {
-      CheckerPartStatus.complete => '✓ Complete',
-      CheckerPartStatus.partial => '$have/${p.qty} · need ${p.qty - have}',
-      CheckerPartStatus.missing => 'Missing all ${p.qty}',
-    };
+    final noPicture = Icon(Icons.extension_outlined, color: bt.tx2);
 
     return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: bt.cardBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color, width: BT.bw),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: bt.cardBorder, width: 1),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: p.imgUrl != null
-                ? CachedNetworkImage(imageUrl: p.imgUrl!, fit: BoxFit.contain,
-                    errorWidget: (_, __, ___) => Icon(Icons.extension_outlined, color: bt.txMuted))
-                : Icon(Icons.extension_outlined, color: bt.txMuted),
+      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+      decoration: bt.card(),
+      child: Row(children: [
+        Container(
+          width: 60, height: 60,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: p.imgUrl == null ? bt.surface2 : Colors.white,
+            borderRadius: BorderRadius.circular(BrikRadius.badge),
           ),
+          child: p.imgUrl == null ? noPicture : CachedNetworkImage(
+              imageUrl: p.imgUrl!, fit: BoxFit.contain,
+              errorWidget: (_, __, ___) =>
+                  const Icon(Icons.extension_outlined, color: Colors.black38)),
         ),
-        const SizedBox(height: 6),
-        Text(p.name, style: BT.body(size: 10, weight: FontWeight.w700, color: bt.tx),
-            maxLines: 2, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 3),
-        Row(children: [
-          if (p.colorHex != null) Container(
-            width: 8, height: 8,
-            margin: const EdgeInsets.only(right: 4),
-            decoration: BoxDecoration(
-              color: Color(int.parse('FF${p.colorHex!.replaceAll('#', '')}', radix: 16)),
-              shape: BoxShape.circle,
-              border: Border.all(color: bt.cardBorder, width: 1),
+        const SizedBox(width: BrikSpace.md),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+          Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: BrikType.ui(size: 14, color: bt.tx,
+                  weight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Row(children: [
+            if (p.colorHex != null) Container(
+              width: 10, height: 10,
+              margin: const EdgeInsets.only(right: 5),
+              decoration: BoxDecoration(
+                color: Color(int.parse(
+                    'FF${p.colorHex!.replaceAll('#', '')}', radix: 16)),
+                shape: BoxShape.circle,
+                border: Border.all(color: bt.tx2),
+              ),
             ),
-          ),
-          Expanded(child: Text('${p.color} · #${p.partNum}',
-              style: BT.mono(size: 8, color: bt.tx3),
-              maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ]),
-        const Spacer(),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          _stepBtn(bt, Icons.remove, () => _setQty(p, have - 1)),
-          Text('$have', style: BT.mono(size: 13, weight: FontWeight.w700, color: bt.tx)),
-          _stepBtn(bt, Icons.add, () => _setQty(p, have + 1)),
-        ]),
-        const SizedBox(height: 3),
-        Text(label, style: BT.mono(size: 8, weight: FontWeight.w700, color: color),
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+            Expanded(child: Text('${p.color}, ${p.partNum}', maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BrikType.num(size: 12, color: bt.tx2,
+                    weight: FontWeight.w500))),
+          ]),
+          const SizedBox(height: 2),
+          Text(label, style: BrikType.num(size: 12, color: color,
+              weight: FontWeight.w600)),
+        ])),
+        _stepBtn(bt, Icons.remove_rounded, 'One less',
+            have == 0 ? null : () => _setQty(p, have - 1)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 24),
+          child: Text('$have', textAlign: TextAlign.center,
+              style: BrikType.num(size: 16, color: bt.tx)),
+        ),
+        _stepBtn(bt, Icons.add_rounded, 'One more',
+            () => _setQty(p, have + 1)),
       ]),
     );
   }
 
-  Widget _stepBtn(BrikStaxColors bt, IconData icon, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 24, height: 24,
-          decoration: BoxDecoration(
-            color: bt.surface,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: bt.cardBorder, width: 1),
-          ),
-          child: Icon(icon, size: 14, color: bt.tx),
-        ),
+  Widget _stepBtn(BrikStaxColors bt, IconData icon, String tip,
+          VoidCallback? onTap) =>
+      IconButton(
+        onPressed: onTap, tooltip: tip,
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        icon: Icon(icon, size: 22,
+            color: onTap == null ? bt.surface3 : bt.primary),
       );
 }

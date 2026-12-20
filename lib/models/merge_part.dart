@@ -1,19 +1,7 @@
 // lib/models/merge_part.dart
 //
-// Response shape for the Worker's POST /parts-merge endpoint (see
-// handlePartsMerge in cloudflare-worker/worker.js / PARTS_MERGE_WORKER.js)
-// -- the same endpoint cloudflare-site/parts-merger.html uses. The native
-// port's scope is deliberately narrower than the website (2026-08-13):
-// official LEGO set numbers only (no MOC CSV upload), and only the
-// BrickLink Wanted List XML output -- the website's plain PAB/reference
-// CSV isn't built here.
-//
-// The worker always returns its result as CSV text (`Part Number,BrickLink
-// Part Number,Color ID,BrickLink Color ID,Color,Quantity,Spare Qty`), not
-// JSON rows -- parseMergeCsv re-parses that text, mirroring the shape of
-// parts-merger.html's own CSV reader but without its generic header-alias
-// matching, since this code only ever sees this one fixed column order
-// (no user-uploaded CSV to tolerate here).
+// Several sets' piece lists added together, from Rebrickable's parts rows,
+// and the BrickLink Wanted List they export to. Official sets only.
 
 class MergedPart {
   final String partNum;
@@ -65,73 +53,34 @@ class MergeResult {
           success: false, parts: const [], setCount: 0, warnings: warnings, error: error);
 }
 
-List<MergedPart> parseMergeCsv(String text) {
-  final rows = _splitCsvRows(text);
-  if (rows.length < 2) return [];
-  final out = <MergedPart>[];
-  for (var i = 1; i < rows.length; i++) {
-    final r = rows[i];
-    if (r.length < 7) continue;
-    final partNum = r[0].trim();
-    final qty = int.tryParse(r[5].trim()) ?? 0;
-    if (partNum.isEmpty || qty <= 0) continue;
-    final color = r[4].trim();
-    out.add(MergedPart(
-      partNum: partNum,
-      blPartNum: r[1].trim(),
-      colorId: r[2].trim(),
-      blColorId: r[3].trim(),
-      color: color.isEmpty ? 'Unknown' : color,
-      qty: qty,
-      spareQty: int.tryParse(r[6].trim()) ?? 0,
-    ));
+/// One entry per part and color, with the spares counted separately.
+/// BrickLink numbers parts and colors its own way; Rebrickable lists both,
+/// and where it has no match the id stays empty rather than guessed.
+List<MergedPart> mergePartsFrom(List<Map<String, dynamic>> rows) {
+  final qty = <String, int>{}, spare = <String, int>{};
+  final first = <String, Map<String, dynamic>>{};
+  for (final r in rows) {
+    final id = '${r['part']['part_num']}__${r['color']['id']}';
+    final into = r['is_spare'] == true ? spare : qty;
+    into[id] = (into[id] ?? 0) + (r['quantity'] as int);
+    first[id] ??= r;
   }
-  return out;
-}
-
-// Minimal quoted-aware CSV row splitter -- only the Color column can ever
-// contain a comma, but this handles it the same way the worker's own CSV
-// writer (and the website's parseCSVText) does rather than assuming it
-// never happens.
-List<List<String>> _splitCsvRows(String text) {
-  final rows = <List<String>>[];
-  var row = <String>[];
-  var field = StringBuffer();
-  var inQuotes = false;
-  for (var i = 0; i < text.length; i++) {
-    final c = text[i];
-    if (inQuotes) {
-      if (c == '"') {
-        if (i + 1 < text.length && text[i + 1] == '"') {
-          field.write('"');
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field.write(c);
-      }
-    } else if (c == '"') {
-      inQuotes = true;
-    } else if (c == ',') {
-      row.add(field.toString());
-      field = StringBuffer();
-    } else if (c == '\n') {
-      row.add(field.toString());
-      rows.add(row);
-      row = [];
-      field = StringBuffer();
-    } else if (c == '\r') {
-      // ignore -- \n (or end of string) closes the row
-    } else {
-      field.write(c);
-    }
-  }
-  if (field.isNotEmpty || row.isNotEmpty) {
-    row.add(field.toString());
-    rows.add(row);
-  }
-  return rows.where((r) => !(r.length == 1 && r[0].trim().isEmpty)).toList();
+  String firstId(dynamic ids) =>
+      ids is List && ids.isNotEmpty && ids.first != null ? '${ids.first}' : '';
+  return [
+    for (final MapEntry(key: id, value: r) in first.entries)
+      if (qty[id] != null)
+        MergedPart(
+          partNum: r['part']['part_num'] as String,
+          blPartNum: firstId(r['part']['external_ids']?['BrickLink']),
+          colorId: '${r['color']['id']}',
+          blColorId:
+              firstId(r['color']['external_ids']?['BrickLink']?['ext_ids']),
+          color: r['color']['name'] as String? ?? 'Unknown',
+          qty: qty[id]!,
+          spareQty: spare[id] ?? 0,
+        ),
+  ]..sort((a, b) => a.partNum.compareTo(b.partNum));
 }
 
 // BrickLink's Wanted List upload format -- same schema as
