@@ -4,8 +4,27 @@
     {
       "name": "brikstax-web",
       "runtimeExecutable": "C:\\flutter\\flutter\\bin\\flutter.bat",
-      "runtimeArgs": ["run", "-d", "chrome", "--web-port=8765"],
+      "runtimeArgs": [
+        "run",
+        "-d",
+        "chrome",
+        "--web-port=8765"
+      ],
       "port": 8765
+    },
+    {
+      "name": "brikstax-site",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "pages",
+        "dev",
+        "cloudflare-site",
+        "--port",
+        "8788",
+        "--compatibility-date=2026-07-01"
+      ],
+      "port": 8788
     }
   ]
 }
