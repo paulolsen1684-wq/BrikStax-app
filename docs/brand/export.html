@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Stacked B exports</title>
+<style>*{margin:0}html,body{overflow:hidden;background:transparent}svg{display:block}</style><body></body>
+<script>
+// The final mark: ten blocks, bowls rounded at the outer corners. The same
+// numbers are in lib/widgets/share/brand_mark.dart -- keep them in step.
+// x, y, w, h, top-right radius, bottom-right radius, gain block?
+const B=[[124,88,132,62,9,9],[264,88,90,62,34,9],[124,157,88,62,9,9],[288,157,88,62,9,9],[124,226,96,62,9,9],[228,226,128,62,9,9],
+ [124,295,88,62,9,9],[304,295,88,62,9,9,1],[124,364,150,62,9,9],[282,364,94,62,9,34]];
+const mark=(c,g)=>B.map(([x,y,w,h,a,b,n])=>`<path fill="${n?g:c}" d="M${x+9} ${y}H${x+w-a}a${a} ${a} 0 0 1 ${a} ${a}V${y+h-b}a${b} ${b} 0 0 1 ${-b} ${b}H${x+9}a9 9 0 0 1 -9 -9V${y+9}a9 9 0 0 1 9 -9Z"/>`).join('');
+const gold=mark('#F5B942','#2ECC71'),white=mark('#FFF','#FFF');
+const bg='<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#253041"/><stop offset="1" stop-color="#0F141A"/></linearGradient></defs><rect x="-200" y="-200" width="912" height="912" fill="url(#s)"/>';
+const svg=(px,box,inner)=>`<svg width="${px}" height="${px}" viewBox="${box}">${inner}</svg>`;
+const full='0 0 512 512',ad='-128 -128 768 768'; // adaptive icons show the middle 2/3
+const V={icon:[1024,full,bg+gold],play:[512,full,bg+gold],fg:[1024,ad,gold],bgd:[1024,full,bg],mono:[1024,ad,white],
+ splash:[768,'88 88 338 338',gold],splash12:[1152,'-200 -200 912 912',gold],stat:[96,'82 82 350 350',white],
+ web:[256,full,`<clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath><g clip-path="url(#c)">${bg+gold}</g>`]};
+const v=V[location.hash.slice(1)];if(v)document.body.innerHTML=svg(...v);
+</script>

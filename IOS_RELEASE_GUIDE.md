@@ -4,8 +4,8 @@ Step-by-step for building, archiving, and submitting a BrikStax release on the M
 
 ## This release
 
-- **Version:** 2.5.0+12 (`pubspec.yaml`) — bumped from 2.4.1+11 (already submitted/approved, so a same-or-lower marketing version would be rejected). Minor version bump rather than a patch: this release carries the full glassmorphism/liquid-glass UI redesign across the app (not just a bug-fix pass), plus the price-history chart and set-image-transparency backend work.
-- **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) **Note for this release specifically:** the glassmorphism redesign was developed in the separate `brikstax_demo` clone — confirm it's actually been merged into this repo's `main` before pulling on the Mac, not just present in `brikstax_demo`.
+- **Version:** 2.5.0+12 (`pubspec.yaml`) — bumped from 2.4.1+11 (already submitted/approved, so a same-or-lower marketing version would be rejected). Minor version bump rather than a patch: this release carries the Market redesign of the whole app, the redrawn avatar, share cards, reward screens and log-in events.
+- **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) **For this release:** the work is on `concept2-redesign`; merge it into `main` first.
 - **What's New copy:** see the bottom of this doc — already written, just paste it in.
 
 ---
@@ -109,7 +109,7 @@ In App Store Connect → your app → **App Store** tab:
 - [ ] Create a new version if one doesn't already exist for 2.5.0 (**+ Version or Platform**).
 - [ ] Under **Build**, select the build you just uploaded (it'll appear here once processing finishes — not before).
 - [ ] Paste the **What's New in This Version** text — see below.
-- [ ] **Screenshots: DO need updating for this release** (unlike the previous 2.4.1 release note here) — the glassmorphism redesign visibly changes every screen's chrome, so the existing App Store screenshots no longer represent the app. Take fresh ones from the redesigned build before submitting.
+- [ ] **Screenshots: DO need updating for this release** (unlike the previous 2.4.1 release note here) — the Market redesign visibly changes every screen's chrome, so the existing App Store screenshots no longer represent the app. Take fresh ones from the redesigned build before submitting.
 - [ ] **Export Compliance**: if asked, this app only uses standard HTTPS/TLS (no custom encryption) — answer the same way as the last submission (typically "No" to needing an export compliance document, since standard HTTPS is exempt).
 - [ ] Click **Add for Review**, then **Submit to App Review**.
 
@@ -122,10 +122,11 @@ That's it — from here it's Apple's review queue (historically anywhere from a 
 ```
 What's New in BrikStax 2.5.0:
 
-• All-new liquid glass look — every screen redesigned with a frosted, adaptive glassmorphism style across both light and dark themes
-• Redesigned scanner — camera view now matches the app's new style instead of taking over the whole screen
-• Refreshed theme previews — see what each theme actually looks like before picking it
-• Price history charts on Set Detail, building up over time as you use the app
+• A completely new look: clearer numbers, faster navigation, and one clean design on every theme
+• Every avatar item redrawn, plus two animated outfits to earn from Den trophies
+• New share cards for your sets, collection and Den
+• New reward screens, and log-in events with exclusive items
+• Profit shown everywhere, counting every copy you own
 • General polish and bug fixes
 ```
 

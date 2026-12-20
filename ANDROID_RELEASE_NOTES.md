@@ -5,10 +5,11 @@ Paste-ready text for Play Console's **App content → Store presence → Main st
 ## v2.5.0+12 (current)
 
 ```
-• All-new liquid glass look — every screen redesigned with a frosted, adaptive glassmorphism style across both light and dark themes
-• Redesigned scanner — camera view now matches the app's new style instead of taking over the whole screen
-• Refreshed theme previews — see what each theme actually looks like before picking it
-• Price history charts on Set Detail, building up over time as you use the app
+• A completely new look: clearer numbers, faster navigation, and one clean design on every theme
+• Every avatar item redrawn, plus two animated outfits to earn from Den trophies
+• New share cards for your sets, collection and Den
+• New reward screens, and log-in events with exclusive items
+• Profit shown everywhere, counting every copy you own
 • General polish and bug fixes
 ```
 
