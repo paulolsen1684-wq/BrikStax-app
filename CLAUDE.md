@@ -90,7 +90,7 @@ Guidance for Claude Code working in this repo. Kept intentionally lean — curre
 
 ## Current release status
 
-**v2.5.0+12 is in prep, not yet built for release or submitted.** It is the Market redesign, on `concept2-redesign`: merge into `main` before the release build. `ANDROID_RELEASE_NOTES.md` and `IOS_RELEASE_GUIDE.md` have the paste-ready copy. Store screenshots need replacing, since every screen changed. Google Play needs an app bundle (`flutter build appbundle --release`); a test build on 2026-12-19 worked but predates Market-for-everyone, so don't upload it.
+**v2.5.0+12 is in prep, not yet built for release or submitted.** It is the Market redesign, merged into `main` and pushed on 2026-12-19. `ANDROID_RELEASE_NOTES.md` and `IOS_RELEASE_GUIDE.md` have the paste-ready copy. Store screenshots need replacing, since every screen changed. Google Play needs an app bundle (`flutter build appbundle --release`); the signed one from commit c26bda7 (2026-12-19) is ready to upload.
 
 Previous release, v2.4.1+11, was bumped, committed, and pushed directly to `main` (no feature branch in play — `main` is the working integration branch). **Both platforms were built and submitted** (Android via the user's own PowerShell, iOS via the Mac) as of 2026-09-09.
 

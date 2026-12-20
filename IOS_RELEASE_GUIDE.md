@@ -5,7 +5,7 @@ Step-by-step for building, archiving, and submitting a BrikStax release on the M
 ## This release
 
 - **Version:** 2.5.0+12 (`pubspec.yaml`) — bumped from 2.4.1+11 (already submitted/approved, so a same-or-lower marketing version would be rejected). Minor version bump rather than a patch: this release carries the Market redesign of the whole app, the redrawn avatar, share cards, reward screens and log-in events.
-- **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) **For this release:** the work is on `concept2-redesign`; merge it into `main` first.
+- **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) Everything for this release is already in `main`.
 - **What's New copy:** see the bottom of this doc — already written, just paste it in.
 
 ---
@@ -25,7 +25,7 @@ git checkout main
 git pull
 ```
 
-If this is a fresh clone instead of an existing checkout, clone the repo first, then check out that branch — don't build from `main`, it's missing everything in this release.
+If this is a fresh clone instead of an existing checkout, clone the repo; `main` has everything.
 
 ## 2. Refresh dependencies
 
@@ -109,7 +109,7 @@ In App Store Connect → your app → **App Store** tab:
 - [ ] Create a new version if one doesn't already exist for 2.5.0 (**+ Version or Platform**).
 - [ ] Under **Build**, select the build you just uploaded (it'll appear here once processing finishes — not before).
 - [ ] Paste the **What's New in This Version** text — see below.
-- [ ] **Screenshots: DO need updating for this release** (unlike the previous 2.4.1 release note here) — the Market redesign visibly changes every screen's chrome, so the existing App Store screenshots no longer represent the app. Take fresh ones from the redesigned build before submitting.
+- [ ] **Screenshots: DO need updating for this release** (unlike the previous 2.4.1 release note here) — the Market redesign visibly changes every screen's chrome, so the existing App Store screenshots no longer represent the app. Finished images are in `docs/brand/store/app_store/` and the listing text in `docs/brand/store/LISTING.md`. They were captured on Android with the status bar cropped off, so compare them with the iPhone build first.
 - [ ] **Export Compliance**: if asked, this app only uses standard HTTPS/TLS (no custom encryption) — answer the same way as the last submission (typically "No" to needing an export compliance document, since standard HTTPS is exempt).
 - [ ] Click **Add for Review**, then **Submit to App Review**.
 
