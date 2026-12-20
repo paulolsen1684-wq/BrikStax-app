@@ -32,16 +32,16 @@
 - `lib/main.dart` - Startup, theme init, MultiProvider setup
 - `lib/theme/app_theme.dart` - Design tokens, ThemeData
 - `lib/screens/dashboard.dart` - **HOME SCREEN** (primary target)
-- `lib/screens/inventory_screen.dart` - Collection view
+- `lib/screens/inventory.dart` - Collection view
 - `lib/screens/set_detail.dart` - Set detail view
 - `lib/services/` - API, database, auth
 - `lib/widgets/` - Shared UI components
 - `lib/models/` - Data models (LegoSet, AvatarState, etc.)
 
 ### State Management
-- Mostly **ChangeNotifier singletons** (not Provider pattern)
-- Key singletons: `CollectionProvider`, `AvatarService`, `CommunityService`
-- Access via `.instance` (e.g., `CollectionProvider.instance`)
+- Mostly **ChangeNotifier singletons** (not Provider pattern), though `CollectionProvider`/`WishlistService`/`CommunityService`/`MinifigService` are also registered in `MultiProvider` — everything else is accessed straight off `.instance`
+- Key singletons: `AchievementService` (drives the avatar/cosmetics state — there is no separate `AvatarService`), `CommunityService`, `WishlistService`
+- Access via `.instance` (e.g., `AchievementService.instance`)
 
 ### Theme Access
 - Use `BT` class static properties for colors, shadows, text styles
@@ -59,15 +59,22 @@
 
 **Card/Container Style**:
 ```dart
-Container(
-  decoration: BoxDecoration(
-    color: Colors.white.withOpacity(0.08),  // Frosted glass tint
-    backdrop filter: ImageFiltered(sigmaX: 20, sigmaY: 20),  // Blur effect
-    border: Border.all(color: Colors.white.withOpacity(0.15)),
-    borderRadius: BorderRadius.circular(20),
-    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 32, offset: Offset(0, 8))],
+// BoxDecoration has no blur property -- real blur needs BackdropFilter
+// wrapping the widget, with the tint/border/shadow on a child Container.
+ClipRRect(
+  borderRadius: BorderRadius.circular(20),
+  child: BackdropFilter(
+    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+    child: Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.08),  // Frosted glass tint
+        border: Border.all(color: Colors.white.withOpacity(0.15)),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 32, offset: Offset(0, 8))],
+      ),
+      child: child,
+    ),
   ),
-  child: child,
 )
 ```
 
@@ -150,7 +157,7 @@ No extra dependencies needed for glassmorphism - use native Flutter widgets + Im
    - Test on target device
 
 4. **Navigation**: Don't break existing bottom nav
-   - Keep 5-tab navigation (Inventory, Community, Avatar, Den, Settings)
+   - Real tabs (see `lib/main.dart`'s `_bodyScreens`/`_BottomNav`): Home, Inventory, Tools (Settings), plus Wishlist and Community when their feature flags (`kWishlistEnabled`/`kCommunityEnabled`) are on — there is no separate Avatar or Den tab; the avatar/den screens are reached via buttons inside Home/Inventory, not their own nav entries
    - Just update the visual theme per screen
 
 5. **State Persistence**: CollectionProvider loads async

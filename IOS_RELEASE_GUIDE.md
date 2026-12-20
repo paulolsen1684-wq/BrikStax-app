@@ -1,11 +1,11 @@
 # iOS Release Guide
 
-Step-by-step for building, archiving, and submitting a BrikStax release on the Mac. Written for v2.4.1+11, but the process itself is the same every release — just swap in the new version's details each time.
+Step-by-step for building, archiving, and submitting a BrikStax release on the Mac. Written for v2.5.0+12, but the process itself is the same every release — just swap in the new version's details each time.
 
 ## This release
 
-- **Version:** 2.4.1+11 (`pubspec.yaml`) — bumped from 2.4.0+11 after App Store Connect rejected it: a 2.4.0 was already approved previously, so CFBundleShortVersionString has to be a genuinely higher marketing version, not just a higher build number.
-- **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.)
+- **Version:** 2.5.0+12 (`pubspec.yaml`) — bumped from 2.4.1+11 (already submitted/approved, so a same-or-lower marketing version would be rejected). Minor version bump rather than a patch: this release carries the full glassmorphism/liquid-glass UI redesign across the app (not just a bug-fix pass), plus the price-history chart and set-image-transparency backend work.
+- **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) **Note for this release specifically:** the glassmorphism redesign was developed in the separate `brikstax_demo` clone — confirm it's actually been merged into this repo's `main` before pulling on the Mac, not just present in `brikstax_demo`.
 - **What's New copy:** see the bottom of this doc — already written, just paste it in.
 
 ---
@@ -43,6 +43,20 @@ If `pod install` complains about version conflicts or a missing spec, try `pod r
 
 **Note:** `ios/Podfile` isn't tracked in this repo's git history (never committed, going back to before this session). If it already exists locally on the Mac from past builds, `pod install` just updates it in place and nothing below changes. If it's ever missing entirely, `flutter pub get`/`pod install` will regenerate it fresh from `pubspec.yaml` — that's expected, not an error.
 
+**dSYM check (real gap hit last cycle):** Sentry's Cocoa SDK doesn't get a dSYM in the archive by default, which breaks crash symbolication. `ios/Podfile` needs a `post_install` hook forcing `DEBUG_INFORMATION_FORMAT = 'dwarf-with-dsym'` onto every Pods target. Since the Podfile isn't committed, this has to be hand-checked (and re-applied if missing) every time it's regenerated from scratch on the Mac — don't assume it survived from last time:
+
+```ruby
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['DEBUG_INFORMATION_FORMAT'] = 'dwarf-with-dsym'
+    end
+  end
+end
+```
+
+- [ ] Open `ios/Podfile` after `pod install` and confirm this hook is present (add it if not, then re-run `pod install`).
+
 ## 3. Open the workspace (not the project)
 
 ```bash
@@ -55,7 +69,7 @@ Opening `Runner.xcodeproj` directly instead of the `.xcworkspace` is the single 
 
 In Xcode, select the **Runner** target → **General** tab:
 
-- [ ] **Version** shows `2.4.1` and **Build** shows `11` (or whatever this release's numbers are — Flutter should sync these from `pubspec.yaml` automatically, but confirm rather than assume, especially after a `flutter clean`).
+- [ ] **Version** shows `2.5.0` and **Build** shows `12` (or whatever this release's numbers are — Flutter should sync these from `pubspec.yaml` automatically, but confirm rather than assume, especially after a `flutter clean`).
 - [ ] **Bundle Identifier** is `com.brikstax.brikstax` — should already be set correctly (it's what's checked into the project file), but confirm it matches the app record you're targeting in App Store Connect.
 
 Then **Signing & Capabilities** tab:
@@ -92,10 +106,10 @@ This release has a lot of surface area — push notification infrastructure (eve
 
 In App Store Connect → your app → **App Store** tab:
 
-- [ ] Create a new version if one doesn't already exist for 2.4.1 (**+ Version or Platform**).
+- [ ] Create a new version if one doesn't already exist for 2.5.0 (**+ Version or Platform**).
 - [ ] Under **Build**, select the build you just uploaded (it'll appear here once processing finishes — not before).
 - [ ] Paste the **What's New in This Version** text — see below.
-- [ ] Screenshots: not required to change for this release — nothing in this update changes the app's core visible flows enough to need new ones.
+- [ ] **Screenshots: DO need updating for this release** (unlike the previous 2.4.1 release note here) — the glassmorphism redesign visibly changes every screen's chrome, so the existing App Store screenshots no longer represent the app. Take fresh ones from the redesigned build before submitting.
 - [ ] **Export Compliance**: if asked, this app only uses standard HTTPS/TLS (no custom encryption) — answer the same way as the last submission (typically "No" to needing an export compliance document, since standard HTTPS is exempt).
 - [ ] Click **Add for Review**, then **Submit to App Review**.
 
@@ -106,11 +120,12 @@ That's it — from here it's Apple's review queue (historically anywhere from a 
 ## What's New in This Version (paste into App Store Connect)
 
 ```
-What's New in BrikStax 2.4.1:
+What's New in BrikStax 2.5.0:
 
-• Track your LEGO minifigs — look up any official minifig, add it to your own collection, and see which ones come in sets you already own
-• New limited-time avatar rewards each week — check "What's New" after updating
-• Better-fitting avatar items across the board
+• All-new liquid glass look — every screen redesigned with a frosted, adaptive glassmorphism style across both light and dark themes
+• Redesigned scanner — camera view now matches the app's new style instead of taking over the whole screen
+• Refreshed theme previews — see what each theme actually looks like before picking it
+• Price history charts on Set Detail, building up over time as you use the app
 • General polish and bug fixes
 ```
 
@@ -128,3 +143,4 @@ What's New in BrikStax 2.4.1:
 | Archive option greyed out | Run destination is set to a simulator — switch to "Any iOS Device (arm64)" |
 | Build never appears in App Store Connect after upload | Still processing (check email) — or Validate/Upload silently failed, check Organizer's own log for the archive |
 | Odd Swift/SDK compile errors from a plugin | Xcode version may be older than what a recently-updated pod (Firebase, etc.) expects — update Xcode |
+| App Store Connect warns about missing dSYMs after upload, or Sentry crashes show unsymbolicated stack traces | `ios/Podfile`'s `post_install` dSYM hook (see step 2) is missing or didn't survive a Podfile regeneration — re-add it and rebuild |
