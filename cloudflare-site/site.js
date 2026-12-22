@@ -27,6 +27,8 @@ async function setParts(num){
   return rows;
 }
 function saveFile(text,type,name){
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.style.display='none';
+  document.body.appendChild(a);a.click();a.remove();
+  // Chrome keeps writing the file (.crdownload) while it asks or scans; revoking early breaks it.
+  setTimeout(()=>URL.revokeObjectURL(a.href),120000);
 }
