@@ -471,7 +471,7 @@ class _UploadSheetState extends State<_UploadSheet> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 40, height: 4,
               decoration: BoxDecoration(
@@ -520,7 +520,7 @@ class _UploadSheetState extends State<_UploadSheet> {
                 ]),
               ),
             ),
-          ]),
+          ])),
         ),
       ),
     );

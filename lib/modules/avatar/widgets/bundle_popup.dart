@@ -115,7 +115,7 @@ class _BundlePopupState extends State<BundlePopup>
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: color, width: 1.5),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             // Header
             Container(
               padding: const EdgeInsets.symmetric(
@@ -233,7 +233,7 @@ class _BundlePopupState extends State<BundlePopup>
                 ),
               ),
             ]),
-          ]),
+          ])),
         ),
       ),
     );

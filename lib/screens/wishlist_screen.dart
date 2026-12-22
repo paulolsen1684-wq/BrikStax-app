@@ -497,7 +497,7 @@ class _State extends State<WishlistScreen> {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
             left: 20, right: 20, top: 20,
           ),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             Center(child: Container(
               width: 40, height: 4,
@@ -558,7 +558,7 @@ class _State extends State<WishlistScreen> {
               child: Text('Remove from wishlist',
                   style: BT.body(size: 13, color: BT.c.negative)),
             )),
-          ]),
+          ])),
         ),
       )),
     );
@@ -706,7 +706,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
           bottom: MediaQuery.of(context).viewInsets.bottom + 24,
           left: 20, right: 20, top: 20,
         ),
-        child: Column(mainAxisSize: MainAxisSize.min,
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(child: Container(
             width: 40, height: 4,
@@ -768,7 +768,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
                             AlwaysStoppedAnimation(BT.c.primary)))
                 : const Text('Add to wishlist'),
           ),
-        ]),
+        ])),
       ),
     );
   }

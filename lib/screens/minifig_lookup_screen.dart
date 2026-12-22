@@ -379,7 +379,7 @@ class _State extends State<MinifigLookupScreen> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const SheetHandle(),
             const SizedBox(height: 16),
             Container(
@@ -427,7 +427,7 @@ class _State extends State<MinifigLookupScreen> {
                     style: BT.body(size: 13, color: bt.tx2))),
               ),
             ),
-          ]),
+          ])),
         ),
       ),
     );

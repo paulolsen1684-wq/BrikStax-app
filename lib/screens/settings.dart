@@ -338,7 +338,7 @@ class _State extends State<SettingsScreen> {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
             left: 20, right: 20, top: 20,
           ),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SheetHandle(),
             const SizedBox(height: 14),
@@ -388,7 +388,7 @@ class _State extends State<SettingsScreen> {
                       valueColor: AlwaysStoppedAnimation(BT.c.primary))
                   : const Text('Import collection'),
             ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -487,7 +487,7 @@ class _State extends State<SettingsScreen> {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
             left: 20, right: 20, top: 20,
           ),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SheetHandle(),
             const SizedBox(height: 14),
@@ -532,7 +532,7 @@ class _State extends State<SettingsScreen> {
               },
               child: const Text('Restore collection'),
             ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -564,7 +564,7 @@ class _State extends State<SettingsScreen> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SheetHandle(),
             const SizedBox(height: 14),
@@ -614,7 +614,7 @@ class _State extends State<SettingsScreen> {
                 () => _openUrl(_kTermsOfService, 'terms')),
             _aboutLink(bt, 'Send feedback',
                 () => _openUrl(_kFeedbackForm, 'feedback form')),
-          ]),
+          ])),
         ),
       ),
     );
@@ -748,11 +748,12 @@ class _DailyReminderOptInState extends State<_DailyReminderOptIn> {
     final bt = context.bt;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: bt.cardBg,
+      child: Material(
+        color: bt.cardBg,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: bt.cardBorder, width: BT.bw),
+          side: BorderSide(color: bt.cardBorder, width: BT.bw),
         ),
         child: SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),

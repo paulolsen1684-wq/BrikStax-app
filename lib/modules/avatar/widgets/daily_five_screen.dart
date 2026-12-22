@@ -193,7 +193,7 @@ class _State extends State<DailyFiveScreen> {
         ),
         child: Padding(
           padding: const EdgeInsets.all(18),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('📈 Portfolio Pulse', style: BT.display(size: 18, color: bt.tx)),
             const SizedBox(height: 12),
@@ -274,7 +274,7 @@ class _State extends State<DailyFiveScreen> {
                     style: BT.body(size: 14, color: BT.c.onPrimary))),
               ),
             ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -331,7 +331,7 @@ class _State extends State<DailyFiveScreen> {
           ),
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Column(mainAxisSize: MainAxisSize.min,
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
               Text('🧠 Trivia Quiz',
@@ -407,7 +407,7 @@ class _State extends State<DailyFiveScreen> {
                   ),
                 ),
               ],
-            ]),
+            ])),
           ),
         );
       }),
@@ -443,7 +443,7 @@ class _State extends State<DailyFiveScreen> {
         ),
         child: Padding(
           padding: const EdgeInsets.all(18),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
             Text('🔦 Spotlight', style: BT.display(size: 18, color: bt.tx)),
@@ -488,7 +488,7 @@ class _State extends State<DailyFiveScreen> {
                     style: BT.body(size: 14, color: BT.c.onPrimary))),
               ),
             ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -505,7 +505,7 @@ class _State extends State<DailyFiveScreen> {
         ),
         child: Padding(
           padding: const EdgeInsets.all(18),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: BT.display(size: 18, color: bt.tx)),
             const SizedBox(height: 10),
@@ -525,7 +525,7 @@ class _State extends State<DailyFiveScreen> {
                     style: BT.body(size: 14, color: BT.c.onPrimary))),
               ),
             ),
-          ]),
+          ])),
         ),
       );
 }

@@ -110,7 +110,7 @@ class _AchievementPopupState extends State<AchievementPopup>
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: BT.c.primary, width: 1.5),
             ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 16, vertical: 6),
@@ -221,7 +221,7 @@ class _AchievementPopupState extends State<AchievementPopup>
                   ),
                 ),
               ]),
-            ]),
+            ])),
           ),
         ),
       ),

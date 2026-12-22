@@ -864,7 +864,7 @@ class _DetailsTabState extends State<_DetailsTab> {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
             left: 20, right: 20, top: 20,
           ),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SheetHandle(),
             const SizedBox(height: 14),
@@ -898,7 +898,7 @@ class _DetailsTabState extends State<_DetailsTab> {
               },
               child: const Text('Save'),
             ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -925,7 +925,7 @@ class _DetailsTabState extends State<_DetailsTab> {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
             left: 20, right: 20, top: 20,
           ),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SheetHandle(),
             const SizedBox(height: 14),
@@ -964,7 +964,7 @@ class _DetailsTabState extends State<_DetailsTab> {
               },
               child: const Text('Save'),
             ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -1398,7 +1398,7 @@ class _DetailsTabState extends State<_DetailsTab> {
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SheetHandle(),
             const SizedBox(height: 14),
@@ -1428,7 +1428,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                   ]),
                 ),
               ),
-          ]),
+          ])),
         ),
       ),
     );

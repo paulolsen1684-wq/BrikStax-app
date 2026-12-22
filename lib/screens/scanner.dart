@@ -59,8 +59,7 @@ class _ComingSoonScreen extends StatelessWidget {
           const MarketTopBar('Scan Set'),
 
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Center(child: SingleChildScrollView(child: Column(
               children: [
                 Container(
                   width: 120, height: 120,
@@ -150,7 +149,7 @@ class _ComingSoonScreen extends StatelessWidget {
                   ]),
                 ),
               ],
-            ),
+            ))),
           ),
         ]),
       ),
@@ -265,116 +264,16 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
     final bt = context.bt;
     await showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: bt.cardBg,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         side: BorderSide(color: bt.cardBorder, width: BT.bw),
       ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(setName ?? 'Set #$setNum',
-                      style: BT.display(size: 20, color: bt.tx),
-                      maxLines: 2, overflow: TextOverflow.ellipsis),
-                  Text('#$setNum', style: BT.mono(size: 11, color: bt.tx3)),
-                ],
-              )),
-            ]),
-            const SizedBox(height: 16),
-
-            if (retail == null)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: bt.surface2,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(children: [
-                  Icon(Icons.info_outline, size: 18, color: bt.txMuted),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(
-                      'No retail price on file for this set yet.',
-                      style: BT.mono(size: 12, color: bt.tx2))),
-                ]),
-              )
-            else ...[
-              _priceRow(bt, 'MSRP', retail, isMsrp: true),
-              const SizedBox(height: 8),
-              _priceRow(bt, '10% off', retail * 0.90),
-              const SizedBox(height: 8),
-              _priceRow(bt, '30% off', retail * 0.70),
-              const SizedBox(height: 8),
-              _priceRow(bt, '60% off', retail * 0.40),
-            ],
-
-            if (ebayPrice != null) ...[
-              const SizedBox(height: 8),
-              _priceRow(bt, 'eBay avg (sealed)', ebayPrice, isEbay: true),
-            ] else if (ebayBlocked) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: bt.surface2,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'eBay price check unavailable right now (monthly limit reached).',
-                  style: BT.mono(size: 9, color: bt.txMuted),
-                ),
-              ),
-            ],
-
-
-            const SizedBox(height: 18),
-            GestureDetector(
-              onTap: () => Navigator.pop(ctx),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: BT.c.primary,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: BT.c.hairline, width: BT.bw),
-                ),
-                child: Text('Scan another',
-                    textAlign: TextAlign.center,
-                    style: BT.body(size: 15, color: BT.c.onPrimary)),
-              ),
-            ),
-          ]),
-        ),
+      builder: (_) => RetailCheckSheet(
+        setNum: setNum, setName: setName, retail: retail,
+        ebayPrice: ebayPrice, ebayBlocked: ebayBlocked,
       ),
-    );
-  }
-
-  Widget _priceRow(BrikStaxColors bt, String label, double price,
-      {bool isMsrp = false, bool isEbay = false}) {
-    final color = isEbay ? BT.c.opened : (isMsrp ? bt.tx2 : BT.c.positive);
-    final bg    = isEbay ? BT.c.tint(BT.c.opened)
-        : (isMsrp ? bt.surface2 : BT.c.tint(BT.c.positive));
-    final border = isEbay ? BT.c.opened : (isMsrp ? bt.cardBorder : BT.c.positive);
-    final valueColor = isEbay ? BT.c.opened : (isMsrp ? bt.tx : BT.c.positive);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: border, width: BT.bw),
-      ),
-      child: Row(children: [
-        Text(label, style: BT.mono(size: 11, color: color)),
-        const Spacer(),
-        Text('\$${price.toStringAsFixed(2)}',
-            style: BT.display(size: 20, color: valueColor)),
-      ]),
     );
   }
 
@@ -399,7 +298,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
             left: 20, right: 20, top: 20,
           ),
-          child: Column(mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Set not found', style: BT.display(size: 22, color: bt.tx)),
             const SizedBox(height: 8),
@@ -535,7 +434,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                     style: BT.body(size: 15, color: bt.tx)),
               ),
             ),
-          ]),
+          ])),
         ),
       )),
     );
@@ -784,4 +683,128 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
 
 extension _FirstOrNull<T> on List<T> {
   T? get firstOrNull => isEmpty ? null : first;
+}
+
+/// Retail-mode result: what the set costs new, at a few discounts, and on
+/// eBay. Scrolls, so it never runs off a short screen or with large text.
+class RetailCheckSheet extends StatelessWidget {
+  final String setNum;
+  final String? setName;
+  final double? retail;
+  final double? ebayPrice;
+  final bool ebayBlocked;
+  const RetailCheckSheet({super.key, required this.setNum, this.setName,
+      this.retail, this.ebayPrice, this.ebayBlocked = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    final retail = this.retail;
+    final ebayPrice = this.ebayPrice;
+    return SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(setName ?? 'Set #$setNum',
+                  style: BT.display(size: 20, color: bt.tx),
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text('#$setNum', style: BT.mono(size: 11, color: bt.tx3)),
+            ],
+          )),
+        ]),
+        const SizedBox(height: 16),
+
+        if (retail == null)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: bt.surface2,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(children: [
+              Icon(Icons.info_outline, size: 18, color: bt.txMuted),
+              const SizedBox(width: 10),
+              Expanded(child: Text(
+                  'No retail price on file for this set yet.',
+                  style: BT.mono(size: 12, color: bt.tx2))),
+            ]),
+          )
+        else ...[
+          _priceRow(bt, 'MSRP', retail, isMsrp: true),
+          const SizedBox(height: 8),
+          _priceRow(bt, '10% off', retail * 0.90),
+          const SizedBox(height: 8),
+          _priceRow(bt, '30% off', retail * 0.70),
+          const SizedBox(height: 8),
+          _priceRow(bt, '60% off', retail * 0.40),
+        ],
+
+        if (ebayPrice != null) ...[
+          const SizedBox(height: 8),
+          _priceRow(bt, 'eBay avg (sealed)', ebayPrice, isEbay: true),
+        ] else if (ebayBlocked) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: bt.surface2,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'eBay price check unavailable right now (monthly limit reached).',
+              style: BT.mono(size: 9, color: bt.txMuted),
+            ),
+          ),
+        ],
+
+
+        const SizedBox(height: 18),
+        GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: BT.c.primary,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: BT.c.hairline, width: BT.bw),
+            ),
+            child: Text('Scan another',
+                textAlign: TextAlign.center,
+                style: BT.body(size: 15, color: BT.c.onPrimary)),
+          ),
+        ),
+      ])),
+    ),
+  );
+  }
+
+  Widget _priceRow(BrikStaxColors bt, String label, double price,
+      {bool isMsrp = false, bool isEbay = false}) {
+    final color = isEbay ? BT.c.opened : (isMsrp ? bt.tx2 : BT.c.positive);
+    final bg    = isEbay ? BT.c.tint(BT.c.opened)
+        : (isMsrp ? bt.surface2 : BT.c.tint(BT.c.positive));
+    final border = isEbay ? BT.c.opened : (isMsrp ? bt.cardBorder : BT.c.positive);
+    final valueColor = isEbay ? BT.c.opened : (isMsrp ? bt.tx : BT.c.positive);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border, width: BT.bw),
+      ),
+      child: Row(children: [
+        Text(label, style: BT.mono(size: 11, color: color)),
+        const Spacer(),
+        Text('\$${price.toStringAsFixed(2)}',
+            style: BT.display(size: 20, color: valueColor)),
+      ]),
+    );
+  }
 }

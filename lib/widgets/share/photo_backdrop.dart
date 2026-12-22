@@ -31,7 +31,7 @@ Future<File?> pickBackdropPhoto(BuildContext context) async {
     context: context,
     builder: (ctx) => SafeArea(child: Padding(
       padding: const EdgeInsets.symmetric(vertical: BrikSpace.sm),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         for (final (icon, label, value) in const [
           (Icons.photo_camera_outlined, 'Take a photo', ImageSource.camera),
           (Icons.photo_library_outlined, 'Choose from gallery',
@@ -42,7 +42,7 @@ Future<File?> pickBackdropPhoto(BuildContext context) async {
             title: Text(label, style: BrikType.ui(size: 16, color: bt.tx)),
             onTap: () => Navigator.pop(ctx, value),
           ),
-      ]),
+      ])),
     )),
   );
   if (source == null) return null;

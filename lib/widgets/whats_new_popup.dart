@@ -216,7 +216,7 @@ class QuestCompletePopup extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: BT.c.hairline, width: BT.bw),
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('🎉', style: TextStyle(fontSize: 40)),
           const SizedBox(height: 8),
           Text('Quest Complete!', style: BT.display(size: 20), textAlign: TextAlign.center),
@@ -253,7 +253,7 @@ class QuestCompletePopup extends StatelessWidget {
               child: Text('Nice!', textAlign: TextAlign.center, style: BT.body(size: 16)),
             ),
           ),
-        ]),
+        ])),
       ),
     );
   }
