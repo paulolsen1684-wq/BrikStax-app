@@ -68,5 +68,5 @@ A completely redesigned BrikStax: clearer numbers, faster navigation, redrawn av
 
 ### Keywords (100)
 ```
-collection,bricks,minifigure,price,value,barcode,scanner,retired,portfolio,wishlist,inventory
+collection,minifigure,minifig,price,barcode,scanner,retired,portfolio,wishlist,parts,investing,moc
 ```
