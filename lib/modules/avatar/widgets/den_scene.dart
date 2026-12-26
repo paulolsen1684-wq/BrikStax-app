@@ -1,552 +1,224 @@
 // lib/modules/avatar/widgets/den_scene.dart
 //
-// The Den's scene + showcase + trophy content, extracted out of
-// brick_den.dart so it can be embedded both by the full-screen
-// BrickDenScreen (brick_den.dart) and by the Avatar Editor's Den tab
-// (avatar_editor.dart) without duplicating the painter/animation logic in
-// two places. This widget owns its own animation controller and reads
-// AchievementService/CollectionProvider directly, so any caller can just
-// drop it in without wiring state through.
+// The Den's room. DenRoom is the tall one on the Den page: every room picture
+// has its shelf in the same place, so the avatar stands left of it and the
+// floor item in front of it. DenClassicScene is the whole 3:2 room, used for
+// the home-screen widget's picture and the layout tuner.
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../../providers/collection.dart';
-import '../../../theme/app_theme.dart';
-import '../../../theme/app_themes.dart';
-import '../data/pixel_cosmetics.dart' show pixelCosmeticsById;
-import '../data/trophy_sets.dart';
-import '../services/achievement_service.dart';
-import 'avatar_widget.dart';
-import '../data/backgrounds_art.dart' as bgArt;
-import 'ground_accessory.dart';
 import '../../../services/den_screenshot_service.dart';
 import '../../../services/widget_service.dart';
+import '../../../theme/app_themes.dart';
+import '../../../theme/tokens.dart';
+import '../data/backgrounds_art.dart' as bg_art;
+import '../data/pixel_cosmetics.dart';
+import '../models/avatar_state.dart';
+import '../services/achievement_service.dart';
+import 'avatar_widget.dart';
+import 'base_avatar_figure.dart';
+import 'ground_accessory.dart';
+import 'pixel_avatar_widget.dart';
 
-// ── Trophy families ───────────────────────────────────────────────────────────
-class _TrophyFamily {
-  final String name, emoji, bronzeId, silverId, goldId;
-  final String bronzeHint, silverHint, goldHint;
-  const _TrophyFamily(this.name, this.emoji,
-      this.bronzeId, this.bronzeHint,
-      this.silverId, this.silverHint,
-      this.goldId,   this.goldHint);
-}
+String _roomAsset(AvatarState s) => bg_art.denImageAsset(s.backgroundId) ??
+    bg_art.denImageAsset('bg_cream')!;
 
-const _families = [
-  _TrophyFamily('Collection', '📦',
-      'sets_10', '10 sets', 'sets_50', '50 sets',
-      'legendary_sets', '250 sets'),
-  _TrophyFamily('Sealed Vault', '🔒',
-      'sealed_5', '5 sealed', 'sealed_10', '10 sealed',
-      'sealed_25', '25 sealed'),
-  _TrophyFamily('Portfolio', '💰',
-      'value_1k', r'$1K value', 'value_10k', r'$10K value',
-      'legendary_portfolio', r'$50K value'),
-  _TrophyFamily('ROI Master', '📈',
-      'roi_50', '50% ROI set', 'roi_200', '200% ROI set',
-      'roi_500', '500% ROI set'),
-];
-
-const _badges = [
-  ('theme_starwars', 'Galactic', Color(0xFF4A6A8E)),
-  ('theme_ucs',      'UCS',      Color(0xFF8B00FF)),
-  ('theme_icons',    'Icons',    Color(0xFF2E7D32)),
-  ('theme_technic',  'Technic',  Color(0xFFCC2200)),
-];
-
-enum _Tier { none, bronze, silver, gold }
-
-_Tier _tierOf(_TrophyFamily f, Set<String> earned) {
-  if (earned.contains(f.goldId))   return _Tier.gold;
-  if (earned.contains(f.silverId)) return _Tier.silver;
-  if (earned.contains(f.bronzeId)) return _Tier.bronze;
-  return _Tier.none;
-}
-
-Color _tierColor(_Tier t) => switch (t) {
-  _Tier.bronze => const Color(0xFFCD7F32),
-  _Tier.silver => const Color(0xFFC0C0C0),
-  _Tier.gold   => const Color(0xFFFFD700),
-  _Tier.none   => const Color(0xFF3A3A3A),
-};
-
-String _tierLabel(_Tier t) => switch (t) {
-  _Tier.bronze => 'Bronze',
-  _Tier.silver => 'Silver',
-  _Tier.gold   => 'Gold',
-  _Tier.none   => 'Locked',
-};
-
-// Redesigned BACKGROUND slot (15 items) — palette now sourced from
-// backgrounds_art.dart so the avatar circle and this Den wall never drift
-// out of sync with each other.
-(Color, Color, Color) _denPalette(String? bgId) {
-  final p = bgArt.bgPalettes[bgId] ?? bgArt.bgPalettes['bg_cream']!;
-  return (p.denWall, p.denFloor, p.accent);
-}
-
-// The Den renders a ground-placed accessory itself (positioned against the
-// shelf/table in the background art) rather than through
-// SpriteAvatarWidget's own avatar-relative box -- see the Positioned in
-// build() below. Lookup + positioning shared with den_share_screen.dart
-// via ground_accessory.dart so the two can't drift out of sync.
-
-Color _themeBoxColor(String? theme) {
-  final t = (theme ?? '').toLowerCase();
-  if (t.contains('star wars')) return const Color(0xFF4A6A8E);
-  if (t.contains('technic'))   return const Color(0xFFCC2200);
-  if (t.contains('city'))      return const Color(0xFF1565C0);
-  if (t.contains('icons'))     return const Color(0xFF2E7D32);
-  if (t.contains('creator'))   return const Color(0xFF8D6E63);
-  if (t.contains('harry') || t.contains('castle')) return const Color(0xFF8E24AA);
-  if (t.contains('ninja'))     return const Color(0xFF455A64);
-  return const Color(0xFFE65100);
-}
-
-// ── Scene content ────────────────────────────────────────────────────────────
-class DenSceneContent extends StatefulWidget {
-  const DenSceneContent({super.key});
-  @override State<DenSceneContent> createState() => _DenSceneContentState();
-}
-
-class _DenSceneContentState extends State<DenSceneContent>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  int _frame = 0;
-  // Tracks DenLayoutTuning.generation so DenLayoutTunerScreen's live drag/
-  // pinch edits show up promptly -- this ticker already fires every frame
-  // for the badge/trophy shimmer below, so piggybacking one more int
-  // comparison on it is free, and means the tuner doesn't need its own
-  // separate rebuild mechanism for a widget that reads AchievementService/
-  // CollectionProvider directly rather than accepting props.
-  int _lastSeenTuningGen = DenLayoutTuning.generation;
-
-  // Screenshot capture for the home-screen widget. Was previously only
-  // wired up in brick_den.dart's BrickDenScreen, which meant opening the
-  // Den via avatar_editor.dart's Den tab instead (an equally common path,
-  // and the same live scene) never captured anything -- the widget was
-  // stuck on its generic fallback for anyone who never happened to visit
-  // BrickDenScreen specifically. Living here instead means BOTH embeddings
-  // trigger it for free, since this is the one widget they both wrap.
-  final _repaintKey = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 1800))
-      ..addListener(_onTick)
-      ..repeat();
-    DenScreenshotService.instance.registerDenKey(_repaintKey);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _captureForWidget());
-  }
-
-  Future<void> _captureForWidget() async {
-    final path = await DenScreenshotService.instance.captureDen();
-    if (path != null) await WidgetService.instance.updateDenWidget();
-  }
-
-  void _onTick() {
-    var changed = false;
-    final f = (_ctrl.value * 4).floor() % 4;
-    if (f != _frame) { _frame = f; changed = true; }
-
-    if (DenLayoutTuning.generation != _lastSeenTuningGen) {
-      _lastSeenTuningGen = DenLayoutTuning.generation;
-      changed = true;
-    }
-
-    if (changed) setState(() {});
-  }
-
-  @override
-  void dispose() { _ctrl.dispose(); super.dispose(); }
+/// The whole room on its 72 x 48 grid.
+class DenClassicScene extends StatelessWidget {
+  final AvatarState state;
+  final double pxd; // one grid unit
+  final bool animated;
+  const DenClassicScene({super.key, required this.state, required this.pxd,
+      this.animated = false});
 
   @override
   Widget build(BuildContext context) {
-    final bt    = context.bt;
-    final svc   = AchievementService.instance;
-    final col   = context.watch<CollectionProvider>();
-    final width = MediaQuery.of(context).size.width;
+    final avatar = denAvatarRect(pxd);
+    return SizedBox(width: pxd * 72, height: pxd * 48, child: Stack(children: [
+      Positioned.fill(child: Image.asset(_roomAsset(state), fit: BoxFit.cover)),
+      Positioned(left: avatar.left, top: avatar.top, child: AvatarWidget(
+          state: state, size: avatar.size, animated: animated,
+          showBackground: false, showGroundAccessory: false)),
+      if (groundAccessoryOf(state) case final item?)
+        groundAccessoryWidget(accessory: item, pxd: pxd, animated: animated),
+    ]));
+  }
+}
 
-    final pxd        = (width / 72).floorToDouble();
-    final sceneW     = pxd * 72;
-    final sceneH     = pxd * 48;
-    // Base size/position formula (before DenLayoutTuning overrides) lives
-    // in ground_accessory.dart's denAvatarRect() now, shared with
-    // den_share_screen.dart so the two can't drift apart -- see its doc
-    // comment for the row-43-grounding rationale.
-    final avatarRect = denAvatarRect(pxd);
+/// The room as big as [width] x [height] allows, with things to tap.
+class DenRoom extends StatelessWidget {
+  final double width, height;
+  final double labelTop; // where the row of buttons is
+  final VoidCallback onAvatar, onSets;
+  const DenRoom({super.key, required this.width, required this.height,
+      required this.labelTop, required this.onAvatar, required this.onSets});
 
-    return ListenableBuilder(
-      listenable: svc,
-      builder: (_, __) {
-        final state  = svc.state;
-        final earned = state.earnedIds;
+  // Shares of the picture. The bottom tenth is cut off: some pictures end in
+  // a dark strip there.
+  static const _aspect = 1264 / 848, _shown = .9;
+  static const _avatarX = .45, _shelfX = .655, _center = .59;
+  static const _feet = .165, _figure = .5, _itemFeet = .15;
 
-        final sorted = [...col.sets]
-          ..sort((a, b) => ((b.ebayAvg ?? 0) as num)
-              .compareTo((a.ebayAvg ?? 0) as num));
-        final top3 = sorted.take(3).toList();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AchievementService.instance,
+    builder: (_, __) {
+      final state = AchievementService.instance.state;
+      final h = math.max(height / _shown, width / _aspect), w = h * _aspect;
+      // Shelf and avatar centered, but never cut the avatar on a narrow view.
+      final left = math.min(_center * w - width / 2, _avatarX * w - h * .125)
+          .clamp(0.0, w - width);
+      // 168 of the figure's 182 art pixels are the standing body.
+      final cell = h * _figure / 168;
+      final size = cell / BaseAvatarFigure.cellFor(1); // PixelAvatarWidget's
+      final unit = size / PixelAvatarWidget.canvasHeightUnits;
+      final ax = _avatarX * w - left, sx = _shelfX * w - left;
+      return SizedBox(width: width, height: height, child: ClipRect(
+        child: Stack(children: [
+          _WidgetPhoto(state),
+          Positioned(left: -left, top: 0, width: w, height: h,
+              child: Image.asset(_roomAsset(state), fit: BoxFit.fill,
+                  gaplessPlayback: true)),
+          Positioned(left: ax - 34 * cell, width: 68 * cell,
+              top: h * (1 - _feet) - 7 * cell, height: 10 * cell,
+              child: const DecoratedBox(decoration: ShapeDecoration(
+                  shape: OvalBorder(), color: Color(0x33000000), shadows: [
+                    BoxShadow(color: Color(0x33000000), blurRadius: 5)]))),
+          Positioned(left: ax - 32 * unit, top: h * (1 - _feet)
+                  - (PixelAvatarWidget.canvasHeightUnits + 15.2) * unit,
+              child: GestureDetector(onTap: onAvatar,
+                  excludeFromSemantics: true,
+                  child: AvatarWidget(state: state, animated: true,
+                      size: size / AvatarWidget.figureScale,
+                      showBackground: false, showGroundAccessory: false))),
+          Positioned(left: sx - w * .1, width: w * .2, top: h * .36,
+              height: h * .42, child: GestureDetector(onTap: onSets,
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true)),
+          if (groundAccessoryOf(state) case final item?)
+            _item(item, sx, h * (1 - _itemFeet), cell, h / 48),
+          // Up in the button row: tall hats reach a good way over the head.
+          _label(ax, labelTop, 'Edit avatar',
+              Icons.checkroom_rounded, onAvatar),
+          _label(sx, math.max(h * .27, labelTop + 50), 'Best sets',
+              Icons.inventory_2_outlined, onSets),
+        ]),
+      ));
+    },
+  );
 
-        return SingleChildScrollView(child: Column(children: [
+  Widget _item(PixelCosmetic item, double x, double floor, double cell,
+      double grid) {
+    final art = BaseAvatarFigure.groundItem(item.id);
+    // Not redrawn: the old art's box, at the same scale next to the figure.
+    final size = art == null ? Size(12.3 * grid, 10.4 * grid) : art.size * cell;
+    return Positioned(top: floor - size.height,
+        left: math.min(x - size.width / 2, width - size.width - BrikSpace.sm),
+        width: size.width, height: size.height,
+        child: IgnorePointer(child: art?.child ?? Image.asset(item.assetPath,
+            fit: BoxFit.contain, alignment: Alignment.bottomCenter,
+            filterQuality: FilterQuality.medium)));
+  }
 
-          // ── The room (pixel art — always dark) ──────────────────
-          // RepaintBoundary scoped to exactly this box now, not the whole
-          // scrollable page below (fixed 2026-08-16, real bug: the Den
-          // widget showed a cropped/incomplete den). DenScreenshotService
-          // .captureDen() calls toImage() on whatever RenderRepaintBoundary
-          // this key resolves to -- a boundary wrapping a
-          // SingleChildScrollView gets its SIZE from the scroll view's
-          // VIEWPORT, not the room's actual sceneW x sceneH, so the
-          // captured image was whatever happened to be visible on screen
-          // at capture time: cropped short if the room didn't fully fit
-          // the viewport (e.g. the Avatar Editor's more cramped Den tab,
-          // header+preview+tabbar eating into the available height), or
-          // padded with unrelated trophy-card content otherwise -- never
-          // reliably "the whole den" either way. Scoping the boundary to
-          // this fixed-size box guarantees the capture is always exactly
-          // the complete room, regardless of scroll position or which
-          // screen embeds DenSceneContent.
-          RepaintBoundary(key: _repaintKey, child: Center(child: SizedBox(
-            width: sceneW, height: sceneH,
-            child: Stack(children: [
-              if (bgArt.denImageAsset(state.backgroundId) case final asset?)
-                Positioned.fill(
-                  child: Image.asset(asset, fit: BoxFit.cover),
-                ),
-              CustomPaint(
-                size: Size(sceneW, sceneH),
-                painter: _DenPainter(
-                  bgId:       state.backgroundId,
-                  earned:     earned,
-                  top3Colors: top3
-                      .map((s) => _themeBoxColor(s.theme))
-                      .toList(),
-                  frame: _frame,
-                ),
-              ),
-              Positioned(
-                left: avatarRect.left,
-                top:  avatarRect.top,
-                child: AvatarWidget(
-                  state:               state,
-                  size:                avatarRect.size,
-                  animated:            true,
-                  showBackground:      false,
-                  // A ground accessory renders separately below,
-                  // positioned against the shelf/table in the
-                  // background art rather than relative to the
-                  // figure's own box -- "beside the figure" and "in
-                  // front of the cabinet" are different places.
-                  showGroundAccessory: false,
-                ),
-              ),
-              if (groundAccessoryOf(state) case final acc?)
-                groundAccessoryWidget(
-                    accessory: acc, pxd: pxd, animated: true),
-            ]),
-          ))),
+  Widget _label(double x, double y, String text, IconData icon,
+          VoidCallback onTap) =>
+      Positioned(left: (x - 80).clamp(BrikSpace.sm,
+              math.max(BrikSpace.sm, width - 160 - BrikSpace.sm)), top: y, width: 160,
+          child: Align(alignment: x < 80 ? Alignment.centerLeft
+                  : x > width - 80 ? Alignment.centerRight : Alignment.center,
+              child: RoomButton(icon: icon, label: text, onTap: onTap)));
+}
 
-          // Showcase labels
-          if (top3.isNotEmpty)
-            Container(
-              width: double.infinity,
-              color: BT.c.cardBg,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: top3.map((s) => Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      SizedBox(
-                        width: width * .22,
-                        child: Text(s.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.right,
-                            style: BT.mono(size: 8,
-                                color: Colors.white)),
-                      ),
-                      Text(
-                        '\$${((s.ebayAvg ?? 0) as num).toStringAsFixed(0)}',
-                        style: BT.mono(size: 9, color: BT.c.primary)),
-                    ],
-                  ),
-                )).toList(),
-              ),
-            ),
+/// A dark pill over the room picture.
+class RoomButton extends StatelessWidget {
+  final IconData icon;
+  final String? label;
+  final String? tooltip;
+  final VoidCallback onTap;
+  const RoomButton({super.key, required this.icon, this.label, this.tooltip,
+      required this.onTap});
 
-          const SizedBox(height: 14),
-
-          // ── Trophy cards ─────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('TROPHIES',
-                    style: BT.mono(size: 9, color: bt.tx3)),
-                const SizedBox(height: 8),
-
-                ..._families.map((f) {
-                  final tier  = _tierOf(f, earned);
-                  final color = _tierColor(tier);
-                  final next  = switch (tier) {
-                    _Tier.none   =>
-                        'Next: ${f.bronzeHint} → Bronze',
-                    _Tier.bronze =>
-                        'Next: ${f.silverHint} → Silver',
-                    _Tier.silver =>
-                        'Next: ${f.goldHint} → Gold',
-                    _Tier.gold => 'Maxed out!',
-                  };
-                  final prize = trophyPieces[switch (tier) {
-                    _Tier.none   => f.bronzeId,
-                    _Tier.bronze => f.silverId,
-                    _ => f.goldId,
-                  }];
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: tier == _Tier.none
-                          ? bt.surface2 : bt.cardBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: tier == _Tier.none
-                            ? bt.cardBorder : color,
-                        width: tier == _Tier.gold ? 2.5 : BT.bw,
-                      ),
-                      boxShadow: tier == _Tier.gold
-                          ? [BoxShadow(
-                              color: color.withOpacity(.4),
-                              offset: const Offset(3, 3))]
-                          : [],
-                    ),
-                    child: Row(children: [
-                      Container(
-                        width: 40, height: 40,
-                        decoration: BoxDecoration(
-                          color: color.withOpacity(
-                              tier == _Tier.none ? .15 : .2),
-                          borderRadius:
-                              BorderRadius.circular(10),
-                          border: Border.all(
-                              color: color, width: 2),
-                        ),
-                        child: Center(child: Text(
-                            tier == _Tier.none ? '🔒' : '🏆',
-                            style: const TextStyle(
-                                fontSize: 18))),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-                          Text('${f.emoji} ${f.name}',
-                              style: BT.body(size: 14, color: bt.tx)),
-                          Text(next,
-                              style: BT.mono(size: 9, color: bt.tx3)),
-                          if (prize != null && tier != _Tier.gold)
-                            Text('Reward: ${pixelCosmeticsById[prize.id]!.name}',
-                                style: BT.mono(size: 9, color: bt.primary)),
-                        ],
-                      )),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: color.withOpacity(
-                              tier == _Tier.none ? .1 : .18),
-                          borderRadius:
-                              BorderRadius.circular(8),
-                          border: Border.all(
-                              color: color, width: 1.5),
-                        ),
-                        child: Text(_tierLabel(tier),
-                            style: BT.mono(size: 9,
-                                color: tier == _Tier.none
-                                    ? bt.txMuted : color)),
-                      ),
-                    ]),
-                  );
-                }),
-
-                const SizedBox(height: 8),
-                Text('THEME BADGES',
-                    style: BT.mono(size: 9, color: bt.tx3)),
-                const SizedBox(height: 8),
-                Row(children: _badges.map((b) {
-                  final got = earned.contains(b.$1);
-                  return Expanded(child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 10),
-                    decoration: BoxDecoration(
-                      color: got
-                          ? b.$3.withOpacity(.12)
-                          : bt.surface2,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                          color: got ? b.$3 : bt.cardBorder,
-                          width: BT.bw),
-                    ),
-                    child: Column(children: [
-                      Text(got ? '🛡️' : '🔒',
-                          style: const TextStyle(fontSize: 16)),
-                      const SizedBox(height: 3),
-                      Text(b.$2,
-                          style: BT.mono(size: 7,
-                              color: got ? bt.tx : bt.txMuted)),
-                    ]),
-                  ));
-                }).toList()),
-
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
-        ]));
-      },
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    return Semantics(button: true, label: label ?? tooltip,
+      excludeSemantics: true, onTap: onTap,
+      child: Material(
+        color: bt.surface.withValues(alpha: .88),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BrikRadius.control),
+            side: BorderSide(color: bt.hairline)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 19, color: bt.tx),
+            if (label != null) ...[
+              const SizedBox(width: 7),
+              Flexible(child: Text(label!, maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BrikType.ui(size: 13, color: bt.tx,
+                      weight: FontWeight.w600))),
+            ],
+          ]),
+        )),
+      ),
     );
   }
 }
 
-// ── Room painter (pixel art — colors are palette-driven, not theme tokens) ────
-class _DenPainter extends CustomPainter {
-  final String?     bgId;
-  final Set<String> earned;
-  final List<Color> top3Colors;
-  final int         frame;
-  const _DenPainter({
-    required this.bgId,
-    required this.earned,
-    required this.top3Colors,
-    required this.frame,
-  });
+/// Photographs the whole room for the home-screen widget, once per look: a new
+/// outfit or room gives it a new key, so it starts over. It sits behind the
+/// big room, so nobody sees it, and goes away afterwards.
+class _WidgetPhoto extends StatefulWidget {
+  final AvatarState state;
+  _WidgetPhoto(this.state) : super(key: ValueKey((state.backgroundId,
+      state.headId, state.hatId, state.torsoId, state.legsId, state.itemId)));
+  @override State<_WidgetPhoto> createState() => _WidgetPhotoState();
+}
+
+class _WidgetPhotoState extends State<_WidgetPhoto> {
+  final _key = GlobalKey();
+  var _done = false;
+  Timer? _wait;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const cols = 72;
-    final px = (size.width / cols).floorToDouble();
-    final p  = Paint()..style = PaintingStyle.fill;
-
-    void dot(int gx, int gy, Color c) {
-      p.color = c;
-      canvas.drawRect(
-          Rect.fromLTWH(gx * px, gy * px, px - 0.3, px - 0.3), p);
-    }
-    void block(int x0, int x1, int y0, int y1, Color c) {
-      for (int y = y0; y <= y1; y++) {
-        for (int x = x0; x <= x1; x++) dot(x, y, c);
-      }
-    }
-    void solid(int x0, int x1, int y0, int y1, Color c) {
-      p.color = c;
-      canvas.drawRect(Rect.fromLTWH(
-          x0 * px, y0 * px,
-          (x1 - x0 + 1) * px, (y1 - y0 + 1) * px), p);
-    }
-
-    final (wall, floor, accent) = _denPalette(bgId);
-    final wallD  = Color.lerp(wall, Colors.black, .3)!;
-    final wallL  = Color.lerp(wall, Colors.white, .08)!;
-    final floorD = Color.lerp(floor, Colors.black, .3)!;
-
-    // A real generated scene (Image.asset, painted just behind this canvas)
-    // already supplies the wall/floor/window/theme-decor art, so skip the
-    // matching procedural strokes here — only the dynamic HUD (badges,
-    // trophy shelf, showcase, diamond) still needs to be drawn on top.
-    final hasImage = bgArt.denImageAsset(bgId) != null;
-
-    if (!hasImage) {
-      solid(0, 71, 0, 35, wall);
-      solid(0, 71, 36, 47, floor);
-      solid(0, 71, 36, 36, wallD);
-      for (int x = 4; x < 72; x += 10) {
-        dot(x, 40, floorD); dot(x + 5, 44, floorD);
-      }
-
-      _drawThemeWall(dot, block, accent, wallD, wallL);
-
-      block(35, 35, 0, 2, wallD);
-      block(33, 37, 3, 4, accent);
-    }
-    if (!hasImage && frame % 2 == 0) {
-      dot(32, 5, accent.withOpacity(.35));
-      dot(38, 5, accent.withOpacity(.35));
-      dot(35, 5, accent.withOpacity(.5));
-    }
-
-    // Badges, trophy shelf, trophies, and the legendary_all diamond used to
-    // draw here as blocky pixel-grid shapes, then briefly as real PNG art
-    // spliced into this scene's Stack --
-    // removed entirely 2026-08-25 rather than kept in either form: even the
-    // real-art version still read as a pixel-art sticker pasted in front of
-    // the avatar/scene rather than part of it, and there's no other style
-    // of this art to swap in. The separate trophy CARD list below the
-    // scene (see the "Trophy cards" section further down, f.emoji-based
-    // rows) is unaffected -- that's plain text/emoji, not this art, and
-    // still shows the same earned-tier info.
-
-    // The showcase boxes themselves (not just their pedestal) are skipped
-    // entirely once hasImage -- they're flat procedural cubes that read as
-    // leftover debug boxes against real photo art no matter what's done to
-    // the pedestal or highlight around them (feedback across multiple
-    // rounds kept landing back on the boxes themselves, not just their
-    // base). They're also redundant once hasImage: the text label bar
-    // below the scene (name + price per top-3 set) already shows the same
-    // information cleanly, so nothing is lost by not drawing these in the
-    // scene too.
-    for (int i = 0; i < 3 && !hasImage; i++) {
-      final hasItem = i < top3Colors.length;
-      final x0 = 44 + i * 9;
-      solid(x0, x0 + 4, 39, 44, floorD);
-      solid(x0, x0 + 4, 39, 39,
-          Color.lerp(floorD, Colors.white, .14)!);
-      if (hasItem) {
-        final c = top3Colors[i];
-        block(x0, x0 + 4, 33, 38, c);
-        block(x0, x0 + 4, 33, 33,
-            Color.lerp(c, Colors.white, .35)!);
-        dot(x0 + 1, 35, Color.lerp(c, Colors.white, .2)!);
-      } else {
-        dot(x0 + 2, 37, wallD);
-      }
-    }
-
-    // Painted floor rug + dash texture -- against a flat procedural floor
-    // this read as a rug; against real photo art it reads as a row of
-    // disconnected boxes floating on the floor, so it's skipped there like
-    // every other flat-color placeholder in this file once hasImage.
-    if (!hasImage) {
-      solid(3, 26, 44, 46, Color.lerp(floor, accent, .16)!);
-      for (int x = 5; x < 26; x += 4) {
-        dot(x, 45, accent.withOpacity(.3));
-      }
-    }
+  void initState() {
+    super.initState();
+    DenScreenshotService.instance.registerDenKey(_key);
   }
 
-  void _drawThemeWall(
-      void Function(int, int, Color) dot,
-      void Function(int, int, int, int, Color) block,
-      Color accent, Color wallD, Color wallL) {
-    // Redesigned BACKGROUND slot (15 items) — scene props now live in
-    // backgrounds_art.dart so the avatar circle and this Den wall share
-    // one source of truth per background id.
-    bgArt.drawDenSceneDetails(dot, bgId, frame);
+  // Tickers are off while the Den is behind another tab or screen. Nothing is
+  // painted then, so wait until it's back in view.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _wait?.cancel();
+    if (_done || !TickerMode.valuesOf(context).enabled) return;
+    // Time for the room, outfit and floor item to load, or the photo comes out
+    // without them.
+    _wait = Timer(const Duration(milliseconds: 1500), _shoot);
   }
-
 
   @override
-  bool shouldRepaint(covariant _DenPainter old) =>
-      old.frame != frame ||
-      old.bgId != bgId ||
-      old.earned.length != earned.length ||
-      old.top3Colors.length != top3Colors.length;
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _shoot() async {
+    await precacheImage(AssetImage(_roomAsset(widget.state)), context);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    final path = await DenScreenshotService.instance.captureDen();
+    if (path == null) return; // the next visit tries again
+    await WidgetService.instance.updateDenWidget();
+    if (mounted) setState(() => _done = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => _done ? const SizedBox.shrink()
+      : Positioned(left: 0, top: 0, child: ExcludeSemantics(
+          child: IgnorePointer(child: RepaintBoundary(key: _key,
+              child: DenClassicScene(pxd: 6, state: widget.state)))));
 }

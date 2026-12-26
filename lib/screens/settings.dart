@@ -170,7 +170,7 @@ class _State extends State<SettingsScreen> {
               icon: Icons.chair_alt, bg: bt.surface2,
               iconColor: bt.tx2,
               title: 'Den Layout Tuner',
-              sub: 'Drag/pinch the avatar and item placement in the Den',
+              sub: 'Avatar and item placement in the home-screen widget',
               onTap: () => Navigator.push(context, MaterialPageRoute(
                   builder: (_) => const DenLayoutTunerScreen())),
             ),

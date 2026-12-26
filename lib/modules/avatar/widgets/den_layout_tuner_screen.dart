@@ -10,16 +10,13 @@
 // same way, since that's how the Den's layout actually works (not
 // per-cosmetic).
 //
-// Embeds the REAL DenSceneContent widget for the preview (same widget
-// BrickDenScreen and the Avatar Editor's Den tab use) so tuning happens
-// against the actual scene, furniture, and background art -- not a mockup.
-// Live edits go through DenLayoutTuning, a runtime-only global (see its doc
-// comment for why: DenSceneContent reads AchievementService/
-// CollectionProvider directly, there's no prop path to inject an override).
-// That global is cleared in dispose() so leaving this screen can't leave
-// stale offsets affecting Den rendering elsewhere in the app.
+// Shows DenClassicScene, the whole 3:2 room. Since 2026-12-26 that is only
+// the home-screen widget's picture; the Den page places things itself, see
+// DenRoom in den_scene.dart. Live edits go through DenLayoutTuning, a
+// runtime-only global, cleared in dispose().
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/achievement_service.dart';
 import 'den_scene.dart';
 import 'ground_accessory.dart';
 import '../../../theme/app_theme.dart';
@@ -37,14 +34,8 @@ class _State extends State<DenLayoutTunerScreen> {
   Offset? _gestureStartFocal;
   late double _startOffsetX, _startOffsetY, _startScale;
 
-  // pxd for a 504-wide scene (matches den_share_screen.dart's fixed card
-  // width) -- used only to convert this screen's own drag pixels into the
-  // same pxd-relative unit denAvatarRect/groundAccessoryWidget expect.
-  // DenSceneContent computes its own pxd internally from its actual
-  // rendered width, which may differ slightly on some devices; close
-  // enough for dragging by feel, exact values get typed in precisely via
-  // the numeric fields below if needed.
-  static const double _pxd = 504 / 72;
+  // One grid unit on screen.
+  double get _pxd => MediaQuery.sizeOf(context).width / 72;
 
   double get _offsetX => _obj == _Obj.avatar
       ? (DenLayoutTuning.avatarOffsetX ?? 0) : (DenLayoutTuning.itemOffsetX ?? 0);
@@ -64,7 +55,6 @@ class _State extends State<DenLayoutTunerScreen> {
         DenLayoutTuning.itemOffsetY = offsetY;
         DenLayoutTuning.itemScale   = scale;
       }
-      DenLayoutTuning.generation++;
     });
   }
 
@@ -117,12 +107,8 @@ class _State extends State<DenLayoutTunerScreen> {
                 );
               },
               onScaleEnd: (_) => _gestureStartFocal = null,
-              // DenSceneContent scrolls internally (SingleChildScrollView
-              // for the stats below the scene) -- that's fine, it's a
-              // DESCENDANT scrollable, not an ancestor of this
-              // GestureDetector, so it can't contest the drag the way the
-              // per-item tuner's ListView bug did (see that file's history).
-              child: const DenSceneContent(),
+              child: Center(child: DenClassicScene(animated: true,
+                  pxd: _pxd, state: AchievementService.instance.state)),
             ),
           ),
           Text('Drag to move, pinch to scale. Tuning "${_obj == _Obj.avatar ? 'Avatar' : 'Item'}" only.',

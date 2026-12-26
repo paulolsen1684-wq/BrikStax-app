@@ -367,7 +367,7 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
     final item  = _resolve(widget.state.itemId);
 
     final totalW = PixelAvatarWidget._canvasW +
-        (item != null ? PixelAvatarWidget._itemGap + PixelAvatarWidget._itemW : 0);
+        (item != null && !item.isAura ? PixelAvatarWidget._itemGap + PixelAvatarWidget._itemW : 0);
 
     // Each slot's own geometry formula is unchanged from before per-item
     // z-order existed -- only the PAINT ORDER is now data-driven. Built as
@@ -454,6 +454,9 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
         height: topPad + size,
         // The rocket flies out of the figure's own box.
         child: Stack(clipBehavior: Clip.none, children: [
+          if (item?.isAura ?? false)
+            for (final l in layers)
+              if (l.$2 == 4) l.$3,
           Positioned(
             left: 0, width: PixelAvatarWidget._canvasW * unit,
             top: 0, bottom: 0,
@@ -464,7 +467,7 @@ class _PixelAvatarWidgetState extends State<PixelAvatarWidget>
             Positioned(right: 0, bottom: 0,
                 width: newItem.size.width * cell,
                 height: newItem.size.height * cell, child: newItem.child)
-          else
+          else if (!(item?.isAura ?? false))
             for (final l in layers)
               if (l.$2 == 4) l.$3, // held item not redrawn yet: old art
         ]),

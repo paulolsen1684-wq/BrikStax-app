@@ -1,556 +1,485 @@
 // lib/modules/avatar/widgets/avatar_editor.dart
 //
-// Figure tabs (Head/Hat/Torso/Legs/Item) run on the pixel-art catalog
-// (data/pixel_cosmetics.dart). _pixelGrid now mirrors _bgGrid's shape --
-// Unlocked/Locked groups, each subdivided by rarity tier -- now that
-// PixelCosmetic has real rarity data and loot_service.dart's reward pool
-// actually gates most of the catalog behind earning it (see
-// AvatarState.starterIds). The "None" tile on the two optional slots (hat,
-// item) sits in its own ungated section above both groups, since clearing
-// a slot isn't something that needs unlocking.
+// Edit avatar (redesigned 2026-12-25, docs/redesign/avatar_editor_combined
+// .png): the avatar with its six slots around it, a card about the chosen
+// item, then what the player has and what's still to find.
 //
-// Background is untouched: still its own tab/picker (_bgGrid/_BgTile)
-// against background_cosmetics.dart's data, since none of the pixel-art
-// cutover touched backgrounds.
-
+// Tapping an item they have wears it. Tapping a missing one only tries it on:
+// that lives in this screen's state and is never saved.
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/collection.dart';
+import '../../../theme/app_themes.dart';
+import '../../../theme/tokens.dart';
+import '../../../widgets/market.dart';
 import '../data/background_cosmetics.dart';
+import '../data/backgrounds_art.dart' as bg_art;
+import '../data/item_source.dart';
 import '../data/pixel_cosmetics.dart';
-import '../data/backgrounds_art.dart' as bgArt;
 import '../models/avatar_state.dart';
 import '../services/achievement_service.dart';
-import '../widgets/pixel_avatar_widget.dart';
-import 'den_scene.dart';
-import '../../../theme/app_theme.dart';
-import '../../../theme/app_themes.dart';
 import 'base_avatar_figure.dart';
-import '../data/trophy_sets.dart';
-import '../../../widgets/market.dart';
+import 'pixel_avatar_widget.dart';
+
+enum EditorSlot {
+  hat('Hat', PixelSlot.hat), top('Top', PixelSlot.torso),
+  legs('Legs', PixelSlot.legs), head('Head', PixelSlot.head),
+  item('Item', PixelSlot.item), room('Room', null);
+
+  final String label;
+  final PixelSlot? pixel;
+  const EditorSlot(this.label, this.pixel);
+
+  /// Hats and items can be left off; everything else is always worn.
+  bool get optional => this == hat || this == item;
+}
+
+/// One item from either catalog, with what this screen shows.
+class _Entry {
+  final String id, name;
+  final String? description, asset;
+  final CosmeticRarity rarity;
+  final bool secret, room;
+  const _Entry(this.id, this.name, this.description, this.asset, this.rarity,
+      {this.secret = false, this.room = false});
+
+  static final _bySlot = {
+    for (final s in EditorSlot.values)
+      s: [
+        if (s.pixel case final p?)
+          for (final c in pixelCosmeticsForSlot(p))
+            _Entry(c.id, BaseAvatarFigure.nameFor(c.id) ?? c.name,
+                c.description, BaseAvatarFigure.thumbFor(c.id) ?? c.assetPath,
+                c.rarity.asCosmeticRarity, secret: c.isSecret)
+        else
+          for (final c in allBackgroundCosmetics)
+            _Entry(c.id, c.name, c.description, bg_art.denImageAsset(c.id),
+                c.rarity, secret: c.isSecret, room: true),
+      ]..sort((a, b) => a.rarity.index.compareTo(b.rarity.index)),
+  };
+  static final _byId = {
+    for (final l in _bySlot.values) for (final e in l) e.id: e,
+  };
+}
+
+String? _idIn(AvatarState s, EditorSlot slot) => switch (slot) {
+  EditorSlot.hat  => s.hatId,
+  EditorSlot.top  => s.torsoId,
+  EditorSlot.legs => s.legsId,
+  EditorSlot.head => s.headId,
+  EditorSlot.item => s.itemId,
+  EditorSlot.room => s.backgroundId,
+};
+
+AvatarState _with(AvatarState s, EditorSlot slot, String? id) => switch (slot) {
+  EditorSlot.hat  => s.copyWith(hatId: id, clearHat: id == null),
+  EditorSlot.top  => s.copyWith(torsoId: id),
+  EditorSlot.legs => s.copyWith(legsId: id),
+  EditorSlot.head => s.copyWith(headId: id),
+  EditorSlot.item => s.copyWith(itemId: id, clearItem: id == null),
+  EditorSlot.room => s.copyWith(backgroundId: id),
+};
 
 class AvatarEditorScreen extends StatefulWidget {
-  const AvatarEditorScreen({super.key});
+  final EditorSlot initial;
+  const AvatarEditorScreen({super.key, this.initial = EditorSlot.hat});
   @override State<AvatarEditorScreen> createState() => _EditorState();
 }
 
-class _EditorState extends State<AvatarEditorScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabs;
-
-  static const _tabDefs = [
-    (PixelSlot.head,  '🙂', 'Head'),
-    (PixelSlot.hat,   '🎩', 'Hat'),
-    (PixelSlot.torso, '👕', 'Torso'),
-    (PixelSlot.legs,  '👖', 'Legs'),
-    (PixelSlot.item,  '🎒', 'Item'),
-  ];
+class _EditorState extends State<AvatarEditorScreen> {
+  final _svc = AchievementService.instance;
+  final _scroll = ScrollController();
+  late var _slot = widget.initial;
+  Map<EditorSlot, String> _trying = const {};
+  String? _secret; // a locked secret they tapped: named "???", never shown
+  final _history = <(AvatarState, Map<EditorSlot, String>)>[];
 
   @override
-  void initState() {
-    super.initState();
-    _tabs = TabController(length: _tabDefs.length + 1, vsync: this); // +1 for Den/BG
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
-  @override
-  void dispose() { _tabs.dispose(); super.dispose(); }
+  AvatarState get _look => _trying.entries.fold(
+      _svc.state, (s, e) => _with(s, e.key, e.value));
 
-  String? _equippedIdForSlot(AvatarState avatarState, PixelSlot slot) => switch (slot) {
-    PixelSlot.head  => avatarState.headId,
-    PixelSlot.hat   => avatarState.hatId,
-    PixelSlot.torso => avatarState.torsoId,
-    PixelSlot.legs  => avatarState.legsId,
-    PixelSlot.item  => avatarState.itemId,
-  };
+  void _change(AvatarState worn, Map<EditorSlot, String> trying) {
+    _history.add((_svc.state, _trying));
+    setState(() { _trying = trying; _secret = null; });
+    if (!identical(worn, _svc.state)) _svc.updateState(worn);
+  }
+
+  void _undo() {
+    final (worn, trying) = _history.removeLast();
+    setState(() { _trying = trying; _secret = null; });
+    // Only the outfit goes back: anything unlocked meanwhile stays.
+    _svc.updateState(EditorSlot.values.fold(
+        _svc.state, (s, slot) => _with(s, slot, _idIn(worn, slot))));
+  }
+
+  /// A random outfit from what they have. The room stays.
+  void _shuffle() {
+    final rng = Random();
+    var s = _svc.state;
+    for (final slot in EditorSlot.values) {
+      if (slot == EditorSlot.room) continue;
+      final own = [for (final e in _Entry._bySlot[slot]!)
+        if (s.unlockedIds.contains(e.id)) e.id];
+      if (own.isNotEmpty) s = _with(s, slot, own[rng.nextInt(own.length)]);
+    }
+    _change(s, const {});
+  }
+
+  void _pick(_Entry? e) {
+    final rest = {..._trying}..remove(_slot);
+    if (e == null || _svc.state.unlockedIds.contains(e.id)) {
+      if (_idIn(_look, _slot) == e?.id) {
+        if (_secret != null) setState(() => _secret = null);
+        return;
+      }
+      _change(_with(_svc.state, _slot, e?.id), rest);
+    } else if (e.secret) {
+      setState(() => _secret = e.id);
+    } else {
+      // A second tap takes it off again.
+      _change(_svc.state, _trying[_slot] == e.id ? rest : {...rest, _slot: e.id});
+    }
+  }
+
+  void _open(EditorSlot s) {
+    if (s == _slot) return;
+    setState(() { _slot = s; _secret = null; });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
 
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
-
-    return ListenableBuilder(
-      listenable: AchievementService.instance,
-      builder: (_, __) {
-        final svc = AchievementService.instance;
-        final avatarState = svc.state;
-
-        return Scaffold(
-          backgroundColor: bt.surface,
-          body: Column(children: [
-            _header(bt),
-            _preview(bt, avatarState),
-            _tabBar(bt),
-            Expanded(
-              child: TabBarView(
-                controller: _tabs,
-                children: [
-                  ..._tabDefs.map((t) => _pixelGrid(bt, t.$1, svc, avatarState)),
-                  _denTab(bt, svc, avatarState),
+    final col = context.watch<CollectionProvider>();
+    return Scaffold(
+      backgroundColor: bt.surface,
+      body: Column(children: [
+        MarketTopBar('Edit avatar', actions: [
+          IconButton(tooltip: 'Undo',
+              onPressed: _history.isEmpty ? null : _undo,
+              icon: const Icon(Icons.undo_rounded),
+              color: bt.tx, disabledColor: bt.tx3.withValues(alpha: .45)),
+          IconButton(tooltip: 'Shuffle outfit', onPressed: _shuffle,
+              icon: const Icon(Icons.shuffle_rounded), color: bt.tx),
+        ]),
+        Expanded(child: ListenableBuilder(
+          listenable: _svc,
+          builder: (context, _) => LayoutBuilder(builder: (context, box) {
+            final stage = _Stage(look: _look, slot: _slot,
+                trying: _trying.isNotEmpty, onSlot: _open);
+            final card = Padding(
+              padding: const EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.md,
+                  BrikSpace.lg, BrikSpace.sm),
+              child: _card(bt, col));
+            // Short screens (split screen, a phone on its side): everything
+            // scrolls, or there would be no room left for the items.
+            final pinned = box.maxHeight >= 600;
+            return Column(children: [
+              if (pinned) ...[stage, card],
+              Expanded(child: CustomScrollView(controller: _scroll, slivers: [
+                if (!pinned) ...[
+                  SliverToBoxAdapter(child: stage),
+                  SliverToBoxAdapter(child: card),
                 ],
-              ),
-            ),
-          ]),
-        );
-      },
-    );
-  }
-
-  Widget _header(BrikStaxColors bt) => const MarketTopBar('Edit avatar');
-
-  // Small floating sparkle/star/dot accents around the backdrop -- a full
-  // standing figure doesn't suit a strict circle crop (too much dead space
-  // at the shoulders, feet risk clipping), so instead of the reference's
-  // circular badge we borrow its playful decorative-flourish energy on a
-  // softened rounded-square backdrop.
-  static const _sparkles = [
-    (Icons.star_rounded, -.38, -.40, 14.0),
-    (Icons.auto_awesome, .40, -.34, 11.0),
-    (Icons.favorite_rounded, -.42, .30, 12.0),
-    (Icons.circle, .38, .38, 6.0),
-  ];
-
-  Widget _preview(BrikStaxColors bt, AvatarState avatarState) {
-    final palette = bgArt.bgPalettes[avatarState.backgroundId] ?? bgArt.bgPalettes['bg_cream']!;
-    return Container(
-    padding: const EdgeInsets.symmetric(vertical: 18),
-    decoration: BoxDecoration(
-      color: bt.cardBg,
-      border: Border(bottom: BorderSide(color: bt.cardBorder, width: BT.bw)),
-    ),
-    child: Center(
-      child: Container(
-        // 168 -> 210, +25% on explicit request. PixelAvatarWidget's size
-        // below scaled the same +25% to keep the same fill proportion.
-        width: 210, height: 210,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            colors: [palette.avatarBg, Color.lerp(palette.avatarBg, Colors.black, .25)!],
-            radius: .85,
-          ),
-          borderRadius: BorderRadius.circular(36),
-          border: Border.all(color: bt.cardBorder, width: BT.bw),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(alignment: Alignment.center, children: [
-          for (final s in _sparkles)
-            Align(
-              alignment: Alignment(s.$2, s.$3),
-              child: Icon(s.$1, size: s.$4, color: palette.accent.withOpacity(.55)),
-            ),
-          Align(
-            // This preview builds PixelAvatarWidget directly rather than
-            // through AvatarWidget, so it needs its own left-bias -- the
-            // Align added to AvatarWidget for the same "leave room for the
-            // item" reason doesn't reach this screen. Same -0.35 starting
-            // value as there, for consistency; tune independently if this
-            // 168x168 box needs a different bias.
-            alignment: const Alignment(-0.35, 0),
-            child: PixelAvatarWidget(
-              // Box was 168 tall (120 -> 132 rendered size across two
-              // earlier passes), now 210 -- size scaled the same +25%,
-              // 132 -> 165, to keep the same fill proportion. Left
-              // uncapped since nothing clipped in practice (ClipRect
-              // inside PixelAvatarWidget itself plus this Container's
-              // clipBehavior both still apply); revisit if a real render
-              // shows clipping at the top/bottom of the hat or feet.
-              size: 165,
-              state: PixelAvatarState(
-                headId: avatarState.headId,
-                hatId: avatarState.hatId,
-                torsoId: avatarState.torsoId,
-                legsId: avatarState.legsId,
-                itemId: avatarState.itemId,
-              ),
-            ),
-          ),
-        ]),
-      ),
-    ),
-  );
-  }
-
-  Widget _tabBar(BrikStaxColors bt) => Container(
-    color: bt.surface,
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: TabBar(
-      controller: _tabs,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      indicatorSize: TabBarIndicatorSize.tab,
-      indicator: BoxDecoration(
-        color: bt.primary.withOpacity(.18),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: bt.primary, width: BT.bw),
-      ),
-      dividerColor: Colors.transparent,
-      labelColor: bt.tx,
-      unselectedLabelColor: bt.txMuted,
-      labelStyle: BT.mono(size: 9),
-      unselectedLabelStyle: BT.mono(size: 9),
-      tabs: [
-        ..._tabDefs.map((t) => Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(t.$2, style: const TextStyle(fontSize: 14)),
-          const SizedBox(width: 5), Text(t.$3),
-        ]))),
-        Tab(child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Text('🏠', style: TextStyle(fontSize: 14)),
-          const SizedBox(width: 5),
-          Text('Den', style: BT.mono(size: 9, color: bt.txMuted)),
-        ])),
-      ],
-    ),
-  );
-
-  // Hat/Item are optional and get a leading "None" tile to clear them,
-  // ungated by lock state. Head/Torso/Legs must always have something
-  // equipped so they skip it. Everything else groups Unlocked/Locked then
-  // by rarity tier, same shape as _bgGrid/_bgTierSection below.
-  Widget _pixelGrid(BrikStaxColors bt, PixelSlot slot, AchievementService svc, AvatarState avatarState) {
-    final items = pixelCosmeticsForSlot(slot);
-    final equippedId = _equippedIdForSlot(avatarState, slot);
-    final optional = slot == PixelSlot.hat || slot == PixelSlot.item;
-    final unlockedIds = svc.state.unlockedIds;
-
-    final unlocked = items.where((c) => unlockedIds.contains(c.id)).toList();
-    final locked   = items.where((c) => !unlockedIds.contains(c.id)).toList();
-
-    const tierOrder = [
-      CosmeticRarity.common, CosmeticRarity.uncommon, CosmeticRarity.rare,
-      CosmeticRarity.epic, CosmeticRarity.legendary,
-    ];
-
-    return CustomScrollView(slivers: [
-      if (optional)
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: .74),
-            delegate: SliverChildListDelegate([
-              _NoneTile(equipped: equippedId == null, onTap: () => svc.unequipPixel(slot)),
-            ]),
-          ),
-        ),
-      if (unlocked.isNotEmpty) ...[
-        _statusHeader(bt, 'UNLOCKED'),
-        for (final tier in tierOrder) ..._pixelTierSection(bt, unlocked, tier, svc, equippedId),
-      ],
-      if (locked.isNotEmpty) ...[
-        _statusHeader(bt, 'LOCKED'),
-        for (final tier in tierOrder) ..._pixelTierSection(bt, locked, tier, svc, equippedId),
-      ],
-      const SliverToBoxAdapter(child: SizedBox(height: 20)),
-    ]);
-  }
-
-  List<Widget> _pixelTierSection(BrikStaxColors bt, List<PixelCosmetic> all, CosmeticRarity tier,
-      AchievementService svc, String? equippedId) {
-    final items = all.where((c) => c.rarity.asCosmeticRarity == tier).toList();
-    if (items.isEmpty) return [];
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-          child: Row(children: [
-            Container(width: 10, height: 10,
-                decoration: BoxDecoration(color: tier.color, shape: BoxShape.circle)),
-            const SizedBox(width: 8),
-            Text(tier.label.toUpperCase(), style: BT.display(size: 13, color: bt.tx)),
-          ]),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: .74),
-          delegate: SliverChildBuilderDelegate(
-            (_, i) {
-              final cosmetic = items[i];
-              return _PixelTile(
-                cosmetic: cosmetic,
-                unlocked: svc.state.unlockedIds.contains(cosmetic.id),
-                equipped: equippedId == cosmetic.id,
-                onTap: () => svc.equipPixel(cosmetic),
-              );
-            },
-            childCount: items.length,
-          ),
-        ),
-      ),
-    ];
-  }
-
-  // Bold divider between status groups -- still used by the background
-  // grid below, which does have real unlocked/locked groups.
-  Widget _statusHeader(BrikStaxColors bt, String label) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 18, 14, 0),
-      child: Row(children: [
-        Expanded(child: Divider(color: bt.cardBorder, height: 1)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(label, style: BT.mono(size: 10, color: bt.txMuted, weight: FontWeight.w700)),
-        ),
-        Expanded(child: Divider(color: bt.cardBorder, height: 1)),
+                ..._items(bt),
+                SliverToBoxAdapter(child: SizedBox(
+                    height: BrikSpace.xl + MediaQuery.paddingOf(context).bottom)),
+              ])),
+            ]);
+          }),
+        )),
       ]),
-    ),
-  );
-
-  // The Den tab embeds the exact same live scene as the full Brick Den
-  // screen (den_scene.dart's DenSceneContent) rather than the old flat
-  // background swatch grid -- background-picking itself moves into a
-  // bottom sheet (still the same _bgGrid content below) reached via the
-  // floating button, so switching backgrounds is still possible without
-  // making the primary tab content a picker grid instead of the actual Den.
-  Widget _denTab(BrikStaxColors bt, AchievementService svc, AvatarState avatarState) {
-    // _header above deliberately excludes bottom safe area (SafeArea
-    // (bottom: false, ...)) since it's a top header -- nothing downstream
-    // in the Column (preview/tabBar/TabBarView) re-adds it, so this
-    // button's own bottom:16 was measured from the raw Stack edge, not
-    // from above Android's on-screen nav bar. Add the real device inset
-    // (0 on gesture-nav devices/iOS, the 3-button nav bar's height on
-    // devices that still use one) on top of the visual 16px margin.
-    final navInset = MediaQuery.of(context).padding.bottom;
-    return Stack(children: [
-      const DenSceneContent(),
-      Positioned(
-        right: 16, bottom: 16 + navInset,
-        child: GestureDetector(
-          onTap: () => _openBackgroundPicker(context, bt, svc, avatarState),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: BT.c.primary,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: BT.c.hairline, width: BT.bw),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.wallpaper, color: BT.c.onPrimary, size: 16),
-              const SizedBox(width: 7),
-              Text('Change Background',
-                  style: BT.body(size: 12, color: BT.c.onPrimary, weight: FontWeight.w700)),
-            ]),
-          ),
-        ),
-      ),
-    ]);
-  }
-
-  void _openBackgroundPicker(BuildContext context, BrikStaxColors bt,
-      AchievementService svc, AvatarState avatarState) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: bt.cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        side: BorderSide(color: bt.cardBorder, width: BT.bw),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false, initialChildSize: .85,
-        minChildSize: .5, maxChildSize: .95,
-        builder: (_, scroll) => SafeArea(
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Row(children: [
-                Center(child: Container(width: 40, height: 4,
-                  decoration: BoxDecoration(color: bt.surface3,
-                      borderRadius: BorderRadius.circular(2)))),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Row(children: [
-                Text('Background', style: BT.display(size: 20, color: bt.tx)),
-              ]),
-            ),
-            Expanded(
-              child: ListenableBuilder(
-                listenable: AchievementService.instance,
-                builder: (_, __) => _bgGrid(
-                    bt, AchievementService.instance, AchievementService.instance.state),
-              ),
-            ),
-          ]),
-        ),
-      ),
     );
   }
 
-  // Background lives in background_cosmetics.dart -- unaffected by the
-  // pixel-art cutover. Still its own grid/tile because _BgTile's preview is
-  // a color swatch, not an Image.asset. allBackgroundCosmetics directly,
-  // not a slot filter -- CosmeticSlot only has the one value now.
-  Widget _bgGrid(BrikStaxColors bt, AchievementService svc, AvatarState avatarState) {
-    final items = allBackgroundCosmetics;
-    final equippedId = avatarState.backgroundId;
-    final unlockedIds = svc.state.unlockedIds;
-
-    final unlocked = items.where((c) => unlockedIds.contains(c.id)).toList();
-    final locked   = items.where((c) => !unlockedIds.contains(c.id)).toList();
-
-    const tierOrder = [
-      CosmeticRarity.common, CosmeticRarity.uncommon, CosmeticRarity.rare,
-      CosmeticRarity.epic, CosmeticRarity.legendary,
-    ];
-
-    return CustomScrollView(slivers: [
-      if (unlocked.isNotEmpty) ...[
-        _statusHeader(bt, 'UNLOCKED'),
-        for (final tier in tierOrder) ..._bgTierSection(bt, unlocked, tier, svc, equippedId),
-      ],
-      if (locked.isNotEmpty) ...[
-        _statusHeader(bt, 'LOCKED'),
-        for (final tier in tierOrder) ..._bgTierSection(bt, locked, tier, svc, equippedId),
-      ],
-      const SliverToBoxAdapter(child: SizedBox(height: 20)),
-    ]);
+  // ── The chosen item ───────────────────────────────────────────────────────
+  Widget _card(BrikStaxColors bt, CollectionProvider col) {
+    final e = _Entry._byId[_secret ?? _idIn(_look, _slot)];
+    final owned = e == null || _svc.state.unlockedIds.contains(e.id);
+    final hidden = _secret != null;
+    final missing = owned ? null
+        : sourceOfMissing(e.id, col, earned: _svc.state.earnedIds);
+    final from = missing?.text ?? (e == null ? null : sourceOfOwned(e.id));
+    final about = hidden ? 'Nobody will tell you what this one is.'
+        : e == null ? 'Tap one below to put it on.' : e.description;
+    final small = BrikType.ui(size: 13, color: bt.tx2, height: 1.4);
+    return Container(
+      width: double.infinity,
+      // Room for a progress bar, so the grid doesn't move between taps.
+      constraints: BoxConstraints(
+          minHeight: 48 + MediaQuery.textScalerOf(context).scale(62)),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: bt.inset(radius: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(
+              hidden ? '???' : e?.name ?? 'No ${_slot.label.toLowerCase()}',
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: BrikType.ui(size: 16, color: bt.tx,
+                  weight: FontWeight.w700))),
+          if (e != null) ...[
+            const SizedBox(width: BrikSpace.sm),
+            Container(width: 8, height: 8, decoration: BoxDecoration(
+                color: e.rarity.color, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text(e.rarity.label, style: BrikType.ui(size: 13, color: bt.tx2,
+                weight: FontWeight.w600)),
+          ],
+        ]),
+        if (about != null && about.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(about, style: small),
+        ],
+        if (from != null) ...[
+          const SizedBox(height: 7),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(from, style: BrikType.ui(size: 13,
+                color: bt.tx, weight: FontWeight.w600, height: 1.35))),
+            if (missing?.progress case final p?) ...[
+              const SizedBox(width: BrikSpace.md),
+              Text(p, style: BrikType.num(size: 13, color: bt.tx2)),
+            ],
+          ]),
+        ],
+        if (missing?.fraction case final f?) ...[
+          const SizedBox(height: 8),
+          RatioBar(f),
+        ],
+      ]),
+    );
   }
 
-  List<Widget> _bgTierSection(BrikStaxColors bt, List<BackgroundCosmetic> all, CosmeticRarity tier,
-      AchievementService svc, String? equippedId) {
-    final items = all.where((c) => c.rarity == tier).toList();
-    if (items.isEmpty) return [];
+  // ── Yours, then still to find ─────────────────────────────────────────────
+  List<Widget> _items(BrikStaxColors bt) {
+    final all = _Entry._bySlot[_slot]!;
+    final own = _svc.state.unlockedIds;
+    final yours = [for (final e in all) if (own.contains(e.id)) e];
+    final find = [for (final e in all) if (!own.contains(e.id)) e];
+    final worn = _idIn(_svc.state, _slot), shown = _idIn(_look, _slot);
+    final chosen = _secret ?? shown;
+
+    Widget grid(List<_Entry?> items) => SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: BrikSpace.lg),
+      sliver: SliverGrid(
+        gridDelegate: _slot == EditorSlot.room
+            ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 136, childAspectRatio: 1.45,
+                crossAxisSpacing: 8, mainAxisSpacing: 8)
+            : const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 76,
+                crossAxisSpacing: 8, mainAxisSpacing: 8),
+        delegate: SliverChildBuilderDelegate(childCount: items.length, (_, i) {
+          final e = items[i];
+          return _Tile(entry: e,
+              owned: e == null || own.contains(e.id),
+              chosen: chosen == e?.id,
+              worn: worn == e?.id && shown == worn,
+              onTap: () => _pick(e));
+        }),
+      ),
+    );
+    Widget title(String t, String count) => SliverToBoxAdapter(child: Padding(
+      padding: const EdgeInsets.fromLTRB(BrikSpace.lg, 10, BrikSpace.lg, 9),
+      child: Row(children: [
+        Expanded(child: Text(t, style: BrikType.ui(size: 15, color: bt.tx,
+            weight: FontWeight.w700))),
+        Text(count, style: BrikType.num(size: 14, color: bt.tx2)),
+      ]),
+    ));
     return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-          child: Row(children: [
-            Container(width: 10, height: 10,
-                decoration: BoxDecoration(color: tier.color, shape: BoxShape.circle)),
-            const SizedBox(width: 8),
-            Text(tier.label.toUpperCase(), style: BT.display(size: 13, color: bt.tx)),
-          ]),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: .74),
-          delegate: SliverChildBuilderDelegate(
-            (_, i) {
-              final cosmetic = items[i];
-              return _BgTile(
-                cosmetic: cosmetic,
-                unlocked: svc.state.unlockedIds.contains(cosmetic.id),
-                equipped: equippedId == cosmetic.id,
-                onTap: () => svc.equipBackground(cosmetic),
-              );
-            },
-            childCount: items.length,
-          ),
-        ),
-      ),
+      title('Yours', '${yours.length} of ${all.length}'),
+      grid([if (_slot.optional) null, ...yours]),
+      if (find.isNotEmpty) ...[
+        title('Still to find', '${find.length}'),
+        grid(find),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(BrikSpace.lg, 16, BrikSpace.lg, 0),
+          child: Text('Grey pieces come from trophies, bundles, events and '
+              'the daily reward. Tap one to try it on.',
+              textAlign: TextAlign.center,
+              style: BrikType.ui(size: 13, color: bt.tx2, height: 1.4)),
+        )),
+      ],
     ];
   }
 }
 
-// Same border/rarity-strip/lock treatment as _BgTile now that pixel items
-// can actually be locked -- see PixelItemTunerScreen's rarity data and
-// loot_service.dart's reward pool.
-class _PixelTile extends StatelessWidget {
-  final PixelCosmetic cosmetic;
-  final bool unlocked, equipped;
-  final VoidCallback onTap;
-  const _PixelTile({required this.cosmetic, required this.unlocked, required this.equipped, required this.onTap});
+// ── The avatar and its six slots ────────────────────────────────────────────
+class _Stage extends StatelessWidget {
+  final AvatarState look;
+  final EditorSlot slot;
+  final bool trying;
+  final ValueChanged<EditorSlot> onSlot;
+  const _Stage({required this.look, required this.slot, required this.trying,
+      required this.onSlot});
+
+  static const _tile = 62.0;
 
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
-    final rarity = cosmetic.rarity.color;
-    final badgeText = bt.onPrimary;
-    // A locked isSecret item hides its name/preview entirely (sparkle icon,
-    // "???") instead of the ordinary lock treatment -- an ordinary locked
-    // item still tells you what it is as something to work toward; a
-    // secret is meant to be a genuine surprise the first time it's
-    // granted. Has no effect once unlocked. Mirrors BackgroundCosmetic
-    // .isSecret's identical rule on _BgTile below.
-    final hideSecret = !unlocked && cosmetic.isSecret;
-    return GestureDetector(
-      onTap: unlocked ? onTap : null,
-      child: Container(
-        decoration: BoxDecoration(
-          color: bt.cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: equipped ? bt.primary : (unlocked ? rarity.withOpacity(.85) : bt.cardBorder),
-            width: equipped ? 2.5 : 2,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          Container(height: 5, color: unlocked ? rarity : bt.cardBorder),
-          Positioned.fill(
-            top: 5, bottom: 24,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: unlocked
-                  ? Image.asset(BaseAvatarFigure.thumbFor(cosmetic.id) ?? cosmetic.assetPath,
-                      fit: BoxFit.contain, filterQuality: FilterQuality.medium)
-                  : Column(mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                      Icon(hideSecret ? Icons.auto_awesome : Icons.lock_outline,
-                          color: bt.txMuted, size: 32),
-                      if (trophyPieceById[cosmetic.id] case final p?) ...[
-                        const SizedBox(height: 10),
-                        Text('${p.trophy}\n${p.goal}',
-                            textAlign: TextAlign.center,
-                            style: BT.body(size: 12, color: bt.tx2)),
-                      ] else if (cosmetic.isQuestExclusive) ...[
-                        const SizedBox(height: 10),
-                        Text('From special events',
-                            textAlign: TextAlign.center,
-                            style: BT.body(size: 12, color: bt.tx2)),
-                      ],
-                    ]),
-            ),
-          ),
-          Positioned(
-            bottom: 6, left: 10, right: 10,
-            child: Text(hideSecret ? '???'
-                : BaseAvatarFigure.nameFor(cosmetic.id) ?? cosmetic.name,
-                style: BT.body(size: 12, color: unlocked ? bt.tx : bt.txMuted),
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          if (equipped)
-            Positioned(
-              top: 8, right: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(color: bt.primary, borderRadius: BorderRadius.circular(5)),
-                child: Text('EQUIPPED', style: BT.mono(size: 6, color: badgeText, weight: FontWeight.w700)),
-              ),
-            ),
+    final label = MediaQuery.textScalerOf(context).scale(12) * 1.35 + 5;
+    final inRoom = slot == EditorSlot.room;
+    final room = inRoom ? bg_art.denImageAsset(look.backgroundId) : null;
+
+    Widget side(List<EditorSlot> slots) => Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [for (final s in slots) _slotTile(bt, s, label, inRoom)]);
+
+    return Container(
+      height: 3 * (_tile + label) + 32,
+      width: double.infinity,
+      clipBehavior: Clip.hardEdge,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: bt.hairline)),
+        gradient: inRoom ? null : RadialGradient(radius: .75, colors: [
+          Color.lerp(bt.surfaceElevated, bt.isDark ? const Color(0xFF5B7FAE)
+              : Colors.white, bt.isDark ? .28 : .5)!,
+          bt.surface,
         ]),
+      ),
+      child: Stack(alignment: Alignment.center, children: [
+        if (room != null) Positioned.fill(child: _roomArt(room)),
+        ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(BrikSpace.lg, 8, BrikSpace.lg, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            side(const [EditorSlot.hat, EditorSlot.top, EditorSlot.legs]),
+            Expanded(child: _avatar(bt, inRoom)),
+            side(const [EditorSlot.head, EditorSlot.item, EditorSlot.room]),
+          ]),
+        ),
+      )]),
+    );
+  }
+
+  Widget _avatar(BrikStaxColors bt, bool inRoom) {
+    // The floor item takes width from the avatar, so it only joins when it's
+    // the thing being chosen (or the whole room is).
+    final withItem = inRoom || slot == EditorSlot.item ||
+        (pixelCosmeticsById[look.itemId]?.isAura ?? false);
+    return Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none,
+        children: [
+      if (!inRoom)
+        Positioned(bottom: 2, child: Container(
+          width: 170, height: 34,
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.elliptical(85, 17)),
+            gradient: LinearGradient(begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [bt.surfaceElevated, bt.surface]),
+            border: Border.all(color: bt.hairline),
+          ),
+        )),
+      Positioned.fill(left: 6, right: 6, bottom: 16, child: FittedBox(
+        alignment: Alignment.bottomCenter,
+        child: PixelAvatarWidget(
+          size: 240,
+          state: PixelAvatarState(headId: look.headId, hatId: look.hatId,
+              torsoId: look.torsoId, legsId: look.legsId,
+              itemId: withItem ? look.itemId : null),
+        ),
+      )),
+      if (trying)
+        Positioned(bottom: 0, child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: bt.primary,
+              borderRadius: BorderRadius.circular(BrikRadius.badge)),
+          child: Text('Trying on', style: BrikType.ui(size: 12,
+              color: bt.onPrimary, weight: FontWeight.w700)),
+        )),
+    ]);
+  }
+
+  Widget _slotTile(BrikStaxColors bt, EditorSlot s, double label, bool onArt) {
+    final on = s == slot, e = _Entry._byId[_idIn(look, s)];
+    return Semantics(
+      button: true, selected: on, label: '${s.label}: ${e?.name ?? 'none'}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSlot(s),
+        child: SizedBox(width: _tile, height: _tile + label, child: Column(
+          children: [
+            SizedBox.square(dimension: _tile, child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: on ? bt.primary : bt.hairline,
+                    width: on ? 2.5 : 1),
+              ),
+              child: _Art(e, radius: 14),
+            )),
+            const Spacer(),
+            // Over a room picture the label needs its own backing.
+            Container(
+              padding: onArt ? const EdgeInsets.symmetric(horizontal: 6) : null,
+              decoration: onArt ? BoxDecoration(
+                  color: bt.surface.withValues(alpha: .85),
+                  borderRadius: BorderRadius.circular(6)) : null,
+              child: Text(s.label, maxLines: 1, style: BrikType.ui(size: 12,
+                  color: on && bt.isDark ? bt.primary : on ? bt.tx : bt.tx2,
+                  weight: on ? FontWeight.w700 : FontWeight.w600)),
+            ),
+          ],
+        )),
       ),
     );
   }
 }
 
-// Clears the hat/item slot -- these are the only two optional slots, so
-// this tile only ever shows up on those two grids.
-class _NoneTile extends StatelessWidget {
-  final bool equipped;
+// ── One item in the grid ────────────────────────────────────────────────────
+class _Tile extends StatelessWidget {
+  final _Entry? entry; // null = wear nothing here
+  final bool owned, chosen, worn;
   final VoidCallback onTap;
-  const _NoneTile({required this.equipped, required this.onTap});
+  const _Tile({required this.entry, required this.owned, required this.chosen,
+      required this.worn, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final bt = context.bt;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: bt.cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: equipped ? bt.primary : bt.cardBorder, width: equipped ? 2.5 : 2),
-        ),
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.block, color: bt.txMuted, size: 28),
-            const SizedBox(height: 6),
-            Text('None', style: BT.body(size: 12, color: bt.tx2)),
+    final bt = context.bt, e = entry;
+    final secret = !owned && e!.secret;
+    // A missing item shows its colors only while it's being tried on.
+    final grey = !owned && !chosen;
+    return Semantics(
+      button: true, selected: chosen,
+      label: e == null ? 'None' : secret ? 'Secret item, not found yet'
+          : owned ? e.name : '${e.name}, not found yet',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BrikRadius.control),
+            border: Border.all(
+                color: chosen ? bt.primary : grey || e == null ? bt.hairline
+                    : Color.lerp(bt.hairline, e.rarity.color, .4)!,
+                width: chosen ? 2.5 : 1),
+          ),
+          child: Stack(fit: StackFit.expand, children: [
+            if (secret)
+              Center(child: Icon(Icons.auto_awesome, color: bt.tx3, size: 24))
+            else
+              _Art(e, grey: grey),
+            if (worn)
+              Positioned(top: 5, right: 5, child: Container(
+                width: 18, height: 18,
+                decoration: BoxDecoration(color: bt.primary,
+                    shape: BoxShape.circle),
+                child: Icon(Icons.check_rounded, size: 14, color: bt.onPrimary),
+              )),
+            if (!owned && !secret)
+              Positioned(bottom: 4, right: 4,
+                  child: Icon(Icons.lock_rounded, size: 14, color: bt.tx2)),
           ]),
         ),
       ),
@@ -558,91 +487,48 @@ class _NoneTile extends StatelessWidget {
   }
 }
 
-// Preview tile for the Background grid -- same border/equipped treatment as
-// _PixelTile. Shows the real generated Den photo (assets/avatar/dens/<id>
-// .png) via bgArt.denImageAsset() when one exists (48 of 52 ids do), falling
-// back to the procedural wall/floor gradient swatch only for the 4 that
-// don't (bg_workbench, bg_snowfield, bg_maproom, bg_shadowrealm as of this
-// writing -- see backgrounds_art.dart). This tile used to always render the
-// procedural swatch regardless of real art existing, which is why every
-// background in the picker read as a flat color block even for ids with a
-// real photo.
-class _BgTile extends StatelessWidget {
-  final BackgroundCosmetic cosmetic;
-  final bool unlocked, equipped;
-  final VoidCallback onTap;
-  const _BgTile({required this.cosmetic, required this.unlocked, required this.equipped, required this.onTap});
+/// A room picture. The files are 1264 wide, so small copies pass a
+/// [cacheWidth].
+Widget _roomArt(String asset, {int? cacheWidth}) =>
+    Image.asset(asset, fit: BoxFit.cover, cacheWidth: cacheWidth);
+
+/// An item's picture on its rarity glow; [grey] = its outline only.
+class _Art extends StatelessWidget {
+  final _Entry? e;
+  final bool grey;
+  final double radius;
+  const _Art(this.e, {this.grey = false, this.radius = BrikRadius.control});
 
   @override
   Widget build(BuildContext context) {
-    final bt = context.bt;
-    final rarity = cosmetic.rarity.color;
-    final palette = bgArt.bgPalettes[cosmetic.id];
-    final imageAsset = bgArt.denImageAsset(cosmetic.id);
-    final badgeText = bt.onPrimary;
-    return GestureDetector(
-      onTap: unlocked ? onTap : null,
-      child: Container(
+    final bt = context.bt, e = this.e, asset = e?.asset;
+    Widget? art;
+    if (e == null) {
+      art = Center(child: Text('None', style: BrikType.ui(size: 12,
+          color: bt.tx2, weight: FontWeight.w600)));
+    } else if (e.room) {
+      art = _roomArt(asset!, cacheWidth: 400);
+      if (grey) {
+        art = Opacity(opacity: .3, child: ColorFiltered(
+            colorFilter: const ColorFilter.mode(
+                Colors.grey, BlendMode.saturation), child: art));
+      }
+    } else {
+      art = Padding(padding: const EdgeInsets.all(8), child: Image.asset(asset!,
+          fit: BoxFit.contain, filterQuality: FilterQuality.medium,
+          color: grey ? bt.tx3.withValues(alpha: .38) : null,
+          colorBlendMode: grey ? BlendMode.srcIn : null));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: bt.cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: equipped ? bt.primary : (unlocked ? rarity.withOpacity(.85) : bt.cardBorder),
-            width: equipped ? 2.5 : 2,
-          ),
+          gradient: grey || e == null ? null : RadialGradient(radius: .75,
+              colors: [Color.lerp(bt.surfaceElevated, e.rarity.color, .22)!,
+                bt.cardBg]),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          Container(height: 5, color: unlocked ? rarity : bt.cardBorder),
-          Positioned.fill(
-            top: 5,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 24),
-              child: !unlocked
-                  ? Icon(Icons.lock_outline, color: bt.txMuted, size: 32)
-                  : imageAsset != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(imageAsset,
-                              fit: BoxFit.cover, filterQuality: FilterQuality.medium),
-                        )
-                      : (palette == null
-                          ? const SizedBox.shrink()
-                          : Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                                  colors: [palette.denWall, palette.avatarBg],
-                                ),
-                                border: Border.all(color: palette.accent.withOpacity(.6), width: 1.5),
-                              ),
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: FractionallySizedBox(
-                                  heightFactor: .3, widthFactor: 1,
-                                  child: Container(color: palette.denFloor),
-                                ),
-                              ),
-                            )),
-            ),
-          ),
-          Positioned(
-            bottom: 6, left: 10, right: 10,
-            child: Text(BaseAvatarFigure.nameFor(cosmetic.id) ?? cosmetic.name,
-                style: BT.body(size: 12, color: unlocked ? bt.tx : bt.txMuted),
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          if (equipped)
-            Positioned(
-              top: 8, right: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(color: bt.primary, borderRadius: BorderRadius.circular(5)),
-                child: Text('EQUIPPED', style: BT.mono(size: 6, color: badgeText, weight: FontWeight.w700)),
-              ),
-            ),
-        ]),
+        child: SizedBox.expand(child: art),
       ),
     );
   }

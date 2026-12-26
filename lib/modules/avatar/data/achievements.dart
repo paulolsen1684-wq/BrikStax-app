@@ -245,7 +245,7 @@ class AllAchievements {
       description: 'Unlocked the full gold set.',
       emoji: '✨',
       cosmeticId: 'px_hat_icetrooper', // bonus for completing the gold set (torso + legs)
-      condition: 'Unlock the Ice Base Trooper torso and legs',
+      condition: 'Unlock the Frostguard Parka and Trousers',
     ),
   ];
 

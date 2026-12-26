@@ -136,6 +136,10 @@ class PixelCosmetic {
   /// otherwise its slot's usual position.
   int get effectiveZ => zOrder ?? slot.defaultZ;
 
+  /// An item worn as a big glow behind the whole avatar (Energy and Lightning
+  /// Charm), not something standing on the floor beside it.
+  bool get isAura => slot == PixelSlot.item && effectiveZ < 0;
+
   PixelCosmetic copyWith({
     double? offsetX, double? offsetY, double? scale,
     List<String>? frames,
@@ -154,22 +158,22 @@ class PixelCosmetic {
 }
 
 const List<PixelCosmetic> allPixelCosmetics = [
-  PixelCosmetic(id: 'px_head_01', name: 'Head 01', slot: PixelSlot.head, assetPath: 'assets/avatar_pixel/heads/head_01.png',
+  PixelCosmetic(id: 'px_head_01', name: 'Head 01', description: "Ready to build.", slot: PixelSlot.head, assetPath: 'assets/avatar_pixel/heads/head_01.png',
     offsetX: 0.00, offsetY: 0.00, scale: 0.980,
   ),
-  PixelCosmetic(id: 'px_head_02', name: 'Head 02', slot: PixelSlot.head, assetPath: 'assets/avatar_pixel/heads/head_02.png'),
+  PixelCosmetic(id: 'px_head_02', name: 'Head 02', description: "Fresh cut. Same steady hands.", slot: PixelSlot.head, assetPath: 'assets/avatar_pixel/heads/head_02.png'),
 
-  PixelCosmetic(id: 'px_hat_bucket',  name: 'Bucket Hat',    slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_01_bucket.png', offsetX: -0.29, offsetY: -2.47, scale: 0.849),
-  PixelCosmetic(id: 'px_hat_safari',  name: 'Safari Hat',    slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_02_safari.png',
+  PixelCosmetic(id: 'px_hat_bucket',  name: 'Bucket Hat', description: "Shade on every side.",    slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_01_bucket.png', offsetX: -0.29, offsetY: -2.47, scale: 0.849),
+  PixelCosmetic(id: 'px_hat_safari',  name: 'Safari Hat', description: "For expeditions to the back of the closet.",    slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_02_safari.png',
     offsetX: 0.00, offsetY: 0.00, scale: 0.900,
   ),
-  PixelCosmetic(id: 'px_hat_redcap',  name: 'Red Cap',       slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_03_redcap.png',
+  PixelCosmetic(id: 'px_hat_redcap',  name: 'Red Cap', description: "Goes with everything, especially red bricks.",       slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_03_redcap.png',
     offsetX: -1.25, offsetY: 0.00, scale: 0.800,
   ),
-  PixelCosmetic(id: 'px_hat_hardhat', name: 'Hard Hat',      slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_04_hardhat.png',
+  PixelCosmetic(id: 'px_hat_hardhat', name: 'Hard Hat', description: "Protects against falling bricks.",      slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_04_hardhat.png',
     offsetX: 0.00, offsetY: 1.00, scale: 0.900,
   ),
-  PixelCosmetic(id: 'px_hat_beanie',  name: 'Beanie',        slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_05_beanie.png'),
+  PixelCosmetic(id: 'px_hat_beanie',  name: 'Beanie', description: "Warm ears build better.",        slot: PixelSlot.hat, assetPath: 'assets/avatar_pixel/hats/hat_05_beanie.png'),
 
   // Wave 1-3 additions below (~75 images added at once; Wave 4's names went
   // entirely unused -- those images were never actually generated, only
@@ -252,17 +256,17 @@ const List<PixelCosmetic> allPixelCosmetics = [
     offsetX: -0.25, offsetY: 4.75, scale: 1.160,
   ),
 
-  PixelCosmetic(id: 'px_torso_yellowjacket', name: 'Yellow Jacket',  slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_01_yellowjacket.png',
+  PixelCosmetic(id: 'px_torso_yellowjacket', name: 'Yellow Jacket', description: "Bright enough to find in a pile of parts.",  slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_01_yellowjacket.png',
     offsetX: -0.28, offsetY: 0.44, scale: 1.000,
   ),
-  PixelCosmetic(id: 'px_torso_plaid',        name: 'Plaid Flannel',  slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_02_plaid.png'),
-  PixelCosmetic(id: 'px_torso_graysweater',  name: 'Gray Sweater',   slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_03_graysweater.png',
+  PixelCosmetic(id: 'px_torso_plaid',        name: 'Plaid Flannel', description: "Weekend building uniform.",  slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_02_plaid.png'),
+  PixelCosmetic(id: 'px_torso_graysweater',  name: 'Gray Sweater', description: "Where every collector starts.",   slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_03_graysweater.png',
     offsetX: -0.28, offsetY: -0.19, scale: 1.000,
   ),
-  PixelCosmetic(id: 'px_torso_overalls',     name: 'Green Overalls', slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_04_overalls.png',
+  PixelCosmetic(id: 'px_torso_overalls',     name: 'Green Overalls', description: "Deep pockets for loose pieces.", slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_04_overalls.png',
     offsetX: -0.23, offsetY: 2.39, scale: 1.000,
   ),
-  PixelCosmetic(id: 'px_torso_redvest',      name: 'Red Vest',       slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_05_redvest.png',
+  PixelCosmetic(id: 'px_torso_redvest',      name: 'Red Vest', description: "Dressed up, sleeves optional.",       slot: PixelSlot.torso, assetPath: 'assets/avatar_pixel/torsos/torso_05_redvest.png',
     offsetX: -0.17, offsetY: 2.39, scale: 1.000,
   ),
 
@@ -326,16 +330,16 @@ const List<PixelCosmetic> allPixelCosmetics = [
     offsetX: 1.97, offsetY: 3.01, scale: 1.140,
   ),
 
-  PixelCosmetic(id: 'px_legs_bluejeans',  name: 'Blue Jeans',      slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_01_bluejeans.png',
+  PixelCosmetic(id: 'px_legs_bluejeans',  name: 'Blue Jeans', description: "Kneels on bricks without flinching.",      slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_01_bluejeans.png',
     offsetX: 0.00, offsetY: 3.96, scale: 1.000,
   ),
-  PixelCosmetic(id: 'px_legs_redpants',   name: 'Red Pants',       slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_02_redpants.png',
+  PixelCosmetic(id: 'px_legs_redpants',   name: 'Red Pants', description: "Impossible to lose in a crowd.",       slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_02_redpants.png',
     offsetX: 0.00, offsetY: 4.83, scale: 1.000,
   ),
-  PixelCosmetic(id: 'px_legs_graysweats', name: 'Gray Sweatpants', slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_03_graysweats.png',
+  PixelCosmetic(id: 'px_legs_graysweats', name: 'Gray Sweatpants', description: "Made for long build nights.", slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_03_graysweats.png',
     offsetX: -0.11, offsetY: 4.77, scale: 1.000,
   ),
-  PixelCosmetic(id: 'px_legs_greenshorts',name: 'Green Shorts',    slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_04_greenshorts.png',
+  PixelCosmetic(id: 'px_legs_greenshorts',name: 'Green Shorts', description: "Brave. There are bricks on the floor.",    slot: PixelSlot.legs, assetPath: 'assets/avatar_pixel/legs/legs_04_greenshorts.png',
     offsetX: -0.28, offsetY: 3.77, scale: 1.000,
   ),
 
@@ -400,16 +404,16 @@ const List<PixelCosmetic> allPixelCosmetics = [
     offsetX: -1.07, offsetY: 3.27, scale: 1.000,
   ),
 
-  PixelCosmetic(id: 'px_item_trophy',     name: 'Trophy',       slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_01_trophy.png',
+  PixelCosmetic(id: 'px_item_trophy',     name: 'Trophy', description: "First place in something, probably.",       slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_01_trophy.png',
     offsetX: -3.17, offsetY: -10.93, scale: 1.280,
   ),
-  PixelCosmetic(id: 'px_item_brickstack', name: 'Brick Stack',  slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_02_brickstack.png',
+  PixelCosmetic(id: 'px_item_brickstack', name: 'Brick Stack', description: "The start of a very good day.",  slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_02_brickstack.png',
     offsetX: -5.49, offsetY: -12.31, scale: 1.392,
   ),
-  PixelCosmetic(id: 'px_item_wateringcan',name: 'Watering Can', slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_03_wateringcan.png',
+  PixelCosmetic(id: 'px_item_wateringcan',name: 'Watering Can', description: "The bricks don't need it. The plants do.", slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_03_wateringcan.png',
     offsetX: -11.29, offsetY: -12.28, scale: 1.419,
   ),
-  PixelCosmetic(id: 'px_item_toolbox',    name: 'Toolbox',      slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_04_toolbox.png',
+  PixelCosmetic(id: 'px_item_toolbox',    name: 'Toolbox', description: "Mostly brick separators.",      slot: PixelSlot.item, assetPath: 'assets/avatar_pixel/items/item_04_toolbox.png',
     offsetX: -7.01, offsetY: -10.58, scale: 1.246,
   ),
 
@@ -546,7 +550,7 @@ const List<PixelCosmetic> allPixelCosmetics = [
   // real render to check against. Art dropped in assets/weeklyquests/ and
   // moved here 2026-09-02.
   PixelCosmetic(
-    id: 'px_item_quest_pokball', name: 'Poké Ball Charm', slot: PixelSlot.item,
+    id: 'px_item_quest_pokball', name: 'Poké Ball Charm', description: "Something inside just moved.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_pokball.png',
     // Repositioned onto the chest (large negative offsets) to read as a worn
@@ -557,25 +561,25 @@ const List<PixelCosmetic> allPixelCosmetics = [
     offsetX: -41.48, offsetY: -15.52, scale: 1.300, zOrder: 5,
   ),
   PixelCosmetic(
-    id: 'px_item_quest_energy', name: 'Energy Charm', slot: PixelSlot.item,
+    id: 'px_item_quest_energy', name: 'Energy Charm', description: "Hums quietly when you hold it.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_energy.png',
-    offsetX: -48.03, offsetY: -140.47, scale: 8.000, zOrder: -1,
+    offsetX: -49.20, offsetY: -157.00, scale: 8.600, zOrder: -1,
   ),
   PixelCosmetic(
-    id: 'px_item_quest_jackolantern', name: "Jack-o'-Lantern Charm", slot: PixelSlot.item,
+    id: 'px_item_quest_jackolantern', name: "Jack-o'-Lantern Charm", description: "Grins all year round.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_jackolantern.png',
     offsetX: -10.35, offsetY: -44.59, scale: 4.000,
   ),
   PixelCosmetic(
-    id: 'px_item_quest_pokebolt', name: 'Lightning Charm', slot: PixelSlot.item,
+    id: 'px_item_quest_pokebolt', name: 'Lightning Charm', description: "Handle with rubber gloves.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_pokebolt.png',
-    offsetX: -45.72, offsetY: -120.26, scale: 6.000, zOrder: -5,
+    offsetX: -48.00, offsetY: -147.40, scale: 8.100, zOrder: -5,
   ),
   PixelCosmetic(
-    id: 'px_item_quest_bags', name: 'Shopping Spree Bags', slot: PixelSlot.item,
+    id: 'px_item_quest_bags', name: 'Shopping Spree Bags', description: "It was all on sale. Honest.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_bags.png',
     // Same fix as the Poké Ball Charm above: repositioned onto the body but
@@ -583,25 +587,25 @@ const List<PixelCosmetic> allPixelCosmetics = [
     offsetX: -57.38, offsetY: -10.59, scale: 1.840, zOrder: 5,
   ),
   PixelCosmetic(
-    id: 'px_item_quest_pot', name: 'Potted Sprout', slot: PixelSlot.item,
+    id: 'px_item_quest_pot', name: 'Potted Sprout', description: "Small now. Give it time.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_pot.png',
     offsetX: -7.73, offsetY: -51.02, scale: 4.420,
   ),
   PixelCosmetic(
-    id: 'px_item_quest_pineapple', name: 'Pineapple House Charm', slot: PixelSlot.item,
+    id: 'px_item_quest_pineapple', name: 'Pineapple House Charm', description: "Surprisingly roomy.", slot: PixelSlot.item,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/items/item_quest_pineapple.png',
     offsetX: -8.67, offsetY: -59.70, scale: 4.600,
   ),
   PixelCosmetic(
-    id: 'px_torso_quest_cloak', name: "Traveler's Cloak", slot: PixelSlot.torso,
+    id: 'px_torso_quest_cloak', name: "Traveler's Cloak", description: "Every trip starts with a good cloak.", slot: PixelSlot.torso,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/torsos/torso_quest_cloak.png',
     offsetX: -0.12, offsetY: -10.94, scale: 2.640, zOrder: 5,
   ),
   PixelCosmetic(
-    id: 'px_torso_quest_brickcon', name: 'BrickCon Badge Tee', slot: PixelSlot.torso,
+    id: 'px_torso_quest_brickcon', name: 'BrickCon Badge Tee', description: "Proof that you were there.", slot: PixelSlot.torso,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/torsos/torso_quest_brickcon.png',
     // zOrder:0 (tied with legs' default) accidentally reversed the
@@ -616,13 +620,13 @@ const List<PixelCosmetic> allPixelCosmetics = [
   // (if either) actually gets used in a live quest is a scheduling call
   // made in quest-admin.html, not here.
   PixelCosmetic(
-    id: 'px_torso_quest_genconshirt', name: 'BrikStax Con Tee', slot: PixelSlot.torso,
+    id: 'px_torso_quest_genconshirt', name: 'BrikStax Con Tee', description: "Worn on the show floor, all weekend.", slot: PixelSlot.torso,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/torsos/torso_quest_genconshirt.png',
     offsetX: 0.19, offsetY: 3.95, scale: 1.220,
   ),
   PixelCosmetic(
-    id: 'px_torso_quest_genconshirt_alt', name: 'BrikStax Con Tee (Brick Logo)', slot: PixelSlot.torso,
+    id: 'px_torso_quest_genconshirt_alt', name: 'BrikStax Con Tee (Brick Logo)', description: "The logo, front and center.", slot: PixelSlot.torso,
     rarity: PixelRarity.epic, isQuestExclusive: true,
     assetPath: 'assets/avatar_pixel/torsos/torso_quest_genconshirt_alt.png',
     offsetX: 0.00, offsetY: 3.00, scale: 1.180,
@@ -678,6 +682,21 @@ const List<PixelCosmetic> allPixelCosmetics = [
     rarity: PixelRarity.legendary, isQuestExclusive: true,
     description: "Do not open indoors.",
     assetPath: 'assets/avatar_base/thumb_item_stormjar.png',
+  ),
+
+  // Holiday log-in event prizes (2026-12-22), from tools/avatar_base/holiday.js.
+  // Kept out of the random pools with isQuestExclusive.
+  PixelCosmetic(
+    id: 'px_item_snowglobe', name: 'Snow Globe', slot: PixelSlot.item,
+    rarity: PixelRarity.legendary, isQuestExclusive: true,
+    description: "Give it a shake. Gently.",
+    assetPath: 'assets/avatar_base/thumb_item_snowglobe.png',
+  ),
+  PixelCosmetic(
+    id: 'px_item_fireworks', name: 'New Year Fireworks', slot: PixelSlot.item,
+    rarity: PixelRarity.legendary, isQuestExclusive: true,
+    description: "Light the fuse and step back.",
+    assetPath: 'assets/avatar_base/thumb_item_fireworks.png',
   ),
 ];
 

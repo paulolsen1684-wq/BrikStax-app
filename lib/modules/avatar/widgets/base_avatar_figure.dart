@@ -108,6 +108,8 @@ class BaseAvatarFigure extends StatelessWidget {
     'px_torso_storm': 'torso_storm',
     'px_legs_storm': 'legs_storm',
     'px_item_stormjar': 'item_stormjar',
+    'px_item_snowglobe': 'item_snowglobe',
+    'px_item_fireworks': 'item_fireworks',
   };
 
   // Canvas row above which the head is hidden, so hair can't poke out
@@ -141,6 +143,7 @@ class BaseAvatarFigure extends StatelessWidget {
     'item_rocket': 56, 'item_starfighter': 40,
     'hat_neon': 32, 'torso_neon': 32, 'legs_neon': 32, 'item_arcade': 32,
     'hat_storm': 32, 'torso_storm': 32, 'legs_storm': 32, 'item_stormjar': 32,
+    'item_snowglobe': 16, 'item_fireworks': 16,
   };
 
   /// Ground items' own canvas, in the same pixels as the figure.
@@ -150,6 +153,8 @@ class BaseAvatarFigure extends StatelessWidget {
     'item_starfighter': Size(70, 76),
     'item_arcade': Size(58, 106),
     'item_stormjar': Size(50, 66),
+    'item_snowglobe': Size(50, 54),
+    'item_fireworks': Size(60, 150),
   };
 
   final bool animated;
@@ -166,8 +171,13 @@ class BaseAvatarFigure extends StatelessWidget {
   }
 
   /// Wardrobe picture for a redrawn item; null = use the catalog's own.
-  static String? thumbFor(String id) => _art[id] != null
-      ? '$_dir/thumb_${_art[id]}.png' : null;
+  static String? thumbFor(String id) {
+    // The event items keep their old art, but its wide empty margins make a
+    // tiny icon, so they have cropped ones.
+    final name = _art[id] ?? (id.startsWith('px_item_quest_')
+        ? id.replaceFirst('px_', '') : null);
+    return name == null ? null : '$_dir/thumb_$name.png';
+  }
 
   /// New name for an item whose redraw is a different design; null = use the
   /// catalog's. Same id, so anyone who unlocked the old one keeps it.

@@ -26,6 +26,7 @@
 import 'package:flutter/material.dart';
 import '../models/avatar_state.dart';
 import '../data/backgrounds_art.dart' as bgArt;
+import '../data/pixel_cosmetics.dart' show pixelCosmeticsById;
 import 'pixel_avatar_widget.dart';
 
 class AvatarWidget extends StatelessWidget {
@@ -74,7 +75,9 @@ class AvatarWidget extends StatelessWidget {
           hatId: state.hatId,
           torsoId: state.torsoId,
           legsId: state.legsId,
-          itemId: showGroundAccessory ? state.itemId : null,
+          itemId: showGroundAccessory ||
+                  (pixelCosmeticsById[state.itemId]?.isAura ?? false)
+              ? state.itemId : null,
         ),
       ),
     );
