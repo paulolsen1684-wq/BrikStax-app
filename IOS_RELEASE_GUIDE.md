@@ -1,10 +1,10 @@
 # iOS Release Guide
 
-Step-by-step for building, archiving, and submitting a BrikStax release on the Mac. Written for v2.5.0+12, but the process itself is the same every release — just swap in the new version's details each time.
+Step-by-step for building, archiving, and submitting a BrikStax release on the Mac. Written for v2.5.1+13, but the process itself is the same every release — just swap in the new version's details each time.
 
 ## This release
 
-- **Version:** 2.5.0+12 (`pubspec.yaml`) — bumped from 2.4.1+11 (already submitted/approved, so a same-or-lower marketing version would be rejected). Minor version bump rather than a patch: this release carries the Market redesign of the whole app, the redrawn avatar, share cards, reward screens and log-in events.
+- **Version:** 2.5.1+13 (`pubspec.yaml`), up from 2.5.0+12, which went to App Review on 2026-12-21. Carries the new Den, the new avatar editor, the holiday items and the pop-up fixes. The iOS minimum is now 15, so the Mac's `ios/Podfile` needs `platform :ios, '15.0'`.
 - **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) Everything for this release is already in `main`.
 - **What's New copy:** see the bottom of this doc — already written, just paste it in.
 
@@ -69,7 +69,7 @@ Opening `Runner.xcodeproj` directly instead of the `.xcworkspace` is the single 
 
 In Xcode, select the **Runner** target → **General** tab:
 
-- [ ] **Version** shows `2.5.0` and **Build** shows `12` (or whatever this release's numbers are — Flutter should sync these from `pubspec.yaml` automatically, but confirm rather than assume, especially after a `flutter clean`).
+- [ ] **Version** shows `2.5.1` and **Build** shows `13` (or whatever this release's numbers are — Flutter should sync these from `pubspec.yaml` automatically, but confirm rather than assume, especially after a `flutter clean`).
 - [ ] **Bundle Identifier** is `com.brikstax.brikstax` — should already be set correctly (it's what's checked into the project file), but confirm it matches the app record you're targeting in App Store Connect.
 
 Then **Signing & Capabilities** tab:
@@ -106,7 +106,7 @@ This release has a lot of surface area — push notification infrastructure (eve
 
 In App Store Connect → your app → **App Store** tab:
 
-- [ ] Create a new version if one doesn't already exist for 2.5.0 (**+ Version or Platform**).
+- [ ] Create a new version if one doesn't already exist for 2.5.1 (**+ Version or Platform**).
 - [ ] Under **Build**, select the build you just uploaded (it'll appear here once processing finishes — not before).
 - [ ] Paste the **What's New in This Version** text — see below.
 - [ ] **Screenshots: DO need updating for this release** (unlike the previous 2.4.1 release note here) — the Market redesign visibly changes every screen's chrome, so the existing App Store screenshots no longer represent the app. Finished images are in `docs/brand/store/app_store/` and the listing text in `docs/brand/store/LISTING.md`. They were captured on Android with the status bar cropped off, so compare them with the iPhone build first.
@@ -120,14 +120,13 @@ That's it — from here it's Apple's review queue (historically anywhere from a 
 ## What's New in This Version (paste into App Store Connect)
 
 ```
-What's New in BrikStax 2.5.0:
+What's New in BrikStax 2.5.1:
 
-• A completely new look: clearer numbers, faster navigation, and one clean design on every theme
-• Every avatar item redrawn, plus two animated outfits to earn from Den trophies
-• New share cards for your sets, collection and Den
-• New reward screens, and log-in events with exclusive items
-• Profit shown everywhere, counting every copy you own
-• General polish and bug fixes
+• Your Den has been redesigned: a bigger room, your next trophy at a glance, and your best sets on display
+• New avatar editor: see every item, which ones you're missing and how to earn them
+• Four rooms redrawn
+• Holiday items: watch for log-in events
+• Pop-ups no longer cut off on short screens
 ```
 
 (Matches `ANDROID_RELEASE_NOTES.md` — keep both in sync when either changes.)

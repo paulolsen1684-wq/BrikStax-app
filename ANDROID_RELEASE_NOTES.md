@@ -2,7 +2,19 @@
 
 Paste-ready text for Play Console's **App content → Store presence → Main store listing → Release notes** field (per-release, under **Production → Create new release**). Play Store enforces a 500-character limit per language — the block below is well under that.
 
-## v2.5.0+12 (current)
+## v2.5.1+13 (current)
+
+```
+• Your Den has been redesigned: a bigger room, your next trophy at a glance, and your best sets on display
+• New avatar editor: see every item, which ones you're missing and how to earn them
+• Four rooms redrawn
+• Holiday items: watch for log-in events
+• Pop-ups no longer cut off on short screens
+```
+
+---
+
+## v2.5.0+12
 
 ```
 • A completely new look: clearer numbers, faster navigation, and one clean design on every theme
