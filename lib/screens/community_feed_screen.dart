@@ -112,12 +112,28 @@ class _CommunityFeedBody extends StatefulWidget {
 class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
   final _svc = CommunityService.instance;
 
+  bool _showing = false;
+
+  // The tab stays mounted once opened, so load on every visit rather than in
+  // initState: otherwise a newly approved post only shows after a restart.
   @override
-  void initState() {
-    super.initState();
-    _svc.fetchFeed(userId: DeviceIdentity.instance.id);
-    _claimRewards();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Off while another tab is open.
+    final showing = TickerMode.valuesOf(context).enabled;
+    if (showing == _showing) return;
+    _showing = showing;
+    if (!showing) return;
+    // fetchFeed notifies its listeners at once, which can't happen mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _refresh();
+      _claimRewards();
+    });
   }
+
+  // Always with the user id, or every heart comes back as not liked.
+  Future<void> _refresh() => _svc.fetchFeed(userId: DeviceIdentity.instance.id);
 
   // Pull any Brik rewards accrued from likes on this user's own posts since
   // the last time the Community tab was opened, credit the local wallet,
@@ -195,13 +211,13 @@ class _CommunityFeedBodyState extends State<_CommunityFeedBody> {
                 );
               }
               if (_svc.error != null && _svc.feed.isEmpty) {
-                return _ErrorState(bt: bt, onRetry: () => _svc.fetchFeed());
+                return _ErrorState(bt: bt, onRetry: _refresh);
               }
               if (_svc.feed.isEmpty) {
                 return _EmptyState(bt: bt);
               }
               return RefreshIndicator(
-                onRefresh: () => _svc.fetchFeed(),
+                onRefresh: _refresh,
                 color: BT.c.primary,
                 child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(0, 12, 0, 90),
