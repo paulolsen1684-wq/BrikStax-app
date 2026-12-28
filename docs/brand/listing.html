@@ -7,13 +7,13 @@
 .fig img{position:absolute;left:0;top:0;width:96px;height:182px;image-rendering:pixelated}.fig{width:96px;height:182px;transform-origin:0 0}
 </style><body></body>
 <script>
-// listing.html#kind=index  kinds: play (1080x1920), ios (1206x2622), ios69 (1320x2868), pad (2064x2752), banner
+// listing.html#kind=index  kinds: play (1080x1920), ios (1206x2622), ios69 (1320x2868), ios65 (1284x2778), pad (2064x2752), banner
 const B=[[0,0,132,9,9],[140,0,90,34,9],[0,69,88,9,9],[164,69,88,9,9],[0,138,96,9,9],[104,138,128,9,9],[0,207,88,9,9],[180,207,88,9,9],[0,276,150,9,9],[158,276,94,9,34]];
 const mark=(h)=>`<svg width="${h*268/338}" height="${h}" viewBox="0 0 268 338">${B.map(([x,y,w,a,b],i)=>`<path fill="${i===7?'#2ECC71':'#F5B942'}" d="M${x+9} ${y}H${x+w-a}a${a} ${a} 0 0 1 ${a} ${a}V${y+62-b}a${b} ${b} 0 0 1 ${-b} ${b}H${x+9}a9 9 0 0 1 -9 -9V${y+9}a9 9 0 0 1 9 -9Z"/>`).join('')}</svg>`;
 // screenshot, caption, light page?, screenshot rows to stop at (0 = bleed off the page)
 const PH=[['dash','See what your collection is worth'],['set','What you paid against what it sells for'],['inventory','Every set you own, sealed or opened'],['share','Share your biggest gainers'],['den','Build a Den that shows it off'],['avatar','Dress your avatar in outfits you earn'],['light','Dark, light, and seven more looks',1]];
 const PAD=[['pad_dash','See what your collection is worth',0,2180],['pad_inventory','Every set you own, sealed or opened'],['pad_den','Build a Den that shows it off'],['pad_share','Share your biggest gainers']];
-const SIZE={play:[1080,1920],ios:[1206,2622],ios69:[1320,2868],pad:[2064,2752]};
+const SIZE={play:[1080,1920],ios:[1206,2622],ios69:[1320,2868],ios65:[1284,2778],pad:[2064,2752]};
 function panel(kind,i){const [W,H]=SIZE[kind],pad=kind==='pad',[f,t,light,stop]=(pad?PAD:PH)[i];
  const m=Math.round(W*.067),fs=Math.round(pad?W*.062:W*.083),top=Math.round(pad?H*.2:H*(kind==='play'?.2:.185)),sw=pad?2064:1080,w=W-2*m,k=w/sw,cut=pad?130:130;
  const h=stop?Math.round((stop-cut)*k):H-top+60;

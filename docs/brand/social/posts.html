@@ -1,0 +1,77 @@
+<!doctype html><meta charset="utf-8"><title>BrikStax Instagram posts</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=block" rel="stylesheet">
+<style>body{margin:0;background:#0F141A;font-family:Inter}canvas{display:block}</style><body></body>
+<script>
+// Don't use the bg_cream, bg_attic, bg_snowfield or bg_coffeenook rooms here: they
+// carry LEGO-style labels or garbled text. Instagram posts, drawn on a canvas from the app's own art. Made by build.js:
+// stills are 1080x1350, reels 1080x1920 at 30 fps (H.264, no sound).
+const ROOT='../../../assets/', C={ink:'#0F141A',panel:'#18202A',line:'#2B3747',text:'#F2F5F9',mute:'#9FB0C5',gold:'#F5B942',green:'#2ECC71'};
+const cache={}; const load=(p)=>cache[p]??=new Promise((ok,no)=>{const i=new Image();i.onload=()=>{cache[p].img=i;ok(i)};i.onerror=()=>no(p);i.src=p});
+const pic=(p)=>cache[p].img;
+const FR={hat_chrome:16,torso_chrome:16,legs_chrome:16,item_chrometrophy:16,item_rocket:56,hat_neon:32,torso_neon:32,legs_neon:32,item_arcade:32,hat_storm:32,torso_storm:32,legs_storm:32,item_stormjar:32,item_fireworks:16,item_snowglobe:16};
+const CAP={hat_tricorn:43,hat_wizard:47,hat_hardhat:47,hat_chef:47,hat_pith:47,hat_chrome:47,hat_captain:46,hat_beanie:45};
+const art=(n,t)=>ROOT+'avatar_base/'+n+(FR[n]?'_f'+String(Math.floor(t*1000/110)%FR[n]).padStart(2,'0'):'')+'.png';
+const needArt=(n)=>FR[n]?Array.from({length:FR[n]},(_,i)=>load(ROOT+`avatar_base/${n}_f${String(i).padStart(2,'0')}.png`)):[load(art(n,0))];
+const room=(n)=>ROOT+'avatar/dens/bg_'+n+'.png';
+// who: [legs, torso, head, hat?]  (cx, foot) = middle of the feet
+function person(g,who,cx,foot,s,t){g.imageSmoothingEnabled=false;const x=Math.round(cx-48*s),y=Math.round(foot-180*s);
+ g.fillStyle='#0005';g.beginPath();g.ellipse(cx,foot-1*s,34*s,4*s,0,0,7);g.fill();
+ who.forEach((n,i)=>{if(!n)return;const cap=i===2?CAP[who[3]]||0:0,im=pic(art(n,t));g.drawImage(im,0,cap,96,182-cap,x,y+cap*s,96*s,(182-cap)*s)});g.imageSmoothingEnabled=true}
+function item(g,n,cx,foot,s,t){const im=pic(art(n,t));g.imageSmoothingEnabled=false;g.drawImage(im,Math.round(cx-im.width*s/2),Math.round(foot-im.height*s),im.width*s,im.height*s);g.imageSmoothingEnabled=true}
+function drawRoom(g,n,h,left,W=1080){const im=pic(room(n)),k=Math.max(h/(im.height*.92),W/(im.width*(.98-left)));g.imageSmoothingQuality='high';g.save();g.beginPath();g.rect(0,0,W,h);g.clip();g.drawImage(im,-left*im.width*k,-im.height*.02*k,im.width*k,im.height*k);g.restore()}
+const B=[[0,0,132,9,9],[140,0,90,34,9],[0,69,88,9,9],[164,69,88,9,9],[0,138,96,9,9],[104,138,128,9,9],[0,207,88,9,9],[180,207,88,9,9],[0,276,150,9,9],[158,276,94,9,34]];
+function mark(g,x,y,h,word=true){g.save();g.translate(x,y);g.scale(h/338,h/338);B.forEach(([a,b,w,tr,br],i)=>{g.fillStyle=i===7?C.green:C.gold;g.beginPath();g.roundRect(a,b,w,62,[9,tr,br,9]);g.fill()});g.restore();if(word)text(g,'BrikStax',x+h*1.02,y+h*.8,h*.86,800,C.text)}
+function text(g,s,x,y,size,w=800,col=C.text,align='left'){g.font=`${w} ${size}px Inter`;g.letterSpacing=(w>=700?-.034:-.01)*size+'px';g.fillStyle=col;g.textAlign=align;g.fillText(s,x,y)}
+const lines=(g,a,x,y,size,lh=1.08,...r)=>a.forEach((s,i)=>text(g,s,x,y+i*size*lh,size,...r));
+const grad=(g,y0,y1,a,b)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,a);q.addColorStop(1,b);return q};
+const ease=(x)=>{x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3)};
+
+const W={storm:['legs_storm','torso_storm','head_01','hat_storm'],neon:['legs_neon','torso_neon','head_02','hat_neon'],chrome:['legs_chrome','torso_chrome','head_01','hat_chrome'],diver:['legs_harbor','torso_harbor','head_01','hat_diver'],wizard:['legs_wizard','torso_wizard','head_02','hat_wizard'],pirate:['legs_striped','torso_pirate','head_01','hat_tricorn'],frost:['legs_frost','torso_frost','head_01','hat_frost'],knight:['legs_greaves','torso_knight','head_01'],chef:['legs_baker','torso_baker','head_01','hat_chef'],worker:['legs_worker','torso_worker','head_02','hat_hardhat'],jungle:['legs_jungle','torso_jungle','head_01','hat_pith'],space:['legs_space','torso_chrome','head_02','hat_space'],keeper:['legs_slacks','torso_keeper','head_02','hat_captain'],plain:['legs_jeans','torso_plaid','head_01'],cosy:['legs_denim','torso_campfire','head_02','hat_beanie']};
+const dressed=(...k)=>k.flatMap(n=>W[n].filter(Boolean).flatMap(needArt));
+
+function screen(g,src,title,H=1350){g.fillStyle=grad(g,0,H,'#263346','#121922');g.fillRect(0,0,1080,H);lines(g,title,72,152,86);
+ const im=pic('../shots/'+src+'.png'),w=860,k=w/im.width,x=110,y=330,cut=130;g.save();g.shadowColor='#000a';g.shadowBlur=70;g.shadowOffsetY=24;g.fillStyle=C.ink;g.beginPath();g.roundRect(x,y,w,1400,44);g.fill();g.restore();
+ g.save();g.beginPath();g.roundRect(x,y,w,1400,44);g.clip();g.drawImage(im,0,cut,im.width,im.height-cut,x,y,w,(im.height-cut)*k);g.restore();g.strokeStyle='#3A4B61';g.lineWidth=3;g.beginPath();g.roundRect(x,y,w,1400,44);g.stroke()}
+const slide=(src,title)=>({w:1080,h:1350,need:()=>[load('../shots/'+src+'.png')],draw:(g)=>screen(g,src,title)});
+
+// One outfit put on piece by piece, each with the goal that earns it.
+function build(g,t,{room:r,left,name,trophy,base,pieces,floor}){drawRoom(g,r,1240,left);
+ const step=1.15,start=.7,on=(i)=>(t-start-i*step),who=[...base];pieces.forEach(([slot,n],i)=>{if(on(i)>=0)who[slot]=n});
+ const latest=pieces.findLastIndex((_,i)=>on(i)>=0),since=latest<0?9:on(latest);
+ if(on(3)>=0)item(g,floor[0],800,1150,5,t);
+ const hop=since<.3&&latest<3?Math.sin(since/.3*Math.PI)*26:0;person(g,who,390,1150-hop,5,t);
+ if(since<.28){g.fillStyle=`rgba(255,255,255,${.4*(1-since/.28)})`;g.fillRect(0,0,1080,1240)}
+ g.fillStyle=C.ink;g.beginPath();g.roundRect(0,1200,1080,800,[56,56,0,0]);g.fill();
+ text(g,name,72,1310,84);text(g,trophy,72,1366,36,500,C.mute);
+ pieces.concat([[0,floor[0],floor[1],floor[2]]]).forEach(([,n,label,goal],i)=>{const e=ease(on(i)/.35),x=72+i*240,y=1412;g.globalAlpha=.25+.75*e;g.fillStyle=e>0?C.panel:'#131A22';g.beginPath();g.roundRect(x,y,216,240,28);g.fill();g.strokeStyle=e>0?C.gold:C.line;g.lineWidth=3;g.stroke();
+  const im=pic(ROOT+'avatar_base/thumb_'+n+'.png'),k=Math.min(150/im.width,116/im.height);g.imageSmoothingEnabled=k<1;g.imageSmoothingQuality='high';g.globalAlpha=e>0?1:.25;g.drawImage(im,x+108-im.width*k/2,y+76-im.height*k/2,im.width*k,im.height*k);g.imageSmoothingEnabled=true;
+  text(g,label,x+108,y+176,29,700,C.text,'center');text(g,goal,x+108,y+212,24,500,C.gold,'center');g.globalAlpha=1})}
+const NEON={room:'shadowrealm',left:.1,name:'Neon Arcade',trophy:'Animated set. Earned, never bought.',base:['legs_jeans','torso_plaid','head_02'],pieces:[[0,'legs_neon','Runners','5 sealed sets'],[1,'torso_neon','Jacket','10 sealed sets'],[3,'hat_neon','Visor','25 sealed sets']],floor:['item_arcade','Arcade','200% ROI set']};
+const STORM={room:'pier',left:.22,name:'Storm Keeper',trophy:'Animated set. Earned, never bought.',base:['legs_denim','torso_campfire','head_01'],pieces:[[0,'legs_storm','Boots','10 sets'],[1,'torso_storm','Coat','50 sets'],[3,'hat_storm','Cloud','250 sets']],floor:['item_stormjar','Jar','$10K value']};
+const buildNeed=(s)=>[load(room(s.room)),...s.base.flatMap(needArt),...s.pieces.flatMap(p=>[...needArt(p[1]),load(ROOT+'avatar_base/thumb_'+p[1]+'.png')]),...needArt(s.floor[0]),load(ROOT+'avatar_base/thumb_'+s.floor[0]+'.png')];
+function endCard(g,t,a,b){g.fillStyle=grad(g,0,1920,'#263346','#121922');g.fillRect(0,0,1080,1920);const e=ease(t/.4);g.globalAlpha=e;mark(g,300,640+(1-e)*40,96);lines(g,a,540,880,84,1.1,800,C.text,'center');text(g,b,540,880+a.length*92+10,40,500,C.mute,'center');g.globalAlpha=1}
+
+const TOUR=[['garage','worker'],['castlehall','knight'],['reef','diver'],['glaciercave','frost'],['wizardsstudy','wizard'],['spacestation','space'],['track','chrome'],['jadejungle','jungle'],['pier','pirate'],['observatory','keeper']];
+const ROOMNAME={garage:'Garage',castlehall:'Castle Hall',reef:'Reef',glaciercave:'Glacier Cave',wizardsstudy:"Wizard's Study",spacestation:'Space Station',track:'Track',jadejungle:'Jade Jungle',pier:'Pier',observatory:'Observatory'};
+
+const WALL=window.WALL_ITEMS||[];
+const POSTS={
+ launch_1:{w:1080,h:1350,need:()=>[load(room('novaskies')),...dressed('storm','neon','chrome','diver','wizard')],draw(g,t=.55){drawRoom(g,'novaskies',1350,.21);g.fillStyle=grad(g,0,620,'#0A1330F0','#0A133000');g.fillRect(0,0,1080,620);mark(g,72,72,64);lines(g,['A whole','new look.'],72,268,132);text(g,'BrikStax 2.5, out now on iPhone',72,484,42,600,C.gold);
+   person(g,W.wizard,345,1200,4,t);person(g,W.chrome,735,1200,4,t);person(g,W.diver,150,1270,4,t);person(g,W.storm,540,1270,4,t);person(g,W.neon,930,1270,4,t)}},
+ launch_2:slide('dash',['See what your','collection is worth']),
+ launch_3:slide('set',['What you paid','vs. what it sells for']),
+ launch_4:slide('share',['Share the gains,','not the dollars']),
+ launch_5:slide('light',['Dark, light, and','seven more looks']),
+ wardrobe:{w:1080,h:1350,need:()=>[...WALL.map(n=>load(ROOT+'avatar_base/thumb_'+n+'.png')),...dressed('pirate')],draw(g){g.fillStyle=C.ink;g.fillRect(0,0,1080,1350);text(g,WALL.length+' pieces. All redrawn.',54,142,92);text(g,'Every hat, top and pair of pants in BrikStax',56,206,38,500,C.mute);
+   const X=54,Y=244,S=108;let i=0;for(let r=0;r<10;r++)for(let c=0;c<9;c++){if(c>=4&&c<6&&r>=3&&r<7)continue;const n=WALL[i++];if(!n)continue;const x=X+c*S,y=Y+r*S;g.fillStyle=(r+c)%2?'#18202A':'#1D2733';g.beginPath();g.roundRect(x+4,y+4,S-8,S-8,16);g.fill();const im=pic(ROOT+'avatar_base/thumb_'+n+'.png'),k=Math.min(82/im.width,82/im.height),q=k>=1?Math.floor(k*2)/2:k;g.imageSmoothingEnabled=k<1;g.drawImage(im,x+S/2-im.width*q/2,y+S/2-im.height*q/2,im.width*q,im.height*q)}
+   g.imageSmoothingEnabled=true;const x=X+4*S,y=Y+3*S;g.fillStyle=C.gold;g.beginPath();g.roundRect(x+4,y+4,2*S-8,4*S-8,22);g.fill();person(g,W.pirate,x+S,y+4*S-26,2,0)}},
+ trophy_sets:{w:1080,h:1920,secs:14.5,cover:5.6,need:()=>[...buildNeed(NEON),...buildNeed(STORM)],draw(g,t){t<6?build(g,t,NEON):t<12?build(g,t-6,STORM):endCard(g,t-12,['Which one are','you wearing first?'],'BrikStax, out now on iPhone')}},
+ rooms:{w:1080,h:1920,secs:10.5,cover:2.2,need:()=>[...TOUR.map(r=>load(room(r[0]))),...dressed(...TOUR.map(r=>r[1]))],draw(g,t){const D=.85;if(t>=TOUR.length*D)return endCard(g,t-TOUR.length*D,['52 rooms.','Which is yours?'],'BrikStax for iPhone');const i=Math.floor(t/D),[r,w]=TOUR[i],s=t-i*D;drawRoom(g,r,1240,.24);const hop=s<.25?Math.sin(s/.25*Math.PI)*22:0;person(g,W[w],400,1150-hop,5,t);if(s<.12){g.fillStyle=`rgba(255,255,255,${.35*(1-s/.12)})`;g.fillRect(0,0,1080,1240)}
+   g.fillStyle=C.ink;g.beginPath();g.roundRect(0,1200,1080,800,[56,56,0,0]);g.fill();text(g,ROOMNAME[r],72,1330,96);text(g,'Unlock 52 rooms for your Den',72,1396,40,500,C.mute);TOUR.forEach((_,j)=>{g.fillStyle=j<=i?C.gold:C.line;g.beginPath();g.roundRect(72+j*94,1450,82,10,5);g.fill()})}},
+ new_year:{w:1080,h:1920,secs:8.8,cover:1.0,need:()=>[load(room('observatory')),...dressed('cosy'),...needArt('item_fireworks')],draw(g,t){drawRoom(g,'observatory',1240,.05);g.fillStyle='#060A1866';g.fillRect(0,0,1080,1240);
+   const p=(t%1.76)/1.76;if(p>.42&&p<.75){const q=g.createRadialGradient(800,520,10,800,520,620);q.addColorStop(0,`rgba(255,214,120,${.34*(1-(p-.42)/.33)})`);q.addColorStop(1,'rgba(255,214,120,0)');g.fillStyle=q;g.fillRect(0,0,1080,1240)}
+   person(g,W.cosy,350,1150,5,t);item(g,'item_fireworks',800,1150,6,t);
+   g.fillStyle=C.ink;g.beginPath();g.roundRect(0,1200,1080,800,[56,56,0,0]);g.fill();text(g,'Happy New Year',72,1330,104);lines(g,['Open BrikStax from Dec 31 to Jan 10','and these fireworks are yours to keep.'],72,1404,44,1.34,500,C.text)}},
+};
+async function show(name,t){const p=POSTS[name],c=document.createElement('canvas');c.width=p.w;c.height=p.h;document.body.replaceChildren(c);await Promise.all([...p.need(),...[500,600,700,800].map(w=>document.fonts.load(`${w} 40px Inter`))]);p.draw(c.getContext('2d',{willReadFrequently:false}),t);return c}
+</script>

@@ -23,7 +23,8 @@ you are the one who answers Apple, so change them if they are wrong.
 - iPhone 6.9" display: the 7 files in `app_store/iphone_6.9/`, in order 1-7.
 - iPad 13" display: the 4 files in `app_store/ipad_13/`.
 - Compare them with the iPhone build first: they were taken on Android.
-- Apple scales these down for smaller devices, so the 6.3" set is spare.
+- Checked 2026-12-27 (2.5.1): the page asks for the 6.3" set as "medium display", and has a
+  separate "Face ID (large display)" set that takes `iphone_6.5/`. Update both, plus iPad.
 
 ## 2. App Information (left menu)
 
