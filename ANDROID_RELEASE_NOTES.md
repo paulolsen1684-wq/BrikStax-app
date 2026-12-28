@@ -2,7 +2,16 @@
 
 Paste-ready text for Play Console's **App content → Store presence → Main store listing → Release notes** field (per-release, under **Production → Create new release**). Play Store enforces a 500-character limit per language — the block below is well under that.
 
-## v2.5.1+13 (current)
+## v2.5.2+14 (current)
+
+```
+• Adding a photo to a Community post no longer freezes the app
+• Fixed an error when turning on the Daily Five reminder with notifications off
+```
+
+---
+
+## v2.5.1+13
 
 ```
 • Your Den has been redesigned: a bigger room, your next trophy at a glance, and your best sets on display
