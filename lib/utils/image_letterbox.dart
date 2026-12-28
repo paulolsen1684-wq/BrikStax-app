@@ -20,6 +20,8 @@
 // for a too-wide one) with a solid background color -- nothing from the
 // original photo is ever cut off, unlike a crop.
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 import 'package:flutter/material.dart' show Color;
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
@@ -32,6 +34,8 @@ class ImageLetterbox {
   /// filled with [bg]. Returns a new temp file, or null on decode failure
   /// (caller should fall back to the original file rather than blocking
   /// the user).
+  ///
+  /// The result carries no metadata (EXIF, GPS): it is drawn on a new canvas.
   static Future<File?> pad(
     File source, {
     double aspect = 4 / 5,
@@ -39,35 +43,12 @@ class ImageLetterbox {
   }) async {
     try {
       final bytes = await source.readAsBytes();
-      final decoded = img.decodeImage(bytes);
-      if (decoded == null) return null;
-
-      final srcAspect = decoded.width / decoded.height;
-
-      int canvasW, canvasH;
-      if (srcAspect > aspect) {
-        // Source is relatively wider than the target -- keep its width,
-        // pad top/bottom.
-        canvasW = decoded.width;
-        canvasH = (canvasW / aspect).round();
-      } else {
-        // Source is relatively taller/narrower than the target (the
-        // reported case: a tall portrait photo into a 4:3 box) -- keep
-        // its height, pad left/right.
-        canvasH = decoded.height;
-        canvasW = (canvasH * aspect).round();
-      }
-
-      final canvas = img.Image(width: canvasW, height: canvasH);
-      img.fill(canvas,
-          color: img.ColorRgb8(
-            (bg.r * 255).round(),
-            (bg.g * 255).round(),
-            (bg.b * 255).round(),
-          ));
-      img.compositeImage(canvas, decoded, center: true);
-
-      final outBytes = img.encodeJpg(canvas, quality: 88);
+      final r = (bg.r * 255).round(), g = (bg.g * 255).round(),
+          b = (bg.b * 255).round();
+      // Takes seconds on older phones. On the main isolate that froze the app
+      // (Sentry FLUTTER-1R, iPhone 11 Pro Max).
+      final outBytes = await Isolate.run(() => _pad(bytes, aspect, r, g, b));
+      if (outBytes == null) return null;
 
       final tempDir = await getTemporaryDirectory();
       final outPath = path.join(
@@ -80,5 +61,32 @@ class ImageLetterbox {
     } catch (_) {
       return null;
     }
+  }
+
+  static Uint8List? _pad(Uint8List bytes, double aspect, int r, int g, int b) {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+
+    final srcAspect = decoded.width / decoded.height;
+
+    int canvasW, canvasH;
+    if (srcAspect > aspect) {
+      // Source is relatively wider than the target -- keep its width,
+      // pad top/bottom.
+      canvasW = decoded.width;
+      canvasH = (canvasW / aspect).round();
+    } else {
+      // Source is relatively taller/narrower than the target (the
+      // reported case: a tall portrait photo into a 4:3 box) -- keep
+      // its height, pad left/right.
+      canvasH = decoded.height;
+      canvasW = (canvasH * aspect).round();
+    }
+
+    final canvas = img.Image(width: canvasW, height: canvasH);
+    img.fill(canvas, color: img.ColorRgb8(r, g, b));
+    img.compositeImage(canvas, decoded, center: true);
+
+    return img.encodeJpg(canvas, quality: 88);
   }
 }

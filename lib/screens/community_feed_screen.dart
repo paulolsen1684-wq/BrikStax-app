@@ -544,16 +544,15 @@ class _UploadSheetState extends State<_UploadSheet> {
     // file), but nothing from the original photo is ever cut off. Ratio
     // changed 2026-08-22 from the original 4:3 for a proper Instagram-style
     // portrait feed.
-    final padded = await ImageLetterbox.pad(File(picked.path), aspect: 4 / 5);
-    final imageFile = padded ?? File(picked.path);
-
-    // Strip EXIF/GPS metadata before this photo ever gets attached to an
-    // upload. Re-encodes the file from scratch so no location data,
-    // device info, or other metadata survives — see ImagePrivacy for why
-    // this approach is more reliable than assuming some other step already
-    // did it.
-    final cleaned = await ImagePrivacy.stripMetadata(imageFile);
-    setState(() => _image = cleaned ?? imageFile);
+    //
+    // No EXIF/GPS data may reach an upload. Padding draws the photo on a new
+    // canvas, which drops it all; if padding fails, strip it separately.
+    final original = File(picked.path);
+    final ready = await ImageLetterbox.pad(original, aspect: 4 / 5) ??
+        await ImagePrivacy.stripMetadata(original) ??
+        original;
+    if (!mounted) return;
+    setState(() => _image = ready);
   }
 
 

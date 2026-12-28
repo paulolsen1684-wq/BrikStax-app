@@ -101,6 +101,21 @@ class LocalNotificationService extends ChangeNotifier {
     return androidGranted ?? iosGranted ?? true;
   }
 
+  /// Whether the phone lets us show notifications right now. iOS throws when
+  /// asked to schedule one without it, and it can be taken away at any time.
+  Future<bool> _allowed() async {
+    final ios = await _plugin
+        .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>()
+        ?.checkPermissions();
+    if (ios != null) return ios.isEnabled;
+    return await _plugin
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>()
+            ?.areNotificationsEnabled() ??
+        true;
+  }
+
   /// Call once at startup (after DailyFiveService.init()) to restore a
   /// previous opt-in choice without re-prompting for permission.
   Future<void> restoreOptedIn() async {
@@ -113,12 +128,12 @@ class LocalNotificationService extends ChangeNotifier {
   /// Flips the Settings toggle. Turning on requests the OS permission (a
   /// no-op prompt on iOS since that already happened during init(); a real
   /// prompt on Android 13+) and immediately syncs; turning off cancels
-  /// whatever's pending and clears the opt-in.
+  /// whatever's pending and clears the opt-in. If the user declines the OS
+  /// permission, the toggle stays off.
   Future<void> setOptedIn(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     if (value) {
-      await requestPermission();
-      _optedIn = true;
+      _optedIn = await requestPermission();
       await syncDailyFiveReminder();
     } else {
       _optedIn = false;
@@ -137,6 +152,8 @@ class LocalNotificationService extends ChangeNotifier {
   Future<void> syncDailyFiveReminder() async {
     if (!_optedIn) return;
     if (!_initialized) await init();
+    // Before markReminderNeeded() below: no reminder, no follow-through bonus.
+    if (!await _allowed()) return;
     final daily5 = DailyFiveService.instance;
     await daily5.ensureToday();
 

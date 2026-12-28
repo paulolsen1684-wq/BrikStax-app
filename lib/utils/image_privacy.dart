@@ -8,6 +8,8 @@
 // whatever a cropping library happens to do internally, and it can't miss
 // an EXIF field some other approach might overlook.
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -22,13 +24,9 @@ class ImagePrivacy {
   static Future<File?> stripMetadata(File source) async {
     try {
       final bytes = await source.readAsBytes();
-      final decoded = img.decodeImage(bytes);
-      if (decoded == null) return null;
-
-      // Re-encoding via the image package's own encoder produces a fresh
-      // JPEG with no EXIF/IPTC/XMP segments — none are written back
-      // because we never passed the original metadata into the encoder.
-      final cleanBytes = img.encodeJpg(decoded, quality: 88);
+      // Off the main isolate: decoding a photo there freezes the app.
+      final cleanBytes = await Isolate.run(() => _reencode(bytes));
+      if (cleanBytes == null) return null;
 
       final tempDir = await getTemporaryDirectory();
       final ext = path.extension(source.path).isEmpty
@@ -45,5 +43,13 @@ class ImagePrivacy {
     } catch (_) {
       return null;
     }
+  }
+
+  static Uint8List? _reencode(Uint8List bytes) {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+    // The encoder writes back whatever EXIF the image still holds.
+    decoded.exif = img.ExifData();
+    return img.encodeJpg(decoded, quality: 88);
   }
 }
