@@ -50,4 +50,12 @@ environment = "production"
 [vars]
 ALERT_EMAIL = "paul.olsen1684@gmail.com"
 LEGO_SECTION_ID = "blt85598c8f26f2ddbd"
-NTFY_TOPIC = "brikstax-lego-457c61ee44fe"
+
+# Alerts waiting for the home server to ring the phone (GET /alerts, secret ALERTS_KEY). 2026-12-28
+[[durable_objects.bindings]]
+name = "ALERT_QUEUE"
+class_name = "AlertQueue"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AlertQueue"]

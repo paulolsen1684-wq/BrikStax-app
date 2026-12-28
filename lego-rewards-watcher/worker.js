@@ -1,3 +1,4 @@
+import { DurableObject } from "cloudflare:workers";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -89,6 +90,9 @@ var worker_default = {
     }
     if (url.pathname === "/status" && request.method === "GET") {
       return handleStatus(env);
+    }
+    if (url.pathname === "/alerts") {
+      return handleAlerts(request, env, url);
     }
     if (url.pathname === "/trigger" && request.method === "POST") {
       return handleTrigger(request, env);
@@ -326,7 +330,7 @@ async function runCheck(env) {
     if (!brikstaxResult.ok) {
       await postDiscord(env, `⚠️ BrikStax push failed to send: ${brikstaxResult.reason ?? JSON.stringify(brikstaxResult.body)}`);
     }
-    await publishNtfy(env, title, compactChangesBody(notifyWorthy), clickUrl);
+    await queueAlarm(env, title, compactChangesBody(notifyWorthy), clickUrl);
   }
   const expiringItems = isBaseline ? [] : getExpiringItems(current, previous);
   if (expiringItems.length) {
@@ -343,7 +347,7 @@ async function runCheck(env) {
     if (!brikstaxResult.ok) {
       await postDiscord(env, `⚠️ Expiring items BrikStax push failed: ${brikstaxResult.reason ?? JSON.stringify(brikstaxResult.body)}`);
     }
-    await publishNtfy(env, expiringTitle, compactExpiringBody(expiringItems), expiringClickUrl);
+    await queueAlarm(env, expiringTitle, compactExpiringBody(expiringItems), expiringClickUrl);
   }
   for (const item of expiringItems) {
     current[item.id].wasExpirationAlerted = true;
@@ -387,26 +391,55 @@ function changeLabel(c) {
   return "\u{1F504} Changed";
 }
 __name(changeLabel, "changeLabel");
-// 2026-11-20 (Paul: "ignore my phone being quiet"): every alert also goes
-// to the NTFY_TOPIC topic (the var existed but nothing published to it).
-// cliffserver's labbrief/lego_alarm.py follows the topic and re-sends each
-// one through Home Assistant's alarm_stream channel, which rings even on
-// silent -- a Worker can't reach HA on the home LAN itself. Failures post
-// to Discord like the other channels.
-async function publishNtfy(env, title, message, clickUrl) {
-  if (!env.NTFY_TOPIC) return;
-  try {
-    const res = await fetch("https://ntfy.sh/", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topic: env.NTFY_TOPIC, title, message, priority: 5, ...(clickUrl ? { click: clickUrl } : {}) })
-    });
-    if (!res.ok) await postDiscord(env, `⚠️ ntfy alert failed: HTTP ${res.status}`);
-  } catch (e) {
-    await postDiscord(env, `⚠️ ntfy alert failed: ${e.message}`);
+// Alerts that must ring Paul's phone even on silent (2026-11-20). A Worker
+// can't reach Home Assistant on the home LAN, so cliffserver's
+// labbrief/lego_alarm.py polls GET /alerts every 15 s and rings the phone.
+// Until 2026-12-28 this went through a public ntfy.sh topic; now the alerts
+// wait here, readable only with ALERTS_KEY. A Durable Object rather than KV:
+// KV reads can lag a write by a minute, too slow for a drop.
+var ALERT_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
+export class AlertQueue extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, click TEXT, test INTEGER NOT NULL DEFAULT 0)");
+  }
+  add(title, message, click, test) {
+    const now = Date.now();
+    this.ctx.storage.sql.exec("DELETE FROM alerts WHERE at < ?", now - ALERT_KEEP_MS);
+    return this.ctx.storage.sql.exec("INSERT INTO alerts (at, title, message, click, test) VALUES (?, ?, ?, ?, ?) RETURNING id", now, title, message, click ?? null, test ? 1 : 0).one().id;
+  }
+  // after === null: only say where the queue is now, so a new reader doesn't replay old alerts.
+  after(after) {
+    const latest = this.ctx.storage.sql.exec("SELECT COALESCE(MAX(id), 0) AS id FROM alerts").one().id;
+    const alerts = after === null ? [] : this.ctx.storage.sql.exec("SELECT * FROM alerts WHERE id > ? ORDER BY id LIMIT 50", after).toArray();
+    return { latest, alerts };
   }
 }
-__name(publishNtfy, "publishNtfy");
+async function keyMatches(given, expected) {
+  if (!expected || !given) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([given, expected].map((k) => crypto.subtle.digest("SHA-256", enc.encode(k))));
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+async function handleAlerts(request, env, url) {
+  const auth = request.headers.get("authorization") || "";
+  if (!await keyMatches(auth.replace(/^Bearer /, ""), env.ALERTS_KEY)) return new Response("Forbidden", { status: 403 });
+  const queue = env.ALERT_QUEUE.getByName("alerts");
+  // POST queues a test alert: the relay logs it and copies it to our ntfy, without ringing.
+  if (request.method === "POST") return Response.json({ id: await queue.add("Test", "LEGO alert route test", null, true) });
+  if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+  const after = url.searchParams.get("after");
+  if (after !== null && !/^\d{1,15}$/.test(after)) return new Response("Bad after", { status: 400 });
+  return Response.json(await queue.after(after === null ? null : Number(after)));
+}
+async function queueAlarm(env, title, message, clickUrl) {
+  try {
+    await env.ALERT_QUEUE.getByName("alerts").add(title, message, clickUrl, false);
+  } catch (e) {
+    await postDiscord(env, `⚠️ Phone alarm queue failed: ${e.message}`);
+  }
+}
+__name(queueAlarm, "queueAlarm");
 // Release tracking (2026-11-21, after Dragonfly Garden / Grey Castle /
 // Fantasy Adventure Ride went live at 11 PM and sold out between two
 // 15-minute checks with no alert at all).
@@ -437,7 +470,7 @@ async function sendAllChannels(env, title, longText, shortText, clickUrl) {
   if (!emailResult.ok) await postDiscord(env, `⚠️ Email alert failed to send: ${emailResult.reason ?? JSON.stringify(emailResult.body)}`);
   const pushResult = await sendBrikStaxPush(env, title, shortText, clickUrl);
   if (!pushResult.ok) await postDiscord(env, `⚠️ BrikStax push failed to send: ${pushResult.reason ?? JSON.stringify(pushResult.body)}`);
-  await publishNtfy(env, title, shortText, clickUrl);
+  await queueAlarm(env, title, shortText, clickUrl);
 }
 async function releaseAlerts(env, current) {
   const now = Date.now();
