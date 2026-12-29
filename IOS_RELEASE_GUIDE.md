@@ -4,7 +4,7 @@ Step-by-step for building, archiving, and submitting a BrikStax release on the M
 
 ## This release
 
-- **Version:** 2.5.2+14 (`pubspec.yaml`), up from 2.5.1+13, which went to App Review on 2026-12-28. Carries two fixes: the Community photo freeze and the declined-notifications error. The iOS minimum is 15, so the Mac's `ios/Podfile` needs `platform :ios, '15.0'`.
+- **Version:** 2.5.2+14 (`pubspec.yaml`), up from 2.5.1+13, which went to App Review on 2026-12-28. Carries bug fixes only: the Community photo freeze, the declined-notifications error, and the fixes from the 2026-12-28 full review. The iOS minimum is 15, so the Mac's `ios/Podfile` needs `platform :ios, '15.0'`.
 - **Branch to pull:** `main`. (Standing rule: always merge into `main` before a release build — never ship from a feature branch.) Everything for this release is already in `main`.
 - **What's New copy:** see the bottom of this doc — already written, just paste it in.
 
@@ -123,10 +123,15 @@ That's it — from here it's Apple's review queue (historically anywhere from a 
 What's New in BrikStax 2.5.2:
 
 • Adding a photo to a Community post no longer freezes the app
-• Fixed an error when turning on the Daily Five reminder with notifications off
+• Barcode scanning finds more sets
+• Wishlist price checks now look up real prices
+• Portfolio gain counts only sets with both a paid and a market price
+• Edits keep your latest prices
+• Backups and exports work on iPad
+• Messages are readable again, plus many smaller fixes
 ```
 
-(Matches `ANDROID_RELEASE_NOTES.md` — keep both in sync when either changes.)
+(Like `ANDROID_RELEASE_NOTES.md`, minus the Android-only fixes — keep both in sync when either changes.)
 
 ---
 

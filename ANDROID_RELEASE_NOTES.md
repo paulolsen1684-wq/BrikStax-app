@@ -6,7 +6,13 @@ Paste-ready text for Play Console's **App content → Store presence → Main st
 
 ```
 • Adding a photo to a Community post no longer freezes the app
-• Fixed an error when turning on the Daily Five reminder with notifications off
+• Barcode scanning finds more sets
+• Daily Five reminders now appear
+• The Den no longer breaks when you fold your phone
+• The Scan widget opens the scanner
+• Wishlist price checks now look up real prices
+• Portfolio gain counts only sets with both a paid and a market price
+• Messages are readable again, plus many smaller fixes
 ```
 
 ---
