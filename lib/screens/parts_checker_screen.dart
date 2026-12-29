@@ -18,7 +18,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:share_plus/share_plus.dart';
 import '../models/checker_part.dart';
 import '../providers/collection.dart';
 import '../services/api.dart';
@@ -26,6 +25,7 @@ import '../services/part_check_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
+import '../utils/share_file.dart';
 import '../widgets/market.dart';
 
 class PartsCheckerScreen extends StatefulWidget {
@@ -160,12 +160,9 @@ class _PartsCheckerScreenState extends State<PartsCheckerScreen> {
       }),
     ];
     final csv = rows.map((r) => r.join(',')).join('\n');
-    final file = XFile.fromData(utf8.encode(csv),
-        mimeType: 'text/csv', name: 'missing-parts-${_setInfo!.num}.csv');
-    await SharePlus.instance.share(ShareParams(
-      files: [file],
-      text: 'Missing parts for ${_setInfo!.num} — tracked with BrikStax 🧱',
-    ));
+    await shareFile(context, utf8.encode(csv),
+        name: 'missing-parts-${_setInfo!.num}.csv', mimeType: 'text/csv',
+        text: 'Missing parts for ${_setInfo!.num} — tracked with BrikStax 🧱');
   }
 
   @override

@@ -7,9 +7,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import 'package:http/http.dart' as http;
 import '../models/wishlist_item.dart';
 import '../models/lego_set.dart' show PricePoint;
+import 'api.dart';
 
 class WishlistService extends ChangeNotifier {
   WishlistService._();
@@ -17,10 +17,6 @@ class WishlistService extends ChangeNotifier {
 
   // Free tier allows this many; Pro = unlimited. Tune as needed.
   static const int freeTierCap = 5;
-
-  // Worker eBay endpoint (same base used elsewhere).
-  static const String _ebayBase =
-      'https://brikstax-worker.paul-olsen1684.workers.dev/ebay';
 
   // A drop of this fraction since last check counts as a "price drop" alert.
   static const double dropThreshold = 0.10; // 10%
@@ -119,53 +115,63 @@ class WishlistService extends ChangeNotifier {
 
   /// Fetch the latest market price for one item from the Worker (sealed).
   /// Updates currentPrice, lastChecked, and appends a price-history point.
-  /// Returns the alert kind triggered, if any.
-  Future<WishlistAlert?> checkPrice(WishlistItem item) async {
-    double? price;
-    try {
-      final res = await http.get(
-        Uri.parse('$_ebayBase?num=${Uri.encodeComponent(item.num)}&condition=sealed'),
-      ).timeout(const Duration(seconds: 8));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        price = (data['avg'] as dynamic)?.toDouble();
-      }
-    } catch (_) {}
-
-    if (price == null) return null;
+  /// Throws an [ApiException] when the price can't be looked up.
+  Future<PriceCheck> checkPrice(String id) async {
+    final asked = _items.where((w) => w.id == id).firstOrNull;
+    if (asked == null) return const PriceCheck();
+    final data = await Api.instance.fetchEbay(asked.num, asked.name, sealed: true);
+    final price = data?['avg'] as double?;
+    final live = data?['source'] != 'cache';
+    // Read again: it may have been edited or removed during the lookup.
+    final item = _items.where((w) => w.id == id).firstOrNull;
+    if (price == null || item == null) return PriceCheck(live: live);
+    // The server shares prices for up to a week, so say how old this one is.
+    final priced = DateTime.now()
+        .subtract(Duration(hours: data?['age_hours'] as int? ?? 0));
 
     final prev = item.currentPrice;
     final history = List<PricePoint>.from(item.priceHistory)
-      ..add(PricePoint(date: DateTime.now(), avg: price));
+      ..add(PricePoint(date: priced, avg: price));
 
     final updated = item.copyWith(
       currentPrice: price,
-      lastChecked: DateTime.now(),
+      lastChecked: priced,
       priceHistory: history,
     );
     await update(updated);
 
     // Determine alert
+    WishlistAlert? alert;
     if (updated.notifyOnTarget && updated.atOrBelowTarget) {
-      return WishlistAlert(updated, WishlistAlertKind.target);
-    }
-    if (updated.notifyOnDrop && prev != null && prev > 0) {
+      alert = WishlistAlert(updated, WishlistAlertKind.target);
+    } else if (updated.notifyOnDrop && prev != null && prev > 0) {
       final dropFrac = (prev - price) / prev;
       if (dropFrac >= dropThreshold) {
-        return WishlistAlert(updated, WishlistAlertKind.drop);
+        alert = WishlistAlert(updated, WishlistAlertKind.drop);
       }
     }
-    return null;
+    return PriceCheck(found: true, live: live, alert: alert);
   }
 
-  /// Check every item (Pro auto-check, or manual "refresh all"). Returns alerts.
-  Future<List<WishlistAlert>> checkAll() async {
+  /// Check every item (Pro auto-check, or manual "refresh all").
+  Future<({List<WishlistAlert> alerts, int found, int failed})>
+      checkAll() async {
     final alerts = <WishlistAlert>[];
-    for (final item in List<WishlistItem>.from(_items)) {
-      final a = await checkPrice(item);
-      if (a != null) alerts.add(a);
+    var found = 0, failed = 0, wait = false;
+    for (final id in [for (final w in _items) w.id]) {
+      // eBay's price service refuses calls that come too close together.
+      if (wait) await Future.delayed(const Duration(milliseconds: 1200));
+      try {
+        final check = await checkPrice(id);
+        wait = check.live;
+        if (check.found) found++;
+        if (check.alert != null) alerts.add(check.alert!);
+      } on ApiException {
+        failed++;
+        wait = true;
+      }
     }
-    return alerts;
+    return (alerts: alerts, found: found, failed: failed);
   }
 
   /// Items currently at/below target (for the dashboard "near target" hook).
@@ -180,6 +186,15 @@ class WishlistService extends ChangeNotifier {
       return p != null && p >= (1 - withinPct);
     }).toList();
   }
+}
+
+class PriceCheck {
+  /// A price came back.
+  final bool found;
+  /// Looked up on eBay just now, not shared from an earlier lookup.
+  final bool live;
+  final WishlistAlert? alert;
+  const PriceCheck({this.found = false, this.live = false, this.alert});
 }
 
 enum WishlistAlertKind { target, drop }

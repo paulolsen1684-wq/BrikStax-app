@@ -23,10 +23,7 @@ class CollectionShareCard extends StatelessWidget {
       required this.options});
 
   double get _market => sets.fold(0, (a, s) => a + (s.ebayAvg ?? 0) * s.qty);
-  double get _paid =>
-      sets.fold(0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0) * s.qty);
-  double? get _roi => _paid == 0 || _market == 0
-      ? null : (_market - _paid) / _paid * 100;
+  double? get _roi => gainOf(sets)?.percent;
 
   Map<String, int> get _themeCount {
     final count = <String, int>{};

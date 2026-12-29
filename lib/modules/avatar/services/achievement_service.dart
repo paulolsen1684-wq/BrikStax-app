@@ -12,6 +12,7 @@
 // ids as of that check.
 
 import 'package:flutter/material.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import '../../../providers/collection.dart';
 import '../data/achievements.dart';
 import '../data/pixel_cosmetics.dart';
@@ -53,8 +54,32 @@ class AchievementService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> init() async {
-    _state = await AvatarStorage.instance.load();
+  /// The saved avatar hasn't been read, so [_state] isn't the player's own.
+  bool _unread = false;
+
+  /// Waits for the saved avatar, but not forever: after 15 seconds the app
+  /// opens anyway, and the avatar is put in place when it does arrive.
+  Future<void> init() {
+    _unread = true;
+    var late = false;
+    return _restore(() => late)
+        .timeout(const Duration(seconds: 15), onTimeout: () => late = true);
+  }
+
+  Future<void> _restore(bool Function() late) async {
+    AvatarState saved;
+    for (var tries = 1; ; tries++) {
+      try {
+        saved = await AvatarStorage.instance.load();
+        break;
+      } catch (e, stack) {
+        if (tries == 4) {
+          Sentry.captureException(e, stackTrace: stack);
+          return;
+        }
+        await Future.delayed(Duration(milliseconds: 300 * tries));
+      }
+    }
     // A SAVED state only has whatever ids existed in AvatarState.starterIds
     // at the time it was written -- if that starter set ever grows (a new
     // required-slot default, say), an existing save wouldn't have the new
@@ -65,12 +90,14 @@ class AchievementService extends ChangeNotifier {
     // unlock/loot economy yet (see loot_service.dart's reward pool now);
     // doing it here would silently re-unlock everything on every launch and
     // defeat the whole reward system.
-    final withStarters = {
-      ..._state.unlockedIds,
+    final unlocked = {
+      ...saved.unlockedIds,
       ...AvatarState.starterIds,
+      if (late()) ..._state.unlockedIds, // won while waiting
     };
-    if (withStarters.length != _state.unlockedIds.length) {
-      _state = _state.copyWith(unlockedIds: withStarters);
+    _state = saved.copyWith(unlockedIds: unlocked);
+    _unread = false;
+    if (unlocked.length != saved.unlockedIds.length) {
       await AvatarStorage.instance.save(_state);
     }
     notifyListeners();
@@ -83,6 +110,7 @@ class AchievementService extends ChangeNotifier {
   }
 
   Future<List<String>> check(CollectionProvider col) async {
+    if (_unread) return []; // everything would look newly earned
     final newlyEarned = <String>[];
 
     for (final achievement in AllAchievements.all) {
@@ -142,8 +170,7 @@ class AchievementService extends ChangeNotifier {
   bool _meetsCondition(String id, CollectionProvider col) {
     final sets   = col.sets;
     final market = col.totalMarket;
-    final paid   = col.totalPaid;
-    final roi    = paid > 0 ? (market - paid) / paid * 100 : 0.0;
+    final roi    = col.portfolioRoi ?? 0;
 
     switch (id) {
       case 'first_set':      return sets.isNotEmpty;

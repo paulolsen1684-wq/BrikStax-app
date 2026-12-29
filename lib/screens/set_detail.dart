@@ -20,6 +20,7 @@ import 'parts_checker_screen.dart';
 import 'market_set_share.dart';
 import '../widgets/market.dart';
 import '../widgets/set_image.dart';
+import '../utils/price_input.dart';
 
 class SetDetailScreen extends StatefulWidget {
   final String setId;
@@ -218,8 +219,10 @@ class _State extends State<SetDetailScreen>
 
   void _fetchEbay(BuildContext ctx, CollectionProvider col) {
     col.refreshEbay(
-        onError: (e) => ScaffoldMessenger.of(ctx)
-            .showSnackBar(SnackBar(content: Text(e))));
+        onError: (e) {
+          if (!ctx.mounted) return;
+          ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e)));
+        });
   }
 }
 
@@ -821,8 +824,10 @@ class _DetailsTabState extends State<_DetailsTab> {
   }
   @override void dispose() { _notes.dispose(); super.dispose(); }
 
-  void _save(LegoSet updated) {
-    context.read<CollectionProvider>().update(updated);
+  /// Applied to the set as it is when saving, not as it was when the sheet
+  /// opened: prices may have come in since.
+  void _save(LegoSet Function(LegoSet) change) {
+    if (mounted) context.read<CollectionProvider>().edit(widget.s.id, change);
   }
 
   // ── Edit: Condition (sealed/open) — tapping toggles + prompts extras ───────
@@ -831,10 +836,10 @@ class _DetailsTabState extends State<_DetailsTab> {
     if (newStatus == 'open') {
       final extras = await OpenExtrasSheet.show(context, s.openExtras);
       if (extras != null && mounted) {
-        _save(s.copyWith(status: 'open', openExtras: extras));
+        _save((s) => s.copyWith(status: 'open', openExtras: extras));
       }
     } else {
-      _save(s.copyWith(status: 'sealed', openExtras: const OpenExtras()));
+      _save((s) => s.copyWith(status: 'sealed', openExtras: const OpenExtras()));
     }
   }
 
@@ -842,7 +847,7 @@ class _DetailsTabState extends State<_DetailsTab> {
   Future<void> _editExtras(LegoSet s) async {
     final extras = await OpenExtrasSheet.show(context, s.openExtras);
     if (extras != null && mounted) {
-      _save(s.copyWith(openExtras: extras));
+      _save((s) => s.copyWith(openExtras: extras));
     }
   }
 
@@ -902,7 +907,7 @@ class _DetailsTabState extends State<_DetailsTab> {
         ),
       ),
     );
-    if (result != null) _save(s.copyWith(qty: result));
+    if (result != null) _save((s) => s.copyWith(qty: result));
   }
 
   // ── Edit: Retail / Paid — shared price-field sheet ─────────────────────────
@@ -911,7 +916,7 @@ class _DetailsTabState extends State<_DetailsTab> {
     final ctrl = TextEditingController(
         text: current != null ? current.toStringAsFixed(2) : '');
     final bt = context.bt;
-    final result = await showModalBottomSheet<double?>(
+    final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: bt.cardBg,
@@ -958,9 +963,7 @@ class _DetailsTabState extends State<_DetailsTab> {
             const SizedBox(height: 14),
             ElevatedButton(
               onPressed: () {
-                final v = double.tryParse(
-                    ctrl.text.trim().replaceAll(',', ''));
-                Navigator.pop(ctx, v);
+                Navigator.pop(ctx, ctrl.text.trim());
               },
               child: const Text('Save'),
             ),
@@ -968,8 +971,14 @@ class _DetailsTabState extends State<_DetailsTab> {
         ),
       ),
     );
-    if (result != null) {
-      _save(isRetail ? s.copyWith(retail: result) : s.copyWith(paid: result));
+    if (result == null) return; // closed without saving
+    if (result.isEmpty) {
+      _save((s) => s.copyWith(clearRetail: isRetail, clearPaid: !isRetail));
+      return;
+    }
+    final v = parsePrice(result);
+    if (v != null) {
+      _save((s) => isRetail ? s.copyWith(retail: v) : s.copyWith(paid: v));
     }
   }
 
@@ -1074,10 +1083,7 @@ class _DetailsTabState extends State<_DetailsTab> {
           onTap: () async {
             final r =
                 await PurchaseSourceSheet.show(context, s.purchaseSource);
-            if (r != null && mounted) {
-              context.read<CollectionProvider>()
-                  .update(s.copyWith(purchaseSource: r));
-            }
+            if (r != null) _save((s) => s.copyWith(purchaseSource: r));
           },
           child: Container(
             padding: const EdgeInsets.symmetric(
@@ -1156,9 +1162,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                 fillColor: Colors.transparent,
                 contentPadding: const EdgeInsets.all(12),
               ),
-              onChanged: (v) => context
-                  .read<CollectionProvider>()
-                  .update(s.copyWith(notes: v)),
+              onChanged: (v) => _save((s) => s.copyWith(notes: v)),
             ),
           ),
         ]),

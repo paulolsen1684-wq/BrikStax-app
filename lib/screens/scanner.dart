@@ -14,6 +14,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
+import '../utils/barcode.dart';
 import '../modules/avatar/services/dev_mode.dart';
 import '../services/feature_flag_service.dart';
 import '../services/device_identity.dart';
@@ -186,9 +187,12 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
-    if (_looking) return;
-    final code = capture.barcodes.firstOrNull?.rawValue;
-    if (code == null || code == _lastCode) return;
+    // Not while a sheet or another screen is on top.
+    if (_looking || !_onTop) return;
+    final raw = capture.barcodes.firstOrNull?.rawValue;
+    if (raw == null) return;
+    final code = printedBarcode(raw);
+    if (code == _lastCode) return;
     _lastCode = code;
 
     setState(() => _looking = true);
@@ -214,14 +218,24 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
         }
       }
 
-      if (mounted) _showNotFound(code);
+      if (mounted) await _showNotFound(code);
     } catch (e) {
       if (mounted) _showError();
     } finally {
       if (mounted) setState(() => _looking = false);
       _lastCode = null;
-      await _controller.start();
+      if (mounted && _onTop) await _controller.start();
     }
+  }
+
+  bool get _onTop => ModalRoute.of(context)?.isCurrent ?? true;
+
+  Future<void> _research() async {
+    final closed = Navigator.push(context,
+        MaterialPageRoute(builder: (_) => const SetLookupScreen()));
+    await _controller.stop();
+    await closed;
+    if (mounted) await _controller.start();
   }
 
   Future<void> _showRetailCheck(String setNum, String? setName) async {
@@ -277,14 +291,14 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
     );
   }
 
-  void _showNotFound(String code) {
+  Future<void> _showNotFound(String code) async {
     final bt = context.bt;
     final setNumCtrl = TextEditingController();
     bool submitting = false;
     bool submitted = false;
     String? resultMsg;
 
-    showModalBottomSheet(
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: bt.cardBg,
@@ -352,6 +366,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                     setSheet(() => submitting = true);
 
                     final msg = await _submitBarcodeGuess(code, num);
+                    if (!ctx.mounted) return;
 
                     setSheet(() {
                       submitting = false;
@@ -615,8 +630,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                 if (_mode == ScanMode.inventory)
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     GestureDetector(
-                      onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const SetLookupScreen())),
+                      onTap: _research,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),

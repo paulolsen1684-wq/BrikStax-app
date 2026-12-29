@@ -28,14 +28,20 @@ class _State extends State<DealHistoryScreen> {
   List<Deal>? _deals;
   String? _error;
 
+  bool _showing = false;
+
+  // The tab stays mounted once opened, so load on every visit to it.
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Off while another tab is open.
+    final showing = TickerMode.valuesOf(context).enabled;
+    if (showing && !_showing) _load();
+    _showing = showing;
   }
 
   Future<void> _load() async {
-    setState(() { _error = null; });
+    if (_error != null) setState(() => _error = null);
     try {
       final deals = await DealsService.instance.fetch(force: true);
       if (mounted) setState(() => _deals = deals);
@@ -127,6 +133,9 @@ Widget _message(BrikStaxColors bt, IconData icon, String title, String sub) =>
       ]),
     );
 
+String _date(DateTime d) => '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} ${d.day}';
+
 /// Concept 2 deal card.
 class MarketDealTile extends StatelessWidget {
   final Deal deal;
@@ -192,7 +201,7 @@ class MarketDealTile extends StatelessWidget {
                 ]),
                 if (deal.expires != null) ...[
                   const SizedBox(height: 4),
-                  Text('Expires ${deal.expires}',
+                  Text('Expires ${_date(deal.expires!)}',
                       style: BrikType.ui(size: 12, color: bt.tx2)),
                 ],
               ],

@@ -42,10 +42,7 @@ class CollectionProvider extends ChangeNotifier {
   double get totalEffective => _sets.fold(0, (a, s) => a + (s.effectivePaid ?? s.paid ?? 0) * s.qty);
   double get totalMarket    => _sets.fold(0, (a, s) => a + (s.ebayAvg ?? 0) * s.qty);
   double get totalInsider   => _sets.fold(0, (a, s) => a + (s.insiderPoints ?? 0) * s.qty);
-  double? get portfolioRoi {
-    if (totalEffective == 0 || totalMarket == 0) return null;
-    return (totalMarket - totalEffective) / totalEffective * 100;
-  }
+  double? get portfolioRoi => gainOf(_sets)?.percent;
   List<LegoSet> get topGainers {
     final priced = _sets.where((s) => s.roi != null).toList();
     priced.sort((a, b) => (b.roi!).compareTo(a.roi!));
@@ -176,6 +173,13 @@ class CollectionProvider extends ChangeNotifier {
     _checkRewards();
   }
 
+  /// Changes the set as it is now. An eBay refresh may have added prices
+  /// since the screen last read it.
+  Future<void> edit(String id, LegoSet Function(LegoSet) change) async {
+    final i = _sets.indexWhere((s) => s.id == id);
+    if (i >= 0) await update(change(_sets[i]));
+  }
+
   Future<void> remove(String id) async {
     _sets.removeWhere((s) => s.id == id);
     await _storage.delete(id);
@@ -231,13 +235,20 @@ class CollectionProvider extends ChangeNotifier {
           (details.retail != null || details.exitDate != null || details.minifigs != null)) {
         final idx = _sets.indexWhere((s) => s.id == missing[i].id);
         if (idx >= 0) {
-          _sets[idx] = _sets[idx].copyWith(
-            retail: details.retail,
-            exitDate: details.exitDate,
-            minifigs: details.minifigs,
-          );
-          await _storage.save(_sets[idx]);
-          ok++;
+          // Only what's missing: the rest may have been typed in.
+          final s = _sets[idx];
+          final adds = (s.retail == null && details.retail != null) ||
+              (s.exitDate == null && details.exitDate != null) ||
+              (s.minifigs == null && details.minifigs != null);
+          if (adds) {
+            _sets[idx] = s.copyWith(
+              retail: s.retail ?? details.retail,
+              exitDate: s.exitDate ?? details.exitDate,
+              minifigs: s.minifigs ?? details.minifigs,
+            );
+            await _storage.save(_sets[idx]);
+            ok++;
+          }
         }
       }
       if (i < missing.length - 1) {
@@ -254,6 +265,7 @@ class CollectionProvider extends ChangeNotifier {
     bool forceAll = false,
     void Function(String error)? onError,
   }) async {
+    if (_ebayState == RefreshState.running) return;
     if (_quotaLeft <= 0) {
       onError?.call('Weekly eBay quota reached. Resets in 7 days.');
       return;
@@ -264,7 +276,7 @@ class CollectionProvider extends ChangeNotifier {
 
     // Only fetch stale sets unless forced
     final targets = forceAll
-        ? _sets
+        ? _sets.toList() // sets can be added or removed meanwhile
         : _sets.where((s) => s.ebayIsStale).toList();
 
     // Bypass the Worker's shared D1 cache only for dev-mode "Force refresh
@@ -432,8 +444,12 @@ class CollectionProvider extends ChangeNotifier {
   }
 
   // ── Import / export JSON ───────────────────────────────────────────────────
+  /// A set already here is replaced: the one with the same id, or else one
+  /// with the same number and condition. It keeps its id here, or its old
+  /// row would come back as a second copy on the next launch.
   Future<int> importJson(List<dynamic> data) async {
     int imported = 0;
+    final done = <String>{};
     for (final item in data) {
       try {
         // Restore accepts arbitrary pasted JSON (Settings > Restore from
@@ -445,8 +461,19 @@ class CollectionProvider extends ChangeNotifier {
         final map = Map<String, dynamic>.from(item as Map<String, dynamic>);
         final rawNum = map['num'] as String? ?? '';
         map['num'] = rawNum.replaceAll(RegExp(r'-\d+$'), '');
-        final s = LegoSet.fromJson(map);
-        final idx = _sets.indexWhere((x) => x.num == s.num);
+        if (map['num'] == '') continue;
+        var s = LegoSet.fromJson(map);
+        var idx = _sets.indexWhere(
+            (x) => x.id == s.id && x.num == s.num && !done.contains(x.id));
+        if (idx < 0) {
+          idx = _sets.indexWhere((x) => x.num == s.num &&
+              x.status == s.status && !done.contains(x.id));
+        }
+        final id = idx >= 0 ? _sets[idx].id
+            : map['id'] == null || _sets.any((x) => x.id == s.id)
+                ? _uuid.v4() : s.id;
+        if (id != s.id) s = LegoSet.fromJson({...map, 'id': id});
+        done.add(id);
         if (idx >= 0) {
           _sets[idx] = s;
         } else {

@@ -28,16 +28,33 @@ class AvatarStorage {
     });
   }
 
+  /// Nothing is saved until the stored avatar has been read once. Otherwise
+  /// a failed read, which leaves a beginner's avatar in memory, would be
+  /// written over everything the player owns.
+  bool _read = false;
+
+  /// The saved avatar, or the defaults for a new player. Throws when it can't
+  /// be read.
   Future<AvatarState> load() async {
-    try {
-      final db  = await _database.timeout(const Duration(seconds: 3));
-      final rows = await db.query('avatar_state', where: 'id = 1').timeout(const Duration(seconds: 3));
-      if (rows.isEmpty) return AvatarState.defaults;
-      final data = jsonDecode(rows.first['data'] as String);
-      return _sanitize(AvatarState.fromJson(data as Map<String, dynamic>));
-    } catch (_) {
+    final db   = await _database;
+    final rows = await db.query('avatar_state', where: 'id = 1');
+    if (rows.isEmpty) {
+      _read = true;
       return AvatarState.defaults;
     }
+    final saved = rows.first['data'] as String;
+    AvatarState state;
+    try {
+      state = _sanitize(AvatarState.fromJson(
+          jsonDecode(saved) as Map<String, dynamic>));
+    } catch (_) {
+      // Damaged, so trying again won't help. Keep a copy before moving on.
+      await db.insert('avatar_state', {'id': 2, 'data': saved},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      state = AvatarState.defaults;
+    }
+    _read = true;
+    return state;
   }
 
   // Guards against a save pointing at an id the current catalog doesn't
@@ -75,6 +92,7 @@ class AvatarStorage {
   }
 
   Future<void> save(AvatarState state) async {
+    if (!_read) return;
     try {
       final db = await _database;
       await db.insert(

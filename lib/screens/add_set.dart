@@ -1,4 +1,5 @@
 // lib/screens/add_set.dart — BrikStax Brick UI
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -13,6 +14,7 @@ import '../widgets/atoms.dart';
 import '../widgets/sheets.dart';
 import '../widgets/set_added_celebration.dart';
 import '../widgets/market.dart';
+import '../utils/price_input.dart';
 
 class AddSetScreen extends StatefulWidget {
   final String?               initialNum;
@@ -59,6 +61,7 @@ class _State extends State<AddSetScreen> {
       });
     }
     if (widget.prefill != null) _applyRb(widget.prefill!);
+    _num = _cNum.text.trim();
     _cNum.addListener(_onNumChange);
   }
 
@@ -71,18 +74,35 @@ class _State extends State<AddSetScreen> {
 
   void _onNumChange() {
     final v = _cNum.text.trim();
+    if (v == _num) return; // only the cursor moved
+    _num = v;
+    setState(_forget);
     if (v.length >= 4) {
       Future.delayed(const Duration(milliseconds: 650), () {
-        if (mounted && _cNum.text.trim() == v) _lookup(v);
+        if (mounted && _num == v) _lookup(v);
       });
     }
   }
 
+  // The number being typed, and what was filled in for it: a new number
+  // clears that, but never something the user typed over it.
+  String _num = '', _autoName = '', _autoRetail = '';
+
+  void _forget() {
+    _rb = null;
+    _exitDate = null;
+    _minifigs = null;
+    _looking = false;
+    if (_cName.text == _autoName) _cName.text = '';
+    if (_cRet.text == _autoRetail) _cRet.text = '';
+    _autoName = _autoRetail = '';
+  }
+
   Future<void> _lookup(String num) async {
-    if (_looking) return;
     setState(() => _looking = true);
     final d = await context.read<CollectionProvider>().lookupSet(num);
-    if (mounted) setState(() { _looking = false; if (d != null) _applyRb(d); });
+    // A slow answer for a number that has since been changed is dropped.
+    if (mounted && _num == num) setState(() { _looking = false; if (d != null) _applyRb(d); });
   }
 
   void _applyRb(Map<String, dynamic> d) {
@@ -96,17 +116,20 @@ class _State extends State<AddSetScreen> {
     // overwrites what the user actually typed when this runs from the
     // live _onNumChange -> _lookup path instead.
     if (setNum != null && _cNum.text.trim().isEmpty) _cNum.text = setNum;
-    _cName.text = d['name'] as String? ?? '';
-    _cRet.text  = '';
+    if (_cName.text == _autoName) {
+      _cName.text = _autoName = d['name'] as String? ?? '';
+    }
     _fetchRetail(setNum ?? _cNum.text.trim());
   }
 
   Future<void> _fetchRetail(String num) async {
+    final typed = _cNum.text.trim();
     try {
       final details = await Api.instance.fetchSetDetails(num);
-      if (!mounted || details == null) return;
+      if (!mounted || details == null || typed != _cNum.text.trim()) return;
       if (details.retail != null && _cRet.text.isEmpty) {
-        setState(() => _cRet.text = details.retail!.toStringAsFixed(2));
+        setState(() =>
+            _cRet.text = _autoRetail = details.retail!.toStringAsFixed(2));
       }
       _exitDate = details.exitDate;
       _minifigs = details.minifigs;
@@ -120,9 +143,9 @@ class _State extends State<AddSetScreen> {
       num:            _cNum.text.trim(),
       name:           _cName.text.trim(),
       status:         _status,
-      qty:            int.tryParse(_cQty.text) ?? 1,
-      retail:         double.tryParse(_cRet.text.replaceAll(',', '')),
-      paid:           double.tryParse(_cPaid.text.replaceAll(',', '')),
+      qty:            math.max(1, int.tryParse(_cQty.text.trim()) ?? 1),
+      retail:         parsePrice(_cRet.text),
+      paid:           parsePrice(_cPaid.text),
       notes:          _cNotes.text.trim(),
       pieces:         _rb?['num_parts'] as int?,
       year:           _rb?['year'] as int?,
@@ -160,7 +183,7 @@ class _State extends State<AddSetScreen> {
   }
 
   double get _insiderPts {
-    final paid = double.tryParse(_cPaid.text.replaceAll(',', '')) ?? 0;
+    final paid = parsePrice(_cPaid.text) ?? 0;
     return _source.earnsInsiderPoints ? paid * 0.05 : 0;
   }
 

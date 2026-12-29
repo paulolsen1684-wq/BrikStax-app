@@ -35,6 +35,16 @@ void main() {
         DateTime(2026, 11, 2, 9)), 5);
   });
 
+  test('a missed day shows as no streak, before the next claim', () {
+    DailyStreak s(DateTime last, {bool canClaim = true}) => DailyStreak(
+        streak: 4, longest: 9, lastClaim: last, canClaim: canClaim,
+        nextTier: BrickTier.common);
+    final now = DateTime(2026, 12, 19, 8);
+    expect(LootService.daysInARow(s(DateTime(2026, 12, 17)), now), 0);
+    expect(LootService.daysInARow(s(DateTime(2026, 12, 18)), now), 4);
+    expect(LootService.daysInARow(s(now, canClaim: false), now), 4);
+  });
+
   for (final size in const [Size(320, 568), Size(412, 915), Size(800, 720)]) {
     testWidgets('reward screens fit $size', (t) async {
       t.view.physicalSize = size;

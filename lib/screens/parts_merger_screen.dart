@@ -16,12 +16,12 @@
 // dashboard-level prominence.
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 import '../models/merge_part.dart';
 import '../services/api.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
+import '../utils/share_file.dart';
 import '../widgets/market.dart';
 
 const int _kMaxSets = 20;
@@ -104,13 +104,9 @@ class _PartsMergerScreenState extends State<PartsMergerScreen> {
               "None of these parts could be matched to a BrickLink id — nothing to export.")));
       return;
     }
-    final file = XFile.fromData(utf8.encode(_xml!),
-        mimeType: 'text/xml', name: 'bricklink-wanted-list.xml');
-    await SharePlus.instance.share(ShareParams(
-      files: [file],
-      text:
-          'BrickLink Wanted List — merged from ${_result!.setCount} set${_result!.setCount == 1 ? '' : 's'} with BrikStax 🧱',
-    ));
+    await shareFile(context, utf8.encode(_xml!),
+        name: 'bricklink-wanted-list.xml', mimeType: 'application/xml',
+        text: 'BrickLink Wanted List — merged from ${_result!.setCount} set${_result!.setCount == 1 ? '' : 's'} with BrikStax 🧱');
   }
 
   @override

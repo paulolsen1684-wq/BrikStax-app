@@ -20,12 +20,14 @@ class BrickDenScreen extends StatefulWidget {
 
 class _BrickDenScreenState extends State<BrickDenScreen> {
   static const _headerHeight = 64.0, _overlap = BrikSpace.xl;
-  final _scroll = ScrollController();
+  // One per layout: while a foldable changes size, both are on the page.
+  final _scroll = ScrollController(), _wideScroll = ScrollController();
   final _sets = GlobalKey();
 
   @override
   void dispose() {
     _scroll.dispose();
+    _wideScroll.dispose();
     super.dispose();
   }
 
@@ -42,8 +44,9 @@ class _BrickDenScreenState extends State<BrickDenScreen> {
     if (box is! RenderBox) return;
     final top = box.localToGlobal(Offset.zero, ancestor:
         context.findRenderObject()).dy - MediaQuery.paddingOf(context).top;
-    _scroll.animateTo((_scroll.offset + top - _headerHeight - BrikSpace.lg)
-            .clamp(0, _scroll.position.maxScrollExtent),
+    final scroll = _wideScroll.hasClients ? _wideScroll : _scroll;
+    scroll.animateTo((scroll.offset + top - _headerHeight - BrikSpace.lg)
+            .clamp(0, scroll.position.maxScrollExtent),
         duration: const Duration(milliseconds: 450),
         curve: Curves.easeInOutCubic);
   }
@@ -89,7 +92,7 @@ class _BrickDenScreenState extends State<BrickDenScreen> {
             borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(BrikRadius.card)),
             child: _room(r.maxWidth.clamp(1, w), r.maxHeight, 14)))),
-        Expanded(flex: 53, child: SingleChildScrollView(controller: _scroll,
+        Expanded(flex: 53, child: SingleChildScrollView(controller: _wideScroll,
             padding: const EdgeInsets.fromLTRB(BrikSpace.lg, 0, BrikSpace.lg,
                 BrikSpace.xl),
             child: DenTiles(setsKey: _sets))),

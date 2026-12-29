@@ -458,6 +458,8 @@ class LegoSet {
     bool?           sealedZeroResults,
     bool?           openZeroResults,
     String?         notes,
+    bool            clearRetail = false,
+    bool            clearPaid   = false,
   }) => LegoSet(
     id:                   id,
     num:                  num,
@@ -474,8 +476,8 @@ class LegoSet {
     status:               status            ?? this.status,
     qty:                  qty               ?? this.qty,
     openExtras:           openExtras        ?? this.openExtras,
-    retail:               retail            ?? this.retail,
-    paid:                 paid              ?? this.paid,
+    retail:               clearRetail ? null : retail ?? this.retail,
+    paid:                 clearPaid ? null : paid ?? this.paid,
     purchaseSource:       purchaseSource    ?? this.purchaseSource,
     insiderPointsOverride:insiderPointsOverride ?? this.insiderPointsOverride,
     ebaySealed:           ebaySealed        ?? this.ebaySealed,
@@ -488,4 +490,19 @@ class LegoSet {
     notes:                notes             ?? this.notes,
     addedAt:              addedAt,
   );
+}
+
+/// What [sets] are worth against what they cost, every copy counted. Only
+/// sets with both a paid and an eBay price: one without the other would
+/// count as a total loss, or as pure profit. Null when there are none.
+({double amount, double percent})? gainOf(Iterable<LegoSet> sets) {
+  var paid = 0.0, market = 0.0;
+  for (final s in sets) {
+    final cost = s.effectivePaid, worth = s.ebayAvg;
+    if (cost == null || worth == null) continue;
+    paid += cost * s.qty;
+    market += worth * s.qty;
+  }
+  return paid <= 0 ? null
+      : (amount: market - paid, percent: (market - paid) / paid * 100);
 }

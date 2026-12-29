@@ -75,11 +75,12 @@ void main() async {
 /// other, so they load together; one after another took several seconds.
 Future<void> _load(CollectionProvider collection) async {
   try {
+    final loot = LootService.instance.init();
     await Future.wait([
       AchievementService.instance.init(),
-      LootService.instance.init(),
+      loot,
       DevMode.instance.init(),
-      _loadDailyFive(),
+      _loadDailyFive(loot),
       HiddenThemeService.instance.init(),
       WishlistService.instance.init(),
       MinifigService.instance.init(),
@@ -97,7 +98,8 @@ Future<void> _load(CollectionProvider collection) async {
 
 /// The evening reminder is scheduled from what's already done today. It is
 /// on the device only, and does nothing unless turned on in Settings.
-Future<void> _loadDailyFive() async {
+Future<void> _loadDailyFive(Future<void> loot) async {
+  await loot; // knows if today's brick is claimed
   await DailyFiveService.instance.init();
   await LocalNotificationService.instance.init();
   await LocalNotificationService.instance.restoreOptedIn();

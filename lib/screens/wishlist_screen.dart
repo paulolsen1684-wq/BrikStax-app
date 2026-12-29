@@ -13,6 +13,7 @@ import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
 import '../widgets/market.dart';
 import '../widgets/set_image.dart';
+import '../utils/price_input.dart';
 
 class WishlistScreen extends StatefulWidget {
   /// Body only, for Inventory's Wishlist tab (flat themes).
@@ -26,7 +27,8 @@ class _State extends State<WishlistScreen> {
 
   Future<void> _refreshPrices() async {
     setState(() => _checking = true);
-    final alerts = await WishlistService.instance.checkAll();
+    final (:alerts, :found, :failed) =
+        await WishlistService.instance.checkAll();
     if (!mounted) return;
     setState(() => _checking = false);
     if (alerts.isNotEmpty) {
@@ -35,9 +37,15 @@ class _State extends State<WishlistScreen> {
         duration: const Duration(seconds: 3),
       ));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Prices updated — nothing at target yet'),
-        duration: Duration(seconds: 2),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(failed > 0
+            ? found == 0
+                ? 'Couldn\'t check prices. Try again later.'
+                : 'Some prices couldn\'t be checked. Try again later.'
+            : found == 0
+                ? 'No recent eBay sales found'
+                : 'Prices updated — nothing at target yet'),
+        duration: const Duration(seconds: 3),
       ));
     }
   }
@@ -539,9 +547,12 @@ class _State extends State<WishlistScreen> {
             const SizedBox(height: 14),
             ElevatedButton(
               onPressed: () async {
-                await WishlistService.instance.update(w.copyWith(
-                  targetPrice:
-                      double.tryParse(targetCtrl.text.trim()),
+                // The price may have been checked since the sheet opened.
+                final now = WishlistService.instance.items
+                    .where((x) => x.id == w.id).firstOrNull ?? w;
+                await WishlistService.instance.update(now.copyWith(
+                  targetPrice: parsePrice(targetCtrl.text),
+                  clearTarget: targetCtrl.text.trim().isEmpty,
                   notifyOnTarget: nTarget,
                   notifyOnDrop: nDrop,
                 ));
@@ -627,21 +638,32 @@ class _AddWishSheetState extends State<_AddWishSheet> {
 
   void _onNumChange() {
     final v = _numCtrl.text.trim();
+    if (v == _num) return; // only the cursor moved
+    _num = v;
+    setState(() {
+      _lookupData = null;
+      _found = _looking = false;
+      if (_nameCtrl.text == _autoName) _nameCtrl.text = '';
+      if (_retailCtrl.text == _autoRetail) _retailCtrl.text = '';
+      _autoName = _autoRetail = '';
+    });
     if (v.length >= 4) {
       Future.delayed(const Duration(milliseconds: 650), () {
-        if (mounted && _numCtrl.text.trim() == v) _lookup(v);
+        if (mounted && _num == v) _lookup(v);
       });
     }
   }
 
+  // The number being typed, and what was filled in for it. Same as AddSet.
+  String _num = '', _autoName = '', _autoRetail = '';
+
   Future<void> _lookup(String num) async {
-    if (_looking) return;
     setState(() => _looking = true);
     Map<String, dynamic>? d;
     try {
       d = await context.read<CollectionProvider>().lookupSet(num);
     } catch (_) {}
-    if (!mounted) return;
+    if (!mounted || _num != num) return;
     setState(() {
       _looking = false;
       if (d != null) {
@@ -649,7 +671,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
         _found = true;
         final name = d['name'] as String? ?? '';
         if (name.isNotEmpty && _nameCtrl.text.trim().isEmpty) {
-          _nameCtrl.text = name;
+          _nameCtrl.text = _autoName = name;
         }
       }
     });
@@ -659,10 +681,12 @@ class _AddWishSheetState extends State<_AddWishSheet> {
   }
 
   Future<void> _fetchRetail(String num) async {
+    final typed = _num;
     try {
       final price = await Api.instance.fetchRetail(num);
-      if (mounted && price != null && _retailCtrl.text.trim().isEmpty) {
-        setState(() => _retailCtrl.text = price.toStringAsFixed(2));
+      if (mounted && typed == _num && price != null && _retailCtrl.text.trim().isEmpty) {
+        setState(() =>
+            _retailCtrl.text = _autoRetail = price.toStringAsFixed(2));
       }
     } catch (_) {}
   }
@@ -679,10 +703,8 @@ class _AddWishSheetState extends State<_AddWishSheet> {
       name: _nameCtrl.text.trim(),
       imageUrl: d?['set_img_url'] as String?,
       theme: d?['theme_name'] as String?,
-      retailPrice: double.tryParse(
-          _retailCtrl.text.replaceAll(',', '').trim()),
-      targetPrice: double.tryParse(
-          _targetCtrl.text.replaceAll(',', '').trim()),
+      retailPrice: parsePrice(_retailCtrl.text),
+      targetPrice: parsePrice(_targetCtrl.text),
       addedAt: DateTime.now(),
     );
 

@@ -1,5 +1,6 @@
 // lib/screens/settings.dart — BrikStax Brick UI
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -9,6 +10,7 @@ import '../providers/collection.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
+import '../utils/share_file.dart';
 import '../widgets/market.dart';
 import '../widgets/atoms.dart';
 import '../screens/theme_picker_screen.dart';
@@ -38,6 +40,8 @@ class _State extends State<SettingsScreen> {
   static const String _kFeedbackForm  = 'https://docs.google.com/forms/d/e/1FAIpQLSes471gG7jptEtzWDtJ3zB5haOXwu4Td_loctCvAYz9sk5TYw/viewform';
   static const String _kPrivacyPolicy = 'https://brikstax.pages.dev/privacy';
   static const String _kTermsOfService= 'https://brikstax.pages.dev/terms';
+  static const String _kAppStoreReview =
+      'https://apps.apple.com/app/id6794055836?action=write-review';
   static const String _kPlayListing   =
       'https://play.google.com/store/apps/details?id=com.brixstax.android';
 
@@ -250,8 +254,11 @@ class _State extends State<SettingsScreen> {
             icon: Icons.star_outline, bg: BT.c.tint(BT.c.primary),
             iconColor: BT.c.primary,
             title: 'Rate BrikStax',
-            sub: 'Leave a review on Google Play',
-            onTap: () => _openUrl(_kPlayListing, 'Play Store'),
+            sub: Platform.isIOS ? 'Leave a review on the App Store'
+                : 'Leave a review on Google Play',
+            onTap: () => Platform.isIOS
+                ? _openUrl(_kAppStoreReview, 'App Store')
+                : _openUrl(_kPlayListing, 'Play Store'),
           ),
 
           // ── Restore ──────────────────────────────────────────────────────
@@ -309,16 +316,16 @@ class _State extends State<SettingsScreen> {
   Future<void> _fillRetail(CollectionProvider col) async {
     setState(() { _fillRetailBusy = true; _progDone = 0; _progTotal = 0; });
     final ok = await col.fillRetail(
-        onProgress: (d, t) => setState(() { _progDone=d; _progTotal=t; }));
-    setState(() => _fillRetailBusy = false);
+        onProgress: (d, t) => _update(() { _progDone=d; _progTotal=t; }));
+    _update(() => _fillRetailBusy = false);
     _snack('Filled $ok retail price${ok!=1?"s":""}');
   }
 
   Future<void> _fillImages(CollectionProvider col) async {
     setState(() { _fillImagesBusy = true; _progDone = 0; _progTotal = 0; });
     final ok = await col.fillImages(
-        onProgress: (d, t) => setState(() { _progDone=d; _progTotal=t; }));
-    setState(() => _fillImagesBusy = false);
+        onProgress: (d, t) => _update(() { _progDone=d; _progTotal=t; }));
+    _update(() => _fillImagesBusy = false);
     _snack('Updated $ok image${ok!=1?"s":""}');
   }
 
@@ -380,7 +387,7 @@ class _State extends State<SettingsScreen> {
                 setState(() => _importRbBusy = true);
                 Navigator.pop(ctx);
                 final count = await col.importFromRebrickable(token);
-                setState(() => _importRbBusy = false);
+                _update(() => _importRbBusy = false);
                 _snack('Imported $count set${count!=1?"s":""}');
               },
               child: _importRbBusy
@@ -400,8 +407,17 @@ class _State extends State<SettingsScreen> {
       'v': 'v2', 'app': 'BrikStax',
       'date': DateTime.now().toIso8601String(),
     });
-    await Share.share(data,
-        subject: 'brikstax-${DateTime.now().toIso8601String().substring(0,10)}.json');
+    final name = 'brikstax-${DateTime.now().toIso8601String().substring(0,10)}.json';
+    if (!mounted) return;
+    // Text is the easiest to paste back in Restore, but Android can't pass on
+    // more than about 1 MB of it.
+    if (data.length < 200000) {
+      await shareOrExplain(context, ShareParams(text: data, subject: name,
+          sharePositionOrigin: shareOrigin(context)));
+    } else {
+      await shareFile(context, utf8.encode(data),
+          name: name, mimeType: 'application/json');
+    }
   }
 
   Future<void> _exportCsv(CollectionProvider col) async {
@@ -417,8 +433,10 @@ class _State extends State<SettingsScreen> {
       '"${s.notes.replaceAll('"', '""')}"',
       s.retired ? 'yes' : 'no',
     ].join(',')).join('\n');
-    await Share.share('$hdr\n$rows',
-        subject: 'brikstax-${DateTime.now().toIso8601String().substring(0,10)}.csv');
+    if (!mounted) return;
+    await shareFile(context, utf8.encode('$hdr\n$rows'),
+        name: 'brikstax-${DateTime.now().toIso8601String().substring(0,10)}.csv',
+        mimeType: 'text/csv');
   }
 
   Future<void> _clearAll(CollectionProvider col, BrikStaxColors bt) async {
@@ -449,6 +467,11 @@ class _State extends State<SettingsScreen> {
     if (ok == true) {
       for (final s in col.sets.toList()) await col.remove(s.id);
     }
+  }
+
+  // These jobs carry on after you leave Settings.
+  void _update(VoidCallback change) {
+    if (mounted) setState(change);
   }
 
   void _snack(String msg) {

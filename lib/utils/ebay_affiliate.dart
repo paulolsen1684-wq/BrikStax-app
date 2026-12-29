@@ -11,6 +11,10 @@
 // search link in the meantime (nothing breaks for the user).
 const String _kEbayCampaignId = '5339171029';
 
+/// eBay's id for its US site, required on affiliate links:
+/// developer.ebay.com/api-docs/buy/static/ref-epn-link.html
+const String kEbayUsRotationId = '711-53200-19255-0';
+
 /// A link to eBay's sold/completed listings for [setNum]/[setName] -- "what
 /// did this actually sell for," not just asking prices from active
 /// listings. [source] tags which part of the app the click came from
@@ -26,6 +30,7 @@ String ebayAffiliateSoldSearchUrl({
     'LH_Complete': '1',
     'mkevt': '1',
     'mkcid': '1',
+    'mkrid': kEbayUsRotationId,
     'toolid': '10001',
     'customid': source,
     if (_kEbayCampaignId.isNotEmpty) 'campid': _kEbayCampaignId,

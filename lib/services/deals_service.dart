@@ -39,8 +39,9 @@ class Deal {
     return pct.round();
   }
 
-  bool get isExpired =>
-      expires != null && DateTime.now().isAfter(expires!);
+  /// `expires` is only a date, so the deal lasts until that day is over.
+  bool get isExpired => expires != null &&
+      DateTime.now().isAfter(expires!.add(const Duration(days: 1)));
 
   factory Deal.fromJson(Map<String, dynamic> j) => Deal(
     id:          j['id']          as String? ?? '',
@@ -49,11 +50,9 @@ class Deal {
     retailPrice: (j['retailPrice'] as num?)?.toDouble(),
     dealPrice:   (j['dealPrice']   as num?)?.toDouble(),
     retailer:    j['retailer']    as String?,
-    url:         j['url']         as String? ?? '',
+    url:         (j['url'] as String? ?? '').replaceAll('&amp;', '&'),
     imageUrl:    j['imageUrl']    as String?,
-    expires:     j['expires'] != null
-        ? DateTime.tryParse(j['expires'] as String)
-        : null,
+    expires:     DateTime.tryParse(j['expires'] as String? ?? ''),
     featured:    j['featured']    as bool? ?? false,
     note:        j['note']        as String?,
   );
@@ -71,6 +70,7 @@ class DealsService {
   DateTime?   _fetchedAt;
 
   /// Returns non-expired deals. Cached for the session (refreshes after 6h).
+  /// With [force], a failure throws, so the caller can say so.
   Future<List<Deal>> fetch({bool force = false}) async {
     final fresh = _fetchedAt != null &&
         DateTime.now().difference(_fetchedAt!).inHours < 6;
@@ -80,7 +80,9 @@ class DealsService {
       final res = await http
           .get(Uri.parse(_endpoint))
           .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return _cache ?? [];
+      if (res.statusCode != 200) {
+        throw Exception('Deals error ${res.statusCode}');
+      }
 
       final data  = jsonDecode(res.body) as Map<String, dynamic>;
       final raw   = (data['deals'] as List?) ?? [];
@@ -93,6 +95,7 @@ class DealsService {
       _fetchedAt = DateTime.now();
       return deals;
     } catch (_) {
+      if (force) rethrow;
       return _cache ?? [];
     }
   }

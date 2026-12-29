@@ -98,6 +98,9 @@ class ThemeService extends ChangeNotifier {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.surface2,
+        // Without this the text takes the bar's own color.
+        contentTextStyle: BrikType.ui(size: 14, color: c.tx),
+        actionTextColor: c.primary,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(color: c.primary),

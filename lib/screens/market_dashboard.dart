@@ -179,7 +179,7 @@ class MarketHeader extends StatelessWidget {
                         showGroundAccessory: false)))),
                 parts: [
                   '${fmtCount(loot.briks)} Briks',
-                  '${streak.streak}🔥',
+                  '${LootService.daysInARow(streak, DateTime.now())}🔥',
                 ],
                 onTap: () => streak.canClaim
                     ? _push(context, const MarketDailyReward())
@@ -219,9 +219,8 @@ class _PortfolioCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bt = context.bt;
     final market = col.totalMarket;
-    final paid = col.totalEffective;
-    final gain = market - paid;
-    final pct = paid > 0 ? gain / paid * 100 : null;
+    final gained = gainOf(col.sets);
+    final gain = gained?.amount ?? 0, pct = gained?.percent;
 
     double valueOf(String status) => col.sets
         .where((s) => s.status == status)

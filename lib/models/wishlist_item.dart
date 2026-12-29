@@ -123,6 +123,7 @@ class WishlistItem {
     List<PricePoint>? priceHistory,
     bool?     notifyOnTarget,
     bool?     notifyOnDrop,
+    bool      clearTarget = false,
   }) => WishlistItem(
     id:            id,
     num:           num,
@@ -130,7 +131,7 @@ class WishlistItem {
     imageUrl:      imageUrl        ?? this.imageUrl,
     theme:         theme          ?? this.theme,
     retailPrice:   retailPrice    ?? this.retailPrice,
-    targetPrice:   targetPrice    ?? this.targetPrice,
+    targetPrice:   clearTarget ? null : targetPrice ?? this.targetPrice,
     currentPrice:  currentPrice   ?? this.currentPrice,
     lastChecked:   lastChecked    ?? this.lastChecked,
     priceHistory:  priceHistory   ?? this.priceHistory,

@@ -11,6 +11,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../../../providers/collection.dart';
@@ -278,31 +279,53 @@ class LootService extends ChangeNotifier {
     );
   }
 
+  /// The saved Briks, streak and bundles couldn't be read. Nothing is saved
+  /// while that is so, or an empty wallet would replace the real one.
+  bool _unread = false;
+
   Future<void> init() async {
+    for (var tries = 1; ; tries++) {
+      try {
+        await _read();
+        _unread = false;
+        break;
+      } catch (e, stack) {
+        _unread = true;
+        if (tries == 4) {
+          Sentry.captureException(e, stackTrace: stack);
+          break;
+        }
+        await Future.delayed(Duration(milliseconds: 300 * tries));
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _read() async {
+    final db    = await _database;
+    final sRows = await db.query('loot_state', where: 'id = 1');
+    final bRows = await db.query('bundle_state', where: 'id = 1');
+    // Row 2 of the same table, so no schema change was needed.
+    final gRows = await db.query('bundle_state', where: 'id = 2');
+    final wRows = await db.query('wallet', where: 'id = 1');
+    if (wRows.isNotEmpty) _briks = wRows.first['briks'] as int;
+    // A damaged row stays damaged: go on without it.
     try {
-      final db   = await _database;
-      final rows = await db.query('loot_state', where: 'id = 1');
-      if (rows.isNotEmpty) {
-        final data = jsonDecode(rows.first['data'] as String) as Map<String, dynamic>;
-        _streak = DailyStreak.fromJson(data);
-      }
-      final bRows = await db.query('bundle_state', where: 'id = 1');
-      if (bRows.isNotEmpty) {
-        final data = jsonDecode(bRows.first['data'] as String) as List;
-        _unlockedBundles.addAll(data.cast<String>());
-      }
-      // Row 2 of the same table, so no schema change was needed.
-      final gRows = await db.query('bundle_state', where: 'id = 2');
-      if (gRows.isNotEmpty) {
-        final data = jsonDecode(gRows.first['data'] as String) as List;
-        _grantedBundles.addAll(data.cast<String>());
-      }
-      final wRows = await db.query('wallet', where: 'id = 1');
-      if (wRows.isNotEmpty) {
-        _briks = wRows.first['briks'] as int;
+      if (sRows.isNotEmpty) {
+        _streak = DailyStreak.fromJson(
+            jsonDecode(sRows.first['data'] as String) as Map<String, dynamic>);
       }
     } catch (_) {}
-    notifyListeners();
+    for (final (rows, into) in [
+      (bRows, _unlockedBundles), (gRows, _grantedBundles),
+    ]) {
+      try {
+        if (rows.isNotEmpty) {
+          into.addAll((jsonDecode(rows.first['data'] as String) as List)
+              .cast<String>());
+        }
+      } catch (_) {}
+    }
   }
 
   // All three save helpers notify at the end, after the write attempt --
@@ -313,6 +336,7 @@ class LootService extends ChangeNotifier {
   // spendBriks, equipBundle, unlockBundle, etc.) already passes through, so
   // notifying here covers all of them without needing a call in each.
   Future<void> _saveStreak() async {
+    if (_unread) return notifyListeners();
     try {
       final db = await _database;
       await db.insert('loot_state',
@@ -323,6 +347,7 @@ class LootService extends ChangeNotifier {
   }
 
   Future<void> _saveBundles() async {
+    if (_unread) return notifyListeners();
     try {
       final db = await _database;
       await db.insert('bundle_state',
@@ -336,6 +361,7 @@ class LootService extends ChangeNotifier {
   }
 
   Future<void> _saveBriks() async {
+    if (_unread) return notifyListeners();
     try {
       final db = await _database;
       await db.insert('wallet', {'id': 1, 'briks': _briks},
@@ -393,6 +419,11 @@ class LootService extends ChangeNotifier {
     return DateTime(last.year, last.month, last.day) == yesterday
         ? s.streak + 1 : 1;
   }
+
+  /// Days in a row as of [now]: 0 once a day has been missed, even though
+  /// the old count is kept until the next claim.
+  static int daysInARow(DailyStreak s, DateTime now) =>
+      s.canClaim ? claimDay(s, now) - 1 : s.streak;
 
   // ── Daily claim ──────────────────────────────────────────────────────────
   Future<ClaimResult?> claimDaily() async {
@@ -540,6 +571,7 @@ class LootService extends ChangeNotifier {
 
   // ── Bundle checking ──────────────────────────────────────────────────────
   Future<List<CosmeticBundle>> checkBundles(CollectionProvider col) async {
+    if (_unread) return []; // everything would look newly completed
     final newBundles = <CosmeticBundle>[];
 
     for (final bundle in AllBundles.all) {
@@ -557,8 +589,7 @@ class LootService extends ChangeNotifier {
   bool _meetsBundleCondition(String bundleId, CollectionProvider col) {
     final sets   = col.sets;
     final market = col.totalMarket;
-    final paid   = col.totalPaid;
-    final roi    = paid > 0 ? (market - paid) / paid * 100 : 0.0;
+    final roi    = col.portfolioRoi ?? 0;
 
     switch (bundleId) {
       case 'bundle_xwing':

@@ -2,6 +2,7 @@
 //
 // Handles deep links from widgets (brikstax://scan, brikstax://lookup, brikstax://set/<num>)
 // throughout the app's lifecycle, not just on startup.
+import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
@@ -10,6 +11,7 @@ class DeepLinkService {
   static final instance = DeepLinkService._();
 
   AppLinks? _appLinks;
+  StreamSubscription<Uri>? _links;
   VoidCallback? _onScan;
   VoidCallback? _onLookup;
   Function(String)? _onSetDetail;
@@ -29,7 +31,8 @@ class DeepLinkService {
   }
 
   void _listenDeepLinks() {
-    _appLinks?.uriLinkStream.listen(
+    _links?.cancel(); // one listener, or every link opens twice
+    _links = _appLinks?.uriLinkStream.listen(
       (uri) {
         if (uri.host == 'scan') {
           _onScan?.call();
