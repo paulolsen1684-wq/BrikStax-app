@@ -1637,7 +1637,6 @@ var stringToBytes = qrcode.stringToBytes;
 
 // worker.js
 var EBAY_CACHE_TTL_DAYS = 7;
-var BARCODE_CACHE_TTL_DAYS = 90;
 // BrickEconomy's real cap is 100 requests/day + 4/min -- shared across every
 // install of the app, with no per-user quota concept at all (eBay's own
 // 1350/month cap, by contrast, is ~30-45x more generous). Cap set to 90, not
@@ -2596,10 +2595,14 @@ function buildAmazonAffiliateLink(rawUrl) {
   return u.toString();
 }
 __name(buildAmazonAffiliateLink, "buildAmazonAffiliateLink");
+// eBay's id for its US site, required on affiliate links:
+// developer.ebay.com/api-docs/buy/static/ref-epn-link.html
+var EBAY_US_ROTATION_ID = "711-53200-19255-0";
 function buildEbayAffiliateLink(rawUrl) {
   const u = new URL(rawUrl);
   u.searchParams.set("mkevt", "1");
   u.searchParams.set("mkcid", "1");
+  if (/(^|\.)ebay\.com$/.test(u.hostname)) u.searchParams.set("mkrid", EBAY_US_ROTATION_ID);
   u.searchParams.set("toolid", "10001");
   u.searchParams.set("customid", "ebaydeal");
   if (EBAY_CAMPAIGN_ID) u.searchParams.set("campid", EBAY_CAMPAIGN_ID);
@@ -3384,17 +3387,25 @@ async function handleBarcodeCache(request, env) {
   }
 }
 __name(handleBarcodeCache, "handleBarcodeCache");
+// iPhones read a 12-digit UPC as 13 digits with a 0 in front, so both forms
+// of a US barcode have to find the same row.
+function barcodeForms(code) {
+  if (/^0\d{12}$/.test(code)) return [code.slice(1), code];
+  if (/^\d{12}$/.test(code)) return [code, "0" + code];
+  return [code];
+}
+__name(barcodeForms, "barcodeForms");
 async function handleBarcode(url, env) {
   const ean = url.searchParams.get("ean");
   if (!ean) return err("Missing ean param");
   if (env.PRICE_CACHE) {
     try {
-      const row = await env.PRICE_CACHE.prepare("SELECT * FROM barcode_cache WHERE barcode = ?").bind(ean).first();
-      if (row) {
-        const ageMs = Date.now() - row.cached_at;
-        if (ageMs < BARCODE_CACHE_TTL_DAYS * 864e5)
-          return json({ source: "cache", barcode: ean, set_num: row.set_num, set_name: row.set_name });
-      }
+      // A box's barcode never changes, so a saved one never expires.
+      const forms = barcodeForms(ean);
+      const row = await env.PRICE_CACHE.prepare(
+        `SELECT * FROM barcode_cache WHERE barcode IN (${forms.map(() => "?").join(",")}) LIMIT 1`
+      ).bind(...forms).first();
+      if (row) return json({ source: "cache", barcode: ean, set_num: row.set_num, set_name: row.set_name });
     } catch (e) {
       console.error("D1 barcode read:", e.message);
     }
@@ -3446,7 +3457,7 @@ async function handleBarcodeSubmit(request, env) {
     return err("Missing barcode, set_num, or user_id");
   }
   const cleanSetNum = String(set_num).replace(/-\d+$/, "").trim();
-  const cleanBarcode = String(barcode).trim();
+  const cleanBarcode = barcodeForms(String(barcode).trim())[0];
   try {
     await env.PRICE_CACHE.prepare(`
       INSERT INTO barcode_submissions (barcode, set_num, user_id, submitted_at)
@@ -4609,7 +4620,9 @@ async function handleCommunityFeed(url, env) {
     }
     const posts = postRows.map((r) => ({
       id: r.id,
-      userId: r.user_id,
+      // Never the poster's real id: it is all the server asks for when someone
+      // likes or claims rewards. Released apps need the field to be a string.
+      userId: `post-${r.id}`,
       imageUrl: `${env.PUBLIC_WORKER_URL || "https://brikstax-worker.paul-olsen1684.workers.dev"}/community/photo/${encodeURIComponent(r.image_key)}`,
       caption: r.caption,
       setNum: r.set_num,
