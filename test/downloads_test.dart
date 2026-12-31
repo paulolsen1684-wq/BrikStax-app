@@ -25,6 +25,6 @@ void main() {
   });
 
   test('shared set links are web addresses', () {
-    expect(setPageUrl('75355'), 'https://brikstax.pages.dev/set?n=75355');
+    expect(setPageUrl('75355'), 'https://brikstax.app/set?n=75355');
   });
 }

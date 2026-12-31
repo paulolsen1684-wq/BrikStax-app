@@ -12,8 +12,8 @@ you are the one who answers Apple, so change them if they are wrong.
 | Promotional text | `LISTING.md` > Promotional text |
 | Description | `LISTING.md` > Description |
 | Keywords | `LISTING.md` > Keywords |
-| Support URL | `https://brikstax.pages.dev` |
-| Marketing URL | `https://brikstax.pages.dev` (optional) |
+| Support URL | `https://brikstax.app` |
+| Marketing URL | `https://brikstax.app` (optional) |
 | What's New | bottom of `IOS_RELEASE_GUIDE.md` |
 | Copyright | `2026 Paul Olsen` (check how you want it to read) |
 | Build | build 12 (2.5.0), once it has finished processing |
@@ -46,7 +46,7 @@ From `cloudflare-site/privacy.html`:
 | Diagnostics > Crash Data, Performance Data (Sentry) | Yes | No | No | App Functionality |
 | Contact info, location, purchases, browsing | No | | | |
 
-Privacy Policy URL: `https://brikstax.pages.dev/privacy`
+Privacy Policy URL: `https://brikstax.app/privacy`
 
 ## 4. Age rating
 

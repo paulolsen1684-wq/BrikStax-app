@@ -23,6 +23,7 @@ import 'deal_history_screen.dart';
 import 'parts_merger_screen.dart';
 import 'collection_share_screen.dart';
 import 'invite_screen.dart';
+import '../services/constants.dart' show kSiteUrl;
 import '../services/backup_service.dart';
 import '../services/invite_service.dart';
 import '../services/local_notification_service.dart';
@@ -44,8 +45,8 @@ class _State extends State<SettingsScreen> {
   final _rbCtrl = TextEditingController();
 
   static const String _kFeedbackForm  = 'https://docs.google.com/forms/d/e/1FAIpQLSes471gG7jptEtzWDtJ3zB5haOXwu4Td_loctCvAYz9sk5TYw/viewform';
-  static const String _kPrivacyPolicy = 'https://brikstax.pages.dev/privacy';
-  static const String _kTermsOfService= 'https://brikstax.pages.dev/terms';
+  static const String _kPrivacyPolicy = '$kSiteUrl/privacy';
+  static const String _kTermsOfService= '$kSiteUrl/terms';
   static const String _kAppStoreReview =
       'https://apps.apple.com/app/id6794055836?action=write-review';
   static const String _kPlayListing   =

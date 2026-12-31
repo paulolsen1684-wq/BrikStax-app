@@ -47,5 +47,5 @@ class K {
 
 /// The public website. Shared cards link here, so someone without the app has
 /// somewhere to land. The set page is cloudflare-site/set.html.
-const kSiteUrl = 'https://brikstax.pages.dev';
+const kSiteUrl = 'https://brikstax.app';
 String setPageUrl(String num) => '$kSiteUrl/set?n=${Uri.encodeQueryComponent(num)}';
