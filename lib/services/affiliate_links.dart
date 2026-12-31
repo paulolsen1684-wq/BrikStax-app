@@ -1,18 +1,19 @@
 // lib/services/affiliate_links.dart
 //
-// Amazon/eBay affiliate SEARCH links for a LEGO set. There's no specific
+// Amazon/eBay/Target SEARCH links for a LEGO set. There's no specific
 // product URL for an arbitrary set -- Rebrickable doesn't give us an ASIN
 // or eBay listing id -- so unlike the Worker's buildAmazonAffiliateLink/
 // buildEbayAffiliateLink (which tag one human-curated deal URL), these
-// build a search results page instead, with the same tag/campaign id
-// already attached from the start. See K.amazonTag/K.ebayCampaignId for
-// why embedding these client-side is fine (public identifiers, not keys).
+// build a search results page instead. eBay's carries our campaign id
+// (K.ebayCampaignId, a public identifier, not a key).
 import '../utils/ebay_affiliate.dart';
 import 'constants.dart';
 
+/// No partner code: Amazon declined the application in September 2026, and its
+/// app policy doesn't allow price tracking.
 String amazonSearchUrl(String setNum, String name) {
   final q = Uri.encodeQueryComponent('LEGO $setNum $name'.trim());
-  return 'https://www.amazon.com/s?k=$q&tag=${K.amazonTag}';
+  return 'https://www.amazon.com/s?k=$q';
 }
 
 String ebaySearchUrl(String setNum, String name) {

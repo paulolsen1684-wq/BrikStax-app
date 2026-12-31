@@ -40,6 +40,12 @@ class Deal {
     return pct.round();
   }
 
+  /// Dollars off the original price, or null when it isn't below it.
+  double? get saved {
+    final off = (retailPrice ?? 0) - (dealPrice ?? double.infinity);
+    return off > 0 ? off : null;
+  }
+
   /// `expires` is only a date, so the deal lasts until that day is over.
   bool get isExpired => expires != null &&
       DateTime.now().isAfter(expires!.add(const Duration(days: 1)));

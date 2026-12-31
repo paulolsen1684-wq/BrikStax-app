@@ -1689,7 +1689,8 @@ var COMMUNITY_SUBMIT_COOLDOWN_MS = 6 * 60 * 60 * 1e3;
 var TRUSTED_SUBMIT_COOLDOWN_MS = 2 * 60 * 60 * 1e3;
 var BRIKS_PER_LIKE = 1;
 var COMMUNITY_POST_LIFETIME_MS = 6 * 24 * 60 * 60 * 1e3;
-var AMAZON_TAG = "brikstax-20";
+// Empty: Amazon declined the partner application in September 2026.
+var AMAZON_TAG = "";
 var EBAY_CAMPAIGN_ID = "5339171029";
 var CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -2452,12 +2453,16 @@ async function handleDiscord(request, env, ctx) {
     if (customId && customId.startsWith("deal_post:")) {
       return discordReply("\u2139\uFE0F This button is retired. Paste the link into `/deallink` instead.");
     }
-    if (customId && customId.startsWith("deal_store:")) return handleDealStoreButton(customId, body, env);
+    if (customId && customId.startsWith("deal_store:")) return discordReply("\u2139\uFE0F That message is from the old version. Send the link again.");
+    if (customId && customId.startsWith("deal_form:")) return openDealForm(customId, body, env);
+    if (customId && customId.startsWith("deal_search:")) return askDealStore(customId, body, env);
+    if (customId && customId.startsWith("deal_pick:")) return postDealSearch(customId, body, env);
     if (customId && customId.startsWith("deal_remove:")) return handleDealRemoveButton(customId, body, env);
     return discordReply("\u2753 Unknown button.");
   }
   if (body.type === 5) {
     const customId = body.data.custom_id;
+    if (customId && customId.startsWith("deal_form:")) return submitDealForm(customId, body, env, ctx);
     return discordReply("\u2753 Unknown modal.");
   }
   if (body.type === 2) {
@@ -2659,7 +2664,8 @@ async function handleDiscord(request, env, ctx) {
 __name(handleDiscord, "handleDiscord");
 function buildAmazonAffiliateLink(rawUrl) {
   const u = new URL(rawUrl);
-  u.searchParams.set("tag", AMAZON_TAG);
+  u.searchParams.delete("tag");
+  if (AMAZON_TAG) u.searchParams.set("tag", AMAZON_TAG);
   return u.toString();
 }
 __name(buildAmazonAffiliateLink, "buildAmazonAffiliateLink");
@@ -5349,6 +5355,16 @@ function readDealLink(raw) {
   let u;
   try {
     u = new URL(String(raw).trim().replace(/&amp;/g, "&"));
+    // Forwarding links carry the store's address inside them.
+    for (const k of ["u", "u2", "url", "murl"]) {
+      const inner = u.searchParams.get(k);
+      if (!inner || !/^https?:\/\//.test(inner)) continue;
+      const to = new URL(inner);
+      if (Object.values(DEAL_STORES).some(([, d]) => to.hostname === d || to.hostname === "www." + d)) {
+        u = to;
+        break;
+      }
+    }
   } catch (_) {
     return null;
   }
@@ -5375,17 +5391,18 @@ function readDealLink(raw) {
   }
   // Drop everything after the address: other sites' referral codes live there.
   let url = null;
+  const search = /\/(search|s)\/?$|^\/sch\//.test(u.pathname);
   if (store) {
     const clean = new URL(u.origin + u.pathname);
     clean.protocol = "https:";
-    if (/\/(search|s)\/?$|^\/sch\//.test(u.pathname)) {
+    if (search) {
       for (const k of ["q", "searchTerm", "_nkw", "k"]) if (u.searchParams.has(k)) clean.searchParams.set(k, u.searchParams.get(k));
     }
     url = clean.toString();
     if (store === "amazon") url = buildAmazonAffiliateLink(url.replace(/\/ref=.*$/, ""));
     if (store === "ebay") url = buildEbayAffiliateLink(url);
   }
-  return { store, url, price, nums: [...new Set(nums)].slice(0, 3) };
+  return { store, url, search, price, host, words: words.replace(/\/dp(\/.*)?$/, ""), nums: [...new Set(nums)].slice(0, 3) };
 }
 __name(readDealLink, "readDealLink");
 async function askBrickset(num, signal, env) {
@@ -5480,32 +5497,34 @@ function dealSummary(d) {
   return `**${d.title}** (${d.set_num}) \u2014 $${d.deal_price.toFixed(2)}` + (off == null ? ", no retail price yet (added later if Brickset has it)" : off > 0 ? `, ${off}% off $${d.retail_price.toFixed(2)}` : `, \u26A0\uFE0F not below retail ($${d.retail_price.toFixed(2)})`);
 }
 __name(dealSummary, "dealSummary");
-// Puts a waiting deal live. The same set at the same store replaces the deal
-// already up. A waiting deal has expires_at 0, so the app never sees it.
-async function publishDeal(id, url, retailer, days, user, env) {
+// Puts a deal live. The same set at the same store replaces the deal
+// already up.
+async function publishDeal(d, user, env) {
   const db = env.PRICE_CACHE;
   const now = Date.now();
-  const d = await db.prepare("SELECT * FROM deals WHERE id = ?").bind(id).first();
-  if (!d) return { content: "\u274C That deal is gone. Send the link again." };
+  const retailer = DEAL_STORES[d.store][0];
+  const row = {
+    title: `LEGO ${d.set.name}`.replace(/^LEGO LEGO/i, "LEGO"),
+    set_num: d.set.num,
+    retail_price: d.retail || d.set.retail,
+    deal_price: d.price
+  };
   const old = await db.prepare(
-    "DELETE FROM deals WHERE set_num = ? AND retailer = ? AND id != ? AND expires_at > ? RETURNING id"
-  ).bind(d.set_num, retailer, id, now).all();
-  await db.prepare(
-    "UPDATE deals SET url = ?, retailer = ?, expires_at = ?, created_at = ? WHERE id = ?"
-  ).bind(url, retailer, now + days * 864e5, now, id).run();
+    "DELETE FROM deals WHERE set_num = ? AND retailer = ? AND expires_at > ? RETURNING id"
+  ).bind(d.set.num, retailer, now).all();
+  const { id } = await db.prepare(`
+    INSERT INTO deals (title, set_num, retail_price, deal_price, retailer, url, image_url, note, featured, expires_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+  `).bind(row.title, row.set_num, row.retail_price, row.deal_price, retailer, d.url, d.set.image, d.note, d.featured, now + d.days * 864e5, now).first();
+  const page = d.search ? "a search, not the exact page" : "the exact page";
+  const code = d.store === "ebay" ? "your partner code is on it" : "no partner code for this store yet";
   return {
-    content: `\u2705 ${old.results?.length ? "Deal updated" : "Deal posted"} (${retailer}, ${days} days): ${dealSummary(d)}\n<${url}>`,
+    content: `\u2705 ${old.results?.length ? "Deal updated" : "Deal posted"} (${retailer}, ${d.days} days): ${dealSummary(row)}${d.warn || ""}\nOpens ${page}; ${code}.\n<${d.url}>`,
     components: [{ type: 1, components: [{ type: 2, style: 4, label: "Remove", custom_id: `deal_remove:${id}:${user}` }] }]
   };
 }
 __name(publishDeal, "publishDeal");
-async function handleDealLinkDeferred(linkUrl, options, body, env) {
-  let reply;
-  try {
-    reply = await makeDealFromLink(linkUrl, options, discordUser(body), env);
-  } catch (e) {
-    reply = { content: `\u274C Something went wrong: ${e.message}` };
-  }
+async function editDiscordReply(body, reply) {
   const res = await fetch(`https://discord.com/api/v10/webhooks/${body.application_id}/${body.token}/messages/@original`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -5513,68 +5532,204 @@ async function handleDealLinkDeferred(linkUrl, options, body, env) {
   });
   if (!res.ok) console.error("Failed to edit deferred reply:", res.status);
 }
+__name(editDiscordReply, "editDiscordReply");
+async function handleDealLinkDeferred(linkUrl, options, body, env) {
+  let reply;
+  try {
+    reply = await makeDealFromLink(linkUrl, options, discordUser(body), env);
+  } catch (e) {
+    reply = { content: `\u274C Something went wrong: ${e.message}` };
+  }
+  await editDiscordReply(body, reply);
+}
 __name(handleDealLinkDeferred, "handleDealLinkDeferred");
+// Every link sent is kept in deal_links, with what is known about it so far,
+// so a deal can be finished from the buttons and nothing pasted is lost.
+async function saveDealLink(raw, user, draft, env) {
+  await env.PRICE_CACHE.prepare(`CREATE TABLE IF NOT EXISTS deal_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, raw TEXT NOT NULL, user_id TEXT, draft TEXT, created_at INTEGER NOT NULL)`).run();
+  return (await env.PRICE_CACHE.prepare(
+    "INSERT INTO deal_links (raw, user_id, draft, created_at) VALUES (?, ?, ?, ?) RETURNING id"
+  ).bind(String(raw).slice(0, 2000), user, draft ? JSON.stringify(draft) : null, Date.now()).first()).id;
+}
+__name(saveDealLink, "saveDealLink");
+async function loadDealLink(id, env) {
+  const row = await env.PRICE_CACHE.prepare("SELECT draft FROM deal_links WHERE id = ?").bind(Number(id)).first();
+  return row?.draft ? JSON.parse(row.draft) : null;
+}
+__name(loadDealLink, "loadDealLink");
+var DEAL_NOISE = /^(lego|building|build|set|sets|toys?|kit|for|adults?|kids|boys|girls|ages?|gifts?|ideas?|with|and|the|a|an|of|to|in|w|pieces?|pcs?|model|bricks?|new|home|decor|play|collectible|display|\d{1,4})$/;
+var dealWords = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ");
+// Store pages often leave the set number out of the address. Finds sets whose
+// names use the same words, best match first. Reads our own barcode list:
+// Rebrickable's search came back empty from this server. Sets with fewer than
+// five digits are long retired; between equal names the higher number is newer.
+async function guessDealSets(text, env) {
+  const all = dealWords(text);
+  const words = [...new Set(all.filter((w) => w.length > 1 && !DEAL_NOISE.test(w)))].slice(0, 12);
+  if (!words.length) return [];
+  const rows = await env.PRICE_CACHE.prepare(
+    "SELECT DISTINCT set_num, set_name FROM barcode_cache WHERE LENGTH(set_num) = 5"
+  ).all();
+  const have = new Set(all);
+  return (rows.results || []).map((x) => {
+    const name = dealWords(x.set_name || "").filter((w) => !/^(the|a|an|and|of|to|in|with|for)$/.test(w));
+    const hits = name.filter((w) => have.has(w)).length;
+    const real = name.some((w) => words.includes(w));
+    return { num: x.set_num, name: x.set_name, score: real ? hits * hits / name.length : 0 };
+  }).filter((x) => x.score >= 0.5).sort((a, b) => b.score - a.score || b.num - a.num).slice(0, 4);
+}
+__name(guessDealSets, "guessDealSets");
 async function makeDealFromLink(linkUrl, options, user, env) {
   const link = readDealLink(linkUrl);
-  if (!link) return { content: "\u274C That doesn't look like a link." };
-  const price = Number(opt(options, "price") ?? link.price ?? NaN);
-  if (Number.isNaN(price)) return { content: "\u274C That link doesn't include the price. Send it again with the `price` box filled in." };
-  if (!(price > 0)) return { content: "\u274C The price has to be more than 0." };
+  if (!link) {
+    await saveDealLink(linkUrl, user, null, env);
+    return { content: "\u274C That doesn't look like a link." };
+  }
+  const given = opt(options, "price") ?? link.price;
+  const price = given == null ? null : Number(given);
   const typed = String(opt(options, "set") || "").trim().replace(/-1$/, "");
   let set = null;
   for (const n of typed ? [typed] : link.nums) {
     if (/^[A-Za-z0-9]{3,12}$/.test(n)) set = await lookUpDealSet(n, env);
     if (set) break;
   }
-  if (!set) {
-    return { content: typed ? `\u274C Couldn't find set ${typed}. Check the number.` : "\u274C Couldn't find a set number in that link. Send it again with the `set` box filled in." };
-  }
-  const days = Math.min(Math.max(Number(opt(options, "days")) || DEAL_DAYS, 1), 30);
-  const now = Date.now();
-  const row = {
-    title: `LEGO ${set.name}`.replace(/^LEGO LEGO/i, "LEGO"),
-    set_num: set.num,
-    retail_price: Number(opt(options, "retail")) || set.retail,
-    deal_price: price
+  const d = {
+    store: link.store,
+    url: link.url,
+    search: link.search,
+    host: link.host,
+    price: price > 0 ? price : null,
+    set,
+    guesses: set || typed ? [] : await guessDealSets(link.words, env),
+    retail: Number(opt(options, "retail")) || null,
+    days: Math.min(Math.max(Number(opt(options, "days")) || DEAL_DAYS, 1), 30),
+    note: opt(options, "note") || null,
+    featured: opt(options, "featured") ? 1 : 0,
+    warn: link.price && price > 0 && Math.abs(link.price - price) >= 0.5 ? `\n\u26A0\uFE0F The link says $${link.price.toFixed(2)}, you typed $${price.toFixed(2)}.` : ""
   };
-  const added = await env.PRICE_CACHE.prepare(`
-    INSERT INTO deals (title, set_num, retail_price, deal_price, url, image_url, note, featured, expires_at, created_at)
-    VALUES (?, ?, ?, ?, '', ?, ?, ?, 0, ?) RETURNING id
-  `).bind(row.title, row.set_num, row.retail_price, price, set.image, opt(options, "note") || null, opt(options, "featured") ? 1 : 0, now).first();
-  const warn = link.price && Math.abs(link.price - price) >= 0.5 ? `\n\u26A0\uFE0F The link says $${link.price.toFixed(2)}, you typed $${price.toFixed(2)}.` : "";
-  if (link.store) {
-    const done = await publishDeal(added.id, link.url, DEAL_STORES[link.store][0], days, user, env);
-    return { ...done, content: done.content + warn };
-  }
-  const named = String(opt(options, "retailer") || "").toLowerCase().replace(/\.com$|[^a-z]/g, "");
-  if (DEAL_STORES[named]?.[2]) {
-    const done = await publishDeal(added.id, DEAL_STORES[named][2](set.num), DEAL_STORES[named][0], days, user, env);
-    return { ...done, content: done.content + warn };
-  }
-  const buttons = Object.keys(DEAL_STORES).map((k) => ({
-    type: 2,
-    style: 1,
-    label: DEAL_STORES[k][0],
-    custom_id: `deal_store:${added.id}:${user}:${days}:${k}`
-  }));
-  return {
-    content: `${dealSummary(row)}${warn}\nWhich store has it? It posts when you tap one.`,
-    // Discord refuses a row of more than five.
-    components: [buttons.slice(0, 3), buttons.slice(3)].map((components) => ({ type: 1, components }))
-  };
+  const id = await saveDealLink(linkUrl, user, d, env);
+  if (d.store && d.set && d.price) return publishDeal(d, user, env);
+  const problem = price != null && !d.price ? "\u274C The price has to be more than 0.\n" : typed && !set ? `\u274C Couldn't find set ${typed}.\n` : "";
+  return dealQuestion(id, user, d, problem);
 }
 __name(makeDealFromLink, "makeDealFromLink");
-// Type 7 replaces the message the button was on.
-var discordEdit = (data) => new Response(JSON.stringify({ type: 7, data }), { headers: { "Content-Type": "application/json" } });
-async function handleDealStoreButton(customId, body, env) {
-  const [, id, user, days, key] = customId.split(":");
-  if (user !== discordUser(body)) return discordReply("\u274C Only the person who sent the link can do that.");
-  const d = await env.PRICE_CACHE.prepare("SELECT set_num FROM deals WHERE id = ?").bind(Number(id)).first();
-  const store = DEAL_STORES[key];
-  if (!d || !store?.[2]) return discordEdit({ content: "\u274C That deal is gone. Send the link again.", components: [] });
-  return discordEdit(await publishDeal(Number(id), store[2](d.set_num), store[0], Number(days), user, env));
+var dealButton = (label, custom_id, style = 1) => ({ type: 2, style, label: label.slice(0, 80), custom_id });
+// What the bot still needs, with buttons that answer it.
+function dealQuestion(id, user, d, problem = "") {
+  const form = (num) => `deal_form:${id}:${user}:${num}`;
+  const reply = (content, buttons) => ({ content: problem + content + (d.warn || ""), components: [{ type: 1, components: buttons }] });
+  const price = d.price ? ` for $${d.price.toFixed(2)}` : "";
+  if (d.store) {
+    const at = DEAL_STORES[d.store][0];
+    if (d.set) return reply(`**LEGO ${d.set.name}** (${d.set.num}) at ${at}. What's the price?`, [dealButton("Enter price", form(d.set.num))]);
+    if (d.guesses.length) return reply(`${at} link saved${price}. Which set is it?`, [
+      ...d.guesses.map((g) => dealButton(`${g.num} ${g.name}`, form(g.num))),
+      dealButton("Another set", form(""), 2)
+    ]);
+    return reply(`${at} link saved${price}. I couldn't tell which set it is.`, [dealButton("Enter set and price", form(""))]);
+  }
+  const what = d.set ? `**LEGO ${d.set.name}** (${d.set.num})${price}. ` : "";
+  const why = d.host.endsWith("slickdeals.net") ? "That's the Slickdeals page, not the store's."
+    : /^(a\.co|amzn\.to|ebay\.us|walmrt\.us)$/.test(d.host) ? "That's a short link, which can carry someone else's code."
+    : "I don't know that store.";
+  const buttons = [dealButton("Paste store link", form(d.set?.num || ""))];
+  if (d.set && d.price) buttons.push(dealButton("Post a search instead", `deal_search:${id}:${user}`, 2));
+  return reply(`${what}${why} Open the deal at the store, copy the full address, and paste it here.`, buttons);
 }
-__name(handleDealStoreButton, "handleDealStoreButton");
+__name(dealQuestion, "dealQuestion");
+// Type 7 replaces the message the button was on. Type 6 leaves it for now.
+var discordEdit = (data) => new Response(JSON.stringify({ type: 7, data }), { headers: { "Content-Type": "application/json" } });
+var discordLater = () => new Response(JSON.stringify({ type: 6 }), { headers: { "Content-Type": "application/json" } });
+var NOT_YOUR_DEAL = "\u274C Only the person who sent the link can do that.";
+var DEAL_GONE = "\u274C That deal is gone. Send the link again.";
+async function openDealForm(customId, body, env) {
+  const [, id, user, num] = customId.split(":");
+  if (user !== discordUser(body)) return discordReply(NOT_YOUR_DEAL);
+  const d = await loadDealLink(id, env);
+  if (!d) return discordReply(DEAL_GONE);
+  const box = (custom_id, label, value, required = true, placeholder) => ({
+    type: 1,
+    components: [{ type: 4, style: 1, custom_id, label, required, ...value ? { value: String(value) } : {}, ...placeholder ? { placeholder } : {} }]
+  });
+  return new Response(JSON.stringify({
+    type: DISCORD_MODAL,
+    data: {
+      custom_id: `deal_form:${id}:${user}`,
+      title: "Post this deal",
+      components: [
+        ...d.store ? [] : [box("link", "Store link", null, true, "https://www.walmart.com/ip/...")],
+        box("price", "Deal price", d.price?.toFixed(2), true, "48.00"),
+        box("set", "Set number", num, true, "10342"),
+        box("retail", "Original price (if you know it)", (d.retail || (d.set?.num === num && d.set?.retail) || null)?.toFixed(2), false, "59.99")
+      ]
+    }
+  }), { headers: { "Content-Type": "application/json" } });
+}
+__name(openDealForm, "openDealForm");
+function submitDealForm(customId, body, env, ctx) {
+  const [, id, user] = customId.split(":");
+  if (user !== discordUser(body)) return discordReply(NOT_YOUR_DEAL);
+  ctx.waitUntil((async () => {
+    let reply;
+    try {
+      reply = await finishDeal(id, user, body, env);
+    } catch (e) {
+      reply = { content: `\u274C Something went wrong: ${e.message}` };
+    }
+    await editDiscordReply(body, reply);
+  })());
+  return discordLater();
+}
+__name(submitDealForm, "submitDealForm");
+async function finishDeal(id, user, body, env) {
+  const d = await loadDealLink(id, env);
+  if (!d) return { content: DEAL_GONE, components: [] };
+  const typed = Object.fromEntries(body.data.components.flatMap((r) => r.components).map((c) => [c.custom_id, String(c.value || "").trim()]));
+  const money = (t) => {
+    const n = Number(String(t || "").replace(/[$,\s]/g, ""));
+    return n > 0 ? n : null;
+  };
+  d.warn = "";
+  d.price = money(typed.price);
+  d.retail = money(typed.retail);
+  const num = typed.set.replace(/-1$/, "");
+  if (d.set?.num !== num) d.set = /^[A-Za-z0-9]{3,12}$/.test(num) ? await lookUpDealSet(num, env) : null;
+  let problem = "";
+  if (!d.price) problem = "\u274C The price has to be a number above 0.\n";
+  else if (!d.set) problem = `\u274C Couldn't find set ${num.slice(0, 20)}.\n`;
+  if (!d.store) {
+    const link = readDealLink(typed.link);
+    await saveDealLink(typed.link, user, null, env);
+    if (link?.store) Object.assign(d, { store: link.store, url: link.url, search: link.search });
+    else {
+      if (link) d.host = link.host;
+      else problem = "\u274C That doesn't look like a link.\n";
+    }
+  }
+  await env.PRICE_CACHE.prepare("UPDATE deal_links SET draft = ? WHERE id = ?").bind(JSON.stringify(d), Number(id)).run();
+  return d.store && d.set && d.price ? publishDeal(d, user, env) : dealQuestion(id, user, d, problem);
+}
+__name(finishDeal, "finishDeal");
+async function askDealStore(customId, body, env) {
+  const [, id, user] = customId.split(":");
+  if (user !== discordUser(body)) return discordReply(NOT_YOUR_DEAL);
+  const buttons = Object.keys(DEAL_STORES).map((k) => dealButton(DEAL_STORES[k][0], `deal_pick:${id}:${user}:${k}`));
+  return discordEdit({
+    content: "Which store's search should it open? It posts when you tap one.",
+    // Discord refuses a row of more than five.
+    components: [buttons.slice(0, 3), buttons.slice(3)].map((components) => ({ type: 1, components }))
+  });
+}
+__name(askDealStore, "askDealStore");
+async function postDealSearch(customId, body, env) {
+  const [, id, user, store] = customId.split(":");
+  if (user !== discordUser(body)) return discordReply(NOT_YOUR_DEAL);
+  const d = await loadDealLink(id, env);
+  if (!d?.set || !d.price || !DEAL_STORES[store]) return discordEdit({ content: DEAL_GONE, components: [] });
+  return discordEdit(await publishDeal({ ...d, store, search: true, url: DEAL_STORES[store][2](d.set.num) }, user, env));
+}
+__name(postDealSearch, "postDealSearch");
 async function handleDealRemoveButton(customId, body, env) {
   const [, id, user] = customId.split(":");
   if (user !== discordUser(body)) return discordReply("\u274C Only the person who posted this can remove it.");

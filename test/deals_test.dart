@@ -84,4 +84,27 @@ void main() {
     expect(find.text('On your wishlist'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('show the original price and how much is off', (t) async {
+    t.view
+      ..physicalSize = const Size(320, 700)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Deal deal(double? retail, double price) => Deal.fromJson({
+          'title': 'D', 'url': 'https://x.com',
+          'retailPrice': retail, 'dealPrice': price});
+    Future<void> show(Deal d) => t.pumpWidget(MaterialApp(
+        theme: ThemeService.instance.activeTheme,
+        home: Scaffold(body: MarketDealTile(deal: d))));
+
+    await show(deal(199.99, 108.56));
+    expect(find.text(r'$108.56'), findsOneWidget);
+    expect(find.text(r'$199.99'), findsOneWidget);
+    expect(find.text(r'$91.43 off (46%)'), findsOneWidget);
+    await show(deal(null, 24));
+    expect(find.textContaining(' off'), findsNothing);
+    await show(deal(20, 24));
+    expect(find.textContaining(' off'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
 }

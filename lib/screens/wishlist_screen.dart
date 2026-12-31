@@ -190,8 +190,7 @@ class _State extends State<WishlistScreen> {
                   const SizedBox(height: BrikSpace.md),
               itemBuilder: (_, i) => i < items.length
                   ? _marketCard(bt, items[i])
-                  : Text('BrikStax may earn a commission from shop links. As '
-                      'an Amazon Associate, we earn from qualifying purchases.',
+                  : Text('BrikStax may earn a commission from shop links.',
                       textAlign: TextAlign.center,
                       style: BrikType.ui(size: 12, color: bt.tx2)),
             )),
@@ -399,8 +398,8 @@ class _State extends State<WishlistScreen> {
   }
 
   // Search links, not a specific listing -- there's no ASIN/eBay item id
-  // for an arbitrary set, just a set number + name. Amazon and eBay carry BrikStax's
-  // own affiliate tag (see services/affiliate_links.dart). Each chip is
+  // for an arbitrary set, just a set number + name. eBay carries BrikStax's
+  // own campaign id (see services/affiliate_links.dart). Each chip is
   // its own GestureDetector nested inside the card's (onTap: _showEdit) --
   // Flutter's gesture arena resolves the tap to whichever recognizer is
   // innermost, so tapping a chip opens the link instead of the edit sheet.

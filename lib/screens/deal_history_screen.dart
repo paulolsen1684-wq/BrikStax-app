@@ -212,8 +212,9 @@ class MarketDealTile extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
                       decoration: bt.pill(bt.positive, outlined: false),
-                      child: Text('$off% off', style: BrikType.num(size: 12,
-                          color: bt.positive)),
+                      child: Text(
+                          '\$${deal.saved!.toStringAsFixed(2)} off ($off%)',
+                          style: BrikType.num(size: 12, color: bt.positive)),
                     )
                   else if (off != null && off < 0)
                     const WarningChip('Above retail'),
