@@ -26,6 +26,7 @@ import '../modules/avatar/widgets/deal_of_day_card.dart';
 import '../modules/avatar/widgets/near_miss_card.dart';
 import '../modules/avatar/widgets/hidden_themes_screen.dart';
 import '../providers/collection.dart';
+import '../services/first_steps_service.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
 import '../widgets/market.dart';
@@ -37,23 +38,12 @@ import 'add_set.dart';
 import 'login_event_screen.dart';
 import 'market_shell.dart';
 import 'parts_checker_screen.dart';
+import 'pick_look_screen.dart';
 import 'scanner.dart';
 import 'set_detail.dart';
 import 'set_lookup_screen.dart';
 import 'settings.dart';
-
-String _grouped(String digits) => digits.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-
-/// 1840 → "1,840".
-String fmtCount(int v) => _grouped(v.toString());
-
-/// 14820.5 → "$14,821" or, with cents, "$14,820.50".
-String fmtMoney(double v, {bool cents = false}) {
-  final parts = v.abs().toStringAsFixed(cents ? 2 : 0).split('.');
-  return '${v < 0 ? '-' : ''}\$${_grouped(parts[0])}'
-      '${parts.length > 1 ? '.${parts[1]}' : ''}';
-}
+import '../utils/money.dart';
 
 void _push(BuildContext context, Widget screen) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -101,15 +91,24 @@ class MarketDashboard extends StatelessWidget {
                 const SizedBox(height: BrikSpace.lg),
                 const LoginEventBanner(),
                 const WhatsNewBanner(),
-                if (col.count == 0)
-                  const _EmptyState()
-                else ...[
-                  _PortfolioCard(col: col),
-                  gap,
-                  const _QuickActions(),
-                  const SizedBox(height: BrikSpace.xl),
-                  _MarketMovers(col: col),
-                ],
+                ListenableBuilder(
+                    listenable: FirstStepsService.instance,
+                    builder: (_, __) {
+                  final steps = FirstStepsService.instance.visible;
+                  if (col.count == 0 && !steps) return const _EmptyState();
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                    _PortfolioCard(col: col),
+                    gap,
+                    if (steps) ...[FirstStepsCard(col: col), gap],
+                    const _QuickActions(),
+                    if (col.count > 0) ...[
+                      const SizedBox(height: BrikSpace.xl),
+                      _MarketMovers(col: col),
+                    ],
+                  ]);
+                }),
                 gap,
                 // Claiming the daily brick is one of the five tasks.
                 ListenableBuilder(listenable: LootService.instance,
@@ -246,7 +245,10 @@ class _PortfolioCard extends StatelessWidget {
                       weight: FontWeight.w700)),
             ),
             const SizedBox(height: 4),
-            if (pct != null)
+            if (col.pricing)
+              Text('Checking eBay prices…',
+                  style: BrikType.ui(size: 13, color: bt.tx2))
+            else if (pct != null)
               Text.rich(TextSpan(children: [
                 TextSpan(
                   text: '${gain >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}% '
@@ -388,7 +390,8 @@ class _MarketMovers extends StatelessWidget {
       const MarketSectionHeader('Market Movers'),
       const SizedBox(height: BrikSpace.xs),
       SizedBox(
-        height: 96,
+        // Grows with the phone's text size.
+        height: 34 + 62 * MediaQuery.textScalerOf(context).scale(14) / 14,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
@@ -433,7 +436,7 @@ class _MoverCard extends StatelessWidget {
                 Text(set.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: BrikType.ui(size: 14, color: bt.tx)),
                 const SizedBox(height: 4),
-                Row(children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Row(children: [
                   if (price != null) ...[
                     Text(fmtMoney(price, cents: true),
                         style: BrikType.num(size: 14, color: bt.tx,
@@ -441,7 +444,7 @@ class _MoverCard extends StatelessWidget {
                     const SizedBox(width: 6),
                   ],
                   DeltaPill(pct),
-                ]),
+                ])),
               ],
             )),
           ]),
@@ -592,4 +595,92 @@ class _EmptyState extends StatelessWidget {
       ]),
     );
   }
+}
+
+// ── First steps (new players) ─────────────────────────────────────────────────
+class FirstStepsCard extends StatelessWidget {
+  final CollectionProvider col;
+  const FirstStepsCard({super.key, required this.col});
+
+  void _open(BuildContext context, FirstStep step) {
+    if (step == FirstStep.seeWorth && col.count > 0) {
+      final s = col.sets.first;
+      col.fetchPrice(s.id); // again, if it failed when the set was added
+      return _push(context, SetDetailScreen(setId: s.id));
+    }
+    _push(context, switch (step) {
+      FirstStep.addSet || FirstStep.seeWorth => const AddSetScreen(),
+      FirstStep.pickLook => const PickLookScreen(),
+      FirstStep.claimReward => const MarketDailyReward(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = context.bt;
+    final svc = FirstStepsService.instance;
+    final next = svc.next;
+    const total = FirstStep.values;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(BrikSpace.lg, BrikSpace.sm,
+          BrikSpace.lg, BrikSpace.lg),
+      decoration: bt.card(),
+      child: Material(type: MaterialType.transparency, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text.rich(TextSpan(
+            text: 'First steps ',
+            style: BrikType.ui(size: 16, color: bt.tx,
+                weight: FontWeight.w700),
+            children: [TextSpan(text: '${svc.doneCount} of ${total.length}',
+                style: BrikType.num(size: 13, color: bt.tx2))],
+          ))),
+          if (next == null)
+            const SizedBox(height: 48)
+          else
+            TextButton(onPressed: svc.hide,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero,
+                    alignment: Alignment.centerRight),
+                child: Text('Hide',
+                style: BrikType.ui(size: 13, color: bt.tx2))),
+        ]),
+        for (final step in total) ...[
+          if (step != total.first) Divider(height: 1, color: bt.cardBorder),
+          _row(context, bt, step, svc.isDone(step)),
+        ],
+        const SizedBox(height: BrikSpace.md),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: bt.primary, foregroundColor: bt.onPrimary,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BrikRadius.control))),
+          onPressed: next == null ? svc.hide : () => _open(context, next),
+          child: Text(next?.label ?? 'Done', style: BrikType.ui(size: 15,
+              color: bt.onPrimary, weight: FontWeight.w700)),
+        ),
+      ])),
+    );
+  }
+
+  Widget _row(BuildContext context, BrikStaxColors bt, FirstStep step,
+      bool done) => Semantics(
+    checked: done,
+    child: InkWell(
+      onTap: done ? null : () => _open(context, step),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Icon(done ? Icons.check_circle_rounded : Icons.circle_outlined,
+              size: 24, color: done ? bt.positive : bt.tx3),
+          const SizedBox(width: BrikSpace.md),
+          Expanded(child: Text(step.label, style: BrikType.ui(size: 15,
+              color: done ? bt.tx2 : bt.tx, weight: FontWeight.w600))),
+          Text('+${FirstStepsService.briksPerStep}', style: BrikType.num(
+              size: 14, color: done ? bt.tx3 : bt.primary,
+              weight: FontWeight.w700)),
+        ]),
+      ),
+    ),
+  );
 }

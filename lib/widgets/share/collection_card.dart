@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models/lego_set.dart';
 import '../../modules/avatar/services/achievement_service.dart';
 import '../../modules/avatar/widgets/pixel_avatar_widget.dart';
-import '../../screens/market_dashboard.dart' show fmtCount, fmtMoney;
+import '../../utils/money.dart';
 import '../../theme/app_themes.dart';
 import '../../theme/tokens.dart';
 import 'photo_backdrop.dart';

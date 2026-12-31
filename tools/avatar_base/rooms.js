@@ -1,7 +1,7 @@
-// The four Den rooms that never had a picture: Map Room, Shadow Realm,
-// Workbench, Snowfield. Each starts from a room that has one (same basement,
+// Den rooms drawn in code: Map Room, Shadow Realm, Workbench, Snowfield,
+// Clubhouse. Each starts from a room that has one (same basement,
 // recolored) and gets its own things drawn on a grid of 3x3 pixels.
-//   node tools/avatar_base/rooms.js [outDir]     default assets/avatar/dens
+//   node tools/avatar_base/rooms.js [outDir] [room]     default: assets/avatar/dens, all of them
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { png } = require('./avatar_base.js');
 const DENS = path.join(__dirname, '../../assets/avatar/dens'), OUT = process.argv[2] || DENS;
@@ -161,4 +161,59 @@ function snowfield() {
   r.line(X - 9, 111, X - 20, 102, 0x4a3426, 0, 2); r.line(X - 16, 105, X - 19, 98, 0x4a3426); r.line(X + 9, 111, X + 19, 104, 0x4a3426, 0, 2); r.line(X + 16, 106, X + 21, 110, 0x4a3426);
   r.flush(); r.save('bg_snowfield');
 }
-maproom(); shadowrealm(); workbench(); snowfield();
+// The room for inviting five friends: a sofa, a neon sign, everyone's picture.
+function clubhouse() {
+  const r = new Room('bg_sunfadedroom'), k = 0x1c120c, L = 88, lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
+  // Paint the walls: spread from a few spots, stopping at the dark outlines.
+  const wall = new Uint8Array(W * H), todo = [[300, 300], [30, 300], [1230, 300], [800, 300], [1000, 280], [1000, 600], [1080, 600], [1210, 450], [940, 460], [1140, 600], [1192, 600], [1250, 640], [813, 400], [1085, 470], [1090, 330], [975, 600]].map(([x, y]) => y * W + x);
+  // Radio, photo, lamp, shelf, table and its legs, window: never painted.
+  const In = (q, x, y) => { let c = false; for (let a = 0, b = q.length - 1; a < q.length; b = a++) { const [u, v] = q[a], [e, f] = q[b]; if (v > y !== f > y && x < (e - u) * (y - v) / (f - v) + u) c = !c; } return c; };
+  const box4 = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], shine = [box4(830, 83, 1054, 238), [[1126, 356], [1180, 356], [1197, 424], [1182, 434], [1106, 432], [1102, 418]]];
+  const things = [...shine, [[690, 364], [794, 364], [804, 374], [804, 444], [680, 444], [680, 374]], [[836, 353], [904, 357], [904, 430], [890, 445], [822, 441], [826, 410]], box4(1146, 432, 1162, 496), box4(1124, 490, 1186, 514), [[672, 428], [912, 428], [932, 448], [932, 668], [652, 668], [652, 448]], [[944, 490], [1188, 490], [1241, 542], [1241, 566], [982, 566], [944, 504]], box4(947, 500, 972, 660), box4(980, 560, 1006, 720), box4(1159, 560, 1184, 660), box4(1206, 560, 1234, 720)];
+  const room = (x, y) => y > 117 && y < (x < 78 ? 612 + 78 - x : x > 1177 ? 612 + x - 1177 : 616) && !things.some(q => In(q, x + .5, y + .5));
+  while (todo.length) { const i = todo.pop(), x = i % W, y = i / W | 0; if (wall[i] || !room(x, y) || lum(r.at(x, y)) < 112) continue; wall[i] = 1; if (x) todo.push(i - 1); if (x < W - 1) todo.push(i + 1); todo.push(i - W, i + W); }
+  r.grade((c, x, y) => { const q = lum(c) / 200; if (wall[y * W + x]) { const s = Math.pow(q, 1.5); return [52 * s + 26 * s * s, 122 * s, 128 * s]; } if (shine.some(q => In(q, x, y))) return [c[0] * 1.04, c[1] * 1.02, c[2] * .96]; return [c[0] * .92, c[1] * .84, c[2] * .80]; });
+  // Neon sign.
+  const F = { C: ['.###', '#...', '#...', '#...', '.###'], R: ['###.', '#..#', '###.', '#.#.', '#..#'], E: ['####', '#...', '###.', '#...', '####'], W: ['#...#', '#...#', '#.#.#', '##.##', '#...#'] };
+  const nx = 50, ny = 77, glow = (cx, cy, rx, ry, c, a) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const d = Math.hypot(x / rx, y / ry); if (d < 1) r.px(cx + x, cy + y, c, 0, a * Math.pow(1 - d, 1.4)); } };
+  glow(nx + 40, ny + 9, 64, 34, 0xff5fa8, .5); r.flush(wallOnly);
+  function wallOnly(x, y) { return wall[y * W + x]; }
+  let X = nx; for (const ch of 'CREW') { F[ch].forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') { r.rect(X + i * 4 - 1, ny + j * 4 - 1, 6, 6, 0xd12f7c); } })); F[ch].forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') r.rect(X + i * 4, ny + j * 4, 4, 4, 0xff7fbd); })); F[ch].forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') r.rect(X + i * 4 + 1, ny + j * 4 + 1, 2, 2, 0xfff0f8); })); X += F[ch][0].length * 4 + 5; }
+  r.flush();
+  // Five framed friends.
+  const face = (x, y, bg, skin, hair, style, fr) => { r.rect(x + 2, y + 2, 20, 24, 0x0f2c30, L); r.box(x, y, 20, 24, fr, L, k); r.rect(x + 1, y + 1, 18, 1, mix(hex(fr), [255, 255, 255], .4), L); r.box(x + 2, y + 3, 16, 18, bg, L, k);
+    const D = mix(hex(skin), hex(0x5a2a18), .3); r.rect(x + 5, y + 17, 10, 3, style % 2 ? 0x3f7fd6 : 0xd8433b, L); r.rect(x + 6, y + 8, 8, 9, skin, L); r.rect(x + 12, y + 8, 2, 9, D, L); r.rect(x + 5, y + 6, 10, 3, hair, L);
+    if (style === 1) { r.rect(x + 4, y + 7, 2, 10, hair, L); r.rect(x + 14, y + 7, 2, 10, hair, L); } if (style === 2) r.rect(x + 7, y + 4, 6, 2, hair, L); if (style === 3) { r.rect(x + 3, y + 5, 14, 2, hair, L); r.rect(x + 4, y + 4, 11, 2, hair, L); } if (style === 4) r.rect(x + 6, y + 14, 8, 3, hair, L);
+    r.rect(x + 7, y + 11, 1, 2, k, L); r.rect(x + 11, y + 11, 1, 2, k, L); if (style !== 4) r.rect(x + 8, y + 14, 3, 1, 0x8a3a28, L); };
+  [[36, 113, 0xf2c98a, 0xe8a66c, 0x54382f, 2, 0xd89a55], [61, 110, 0x9fd8e8, 0x8a5a3a, 0x1f1a20, 1, 0xe8e4da], [86, 114, 0xf7b7cf, 0xf2c9a4, 0xd9782b, 3, 0xd89a55], [111, 110, 0xb8e0a8, 0xc98a5c, 0x2b2030, 0, 0xe8e4da], [136, 113, 0xd9c2f2, 0xf0b98c, 0x8a5a34, 4, 0xd89a55]].forEach(a => face(...a));
+  r.flush();
+  // Sofa against the wall.
+  const M = 0xe0a030, Mh = 0xf6c65c, Ml = 0xb87820, Md = 0x84501a, sx = 32, sy = 158, sw = 124; for (let y = 0; y < 12; y++) for (let x = 2 + y; x < sw + 8 - y; x++) r.px(sx + x, sy + 55 + y, 0x1a0e08, 0, .5);
+  r.flush(); for (const x of [sx + 5, sx + sw - 11]) r.box(x, sy + 56, 6, 7, 0x6b4524, 0, k);
+  r.box(sx + 6, sy, sw - 12, 40, M, 0, k); r.px(sx + 6, sy, Md); r.rect(sx + 7, sy + 1, sw - 14, 3, Mh); r.rect(sx + sw / 2 - 1, sy + 4, 1, 28, Md); r.rect(sx + 7, sy + 24, sw - 14, 8, Ml);
+  for (const x of [sx + 36, sx + 88]) { r.rect(x, sy + 13, 2, 2, Md); r.px(x, sy + 12, Mh); }
+  for (const [x, w2] of [[sx + 14, 48], [sx + 62, 48]]) { r.box(x, sy + 30, w2, 14, M, 0, k); r.rect(x + 1, sy + 31, w2 - 2, 4, Mh); r.rect(x + 1, sy + 40, w2 - 2, 3, Ml); }
+  r.box(sx + 13, sy + 43, sw - 26, 14, Ml, 0, k); r.rect(sx + 14, sy + 44, sw - 28, 2, M);
+  for (const x of [sx, sx + sw - 15]) { r.box(x, sy + 18, 15, 40, M, 0, k); r.rect(x + 1, sy + 19, 13, 4, Mh); r.rect(x + 11, sy + 23, 3, 34, Ml); r.rect(x + 1, sy + 23, 13, 1, Ml); }
+  const pillow = (x, y, c) => { const C = hex(c); r.box(x, y, 20, 18, c, 0, k); r.rect(x + 1, y + 1, 18, 2, mix(C, [255, 255, 255], .35)); r.rect(x + 15, y + 3, 4, 14, mix(C, [0, 0, 0], .25)); r.rect(x + 8, y + 7, 4, 4, mix(C, [255, 255, 255], .6)); }; pillow(sx + 17, sy + 13, 0x2f9aa0); pillow(sx + 86, sy + 13, 0xd6457c);
+  r.flush();
+  // On the shelf: board games below, trophies and a cup above.
+  const box = (x, y, w2, h2, c) => { const C = hex(c); r.box(x, y, w2, h2, c, 0, k); r.rect(x + 1, y + 1, w2 - 2, 1, mix(C, [255, 255, 255], .4)); r.rect(x + 5, y + 3, w2 - 14, Math.max(1, h2 - 5), 0xf4ecd8); };
+  box(232, 202, 44, 8, 0xc0392b); box(235, 195, 38, 8, 0x2f74c0); box(233, 189, 40, 7, 0x3f9a50); r.box(284, 197, 13, 13, 0xf2c230, 0, k); r.rect(285, 198, 11, 2, 0xffe28a); r.rect(288, 202, 2, 2, k); r.rect(292, 205, 2, 2, k);
+  const cup = (x, y, c) => { const C = hex(c), hi = mix(C, [255, 255, 255], .5), d = mix(C, [0, 0, 0], .3); r.art(x, y, ['kkkkkkkkkkk', 'k.khcccdk.k', 'k.khcccdk.k', '.kkhcccdkk.', '...khcdk...', '....kck....', '....kck....', '..kkkkkkk..', '..khcccdk..', '..kkkkkkk..'], { k, c, h: hi, d }, 0); }; cup(234, 169, 0xf2b21c); cup(252, 169, 0xb8c2c8); cup(270, 169, 0xc8803e);
+  r.flush();
+  // Balloons tied to the shelf's corner.
+  for (const [x, y, c] of [[206, 86, 0xd8433b], [226, 74, 0xf2c230], [218, 100, 0x3f7fd6]]) { const C = hex(c); r.line(x, y + 13, 220, 150, 0xe8e4da, 0); r.disc(x, y, 10, 12, (a, b, d) => d > .9 ? k : a * a / 9 + (b + 5) * (b + 5) / 9 < 1.4 && a < 0 ? mix(C, [255, 255, 255], .65) : a + b > 8 ? mix(C, [0, 0, 0], .28) : c); r.rect(x - 1, y + 12, 3, 2, k); }
+  r.flush();
+  // Bunting and a string of lights along the top of the wall.
+  const flags = [0xd8433b, 0xf2c230, 0x46a85a, 0x3f7fd6, 0xd6457c, 0xe08a2e], sag = (x, x0, x1, y, d) => y + d * (1 - Math.pow((x - (x0 + x1) / 2) / ((x1 - x0) / 2), 2));
+  for (const [x0, x1] of [[27, 150], [150, 274]]) { for (let x = x0; x <= x1; x++) r.px(x, sag(x, x0, x1, 41, 9), k); let n = 0; for (let x = x0 + 5; x < x1 - 8; x += 12, n++) { const y = Math.round(sag(x + 5, x0, x1, 41, 9)) + 1, c = flags[(n + (x0 > 100 ? 3 : 0)) % 6]; for (let j = 0; j < 12; j++) { const q = 5 - j * .46; for (let i = Math.ceil(-q); i <= q; i++) r.px(x + 5 + i, y + j, Math.abs(i) > q - 1 || j > 10 ? k : i < -q * .3 ? mix(hex(c), [255, 255, 255], .35) : c); } } }
+  r.flush();
+  const W0 = [[27, 98, 62], [98, 180, 62], [180, 274, 60]]; const bulbs = []; for (const [x0, x1, y] of W0) for (let x = x0 + 8; x < x1 - 3; x += 13) bulbs.push([x, Math.round(sag(x, x0, x1, y, 7)) + 2]);
+  for (const [x, y] of bulbs) glow(x, y + 1, 9, 9, 0xffd880, .55); r.flush((x, y) => wall[y * W + x]);
+  for (const [x0, x1, y] of W0) for (let x = x0; x <= x1; x++) r.px(x, sag(x, x0, x1, y, 7), 0x12302f); for (const [x, y] of bulbs) r.art(x - 1, y - 1, ['kkk', 'yyy', 'ywy', '.y.'], { k: 0x12302f, y: 0xffc94a, w: 0xfffbe0 }, 0);
+  r.flush(); r.save('bg_clubhouse');
+}
+const ROOMS = { maproom, shadowrealm, workbench, snowfield, clubhouse };
+for (const n of process.argv[3] ? [process.argv[3]] : Object.keys(ROOMS)) ROOMS[n]();
+

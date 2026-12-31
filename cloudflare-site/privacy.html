@@ -36,7 +36,7 @@ th{background:var(--high);text-align:left}th,td{padding:12px 16px;vertical-align
 <p>The following is stored locally on your device only, and never leaves it except where described below:</p>
 <ul>
   <li>Your LEGO set collection — set numbers, names, purchase price, condition notes, quantities</li>
-  <li>Your wishlist</li>
+  <li>Your wishlist — only its set numbers are sent, to keep prices current (see below)</li>
   <li>Your avatar, unlocked cosmetics, achievements, and daily streak progress</li>
   <li>Your app theme and other preferences</li>
 </ul>
@@ -45,15 +45,17 @@ th{background:var(--high);text-align:left}th,td{padding:12px 16px;vertical-align
 <p>BrikStax talks to a backend we operate (hosted on Cloudflare) to fetch pricing data, cache lookups, and support the optional Community feature. Specifically:</p>
 
 <h3>Anonymous device identifier</h3>
-<p>On first launch, the app generates a random identifier (not tied to your name, email, or any account — there is no account) and stores it on your device. This id is sent alongside two specific actions:</p>
+<p>On first launch, the app generates a random identifier (not tied to your name, email, or any account — there is no account) and stores it on your device. This id is sent alongside these specific actions:</p>
 <ul>
   <li><strong>Barcode corrections</strong> — so we can tell when multiple different devices agree on a barcode-to-set match before trusting it</li>
   <li><strong>Community photo submissions</strong> — so submission cooldowns apply per-device rather than globally</li>
+  <li><strong>Invite codes</strong> — if you invite a friend or enter a friend's code, so we can count who joined and give each code once</li>
 </ul>
 <p>This identifier cannot be used to determine who you are.</p>
 
 <h3>Set numbers, for pricing</h3>
 <p>When you look up or refresh a price, the app sends the LEGO set number and condition (sealed/open) to our server, which checks a shared cache or fetches current pricing from eBay (via a third-party pricing API), Rebrickable, or BrickSet. No personal information is included in these requests.</p>
+<p>If you have a wishlist, the app sends its set numbers to our server about twice a day, so we can check those prices overnight. They are sent without your device identifier, a name, or your target prices. We keep one combined list of wanted sets, not who wants them, and a set is removed after 30 days if no app asks for it.</p>
 
 <h3>Community photos</h3>
 <p>If you choose to submit a photo to the Community feed:</p>
@@ -75,6 +77,7 @@ th{background:var(--high);text-align:left}th,td{padding:12px 16px;vertical-align
 <div class="scroll"><table>
 <tr><th>Service</th><th>What it sees</th><th>Why</th></tr>
 <tr><td>Rebrickable</td><td>Set/theme numbers</td><td>Set &amp; theme lookup</td></tr>
+<tr><td>Frankfurter</td><td>Nothing about you</td><td>Daily exchange rates, if you show prices in another currency</td></tr>
 <tr><td>BrickSet</td><td>Set numbers</td><td>Retail price &amp; barcode lookup</td></tr>
 <tr><td>eBay (via RapidAPI)</td><td>Set numbers &amp; condition</td><td>Market price estimates — routed through our own server, so eBay never sees your device directly</td></tr>
 <tr><td>Sentry</td><td>Technical diagnostics</td><td>Crash/error reporting</td></tr>

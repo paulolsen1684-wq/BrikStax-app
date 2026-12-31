@@ -1,6 +1,7 @@
 // lib/models/lego_set.dart
 import 'package:flutter/material.dart' show Color;
 import '../services/constants.dart';
+import '../services/currency_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PRICE POINT
@@ -220,8 +221,12 @@ class LegoSet {
   final OpenExtras openExtras;
 
   // Purchase
-  final double?         retail;
-  final double?         paid;
+  // As typed or fetched, in [retailIn]/[paidIn]. Read [retail] and [paid]
+  // instead: they are in US dollars, like every other price here.
+  final double?         _retail;
+  final double?         _paid;
+  final Currency        retailIn;
+  final Currency        paidIn;
   final PurchaseSource  purchaseSource;
   final double?         insiderPointsOverride; // null = auto-calc at 5%
 
@@ -259,8 +264,10 @@ class LegoSet {
     this.status       = 'sealed',
     this.qty          = 1,
     this.openExtras   = const OpenExtras(),
-    this.retail,
-    this.paid,
+    double? retail,
+    double? paid,
+    this.retailIn     = Currency.usd,
+    this.paidIn       = Currency.usd,
     this.purchaseSource = PurchaseSource.other,
     this.insiderPointsOverride,
     this.ebaySealed,
@@ -272,9 +279,17 @@ class LegoSet {
     this.openZeroResults   = false,
     this.notes        = '',
     required this.addedAt,
-  });
+  }) : _retail = retail, _paid = paid;
 
   // ── Computed ──────────────────────────────────────────────────────────────
+
+  double? get retail => _retail == null ? null
+      : CurrencyService.instance.toUsd(_retail!, retailIn);
+  double? get paid => _paid == null ? null
+      : CurrencyService.instance.toUsd(_paid!, paidIn);
+
+  /// The same number, read as another currency: "70" was pounds all along.
+  LegoSet withPaidIn(Currency c) => copyWith(paid: _paid, paidIn: c);
 
   /// Relevant eBay price for this set's condition
   double? get ebayAvg =>
@@ -383,6 +398,8 @@ class LegoSet {
           : const OpenExtras(),
       retail:               (j['retail'] as dynamic?)?.toDouble(),
       paid:                 (j['paid']   as dynamic?)?.toDouble(),
+      retailIn:             Currency.parse(j['retailIn']),
+      paidIn:               Currency.parse(j['paidIn']),
       purchaseSource:       PurchaseSource.fromKey(j['source'] as String?),
       insiderPointsOverride:(j['insiderPts'] as dynamic?)?.toDouble(),
       ebaySealed:           (j['ebS']    as dynamic?)?.toDouble(),
@@ -417,8 +434,10 @@ class LegoSet {
     'status':     status,
     'qty':        qty,
     'extras':     openExtras.toJson(),
-    'retail':     retail,
-    'paid':       paid,
+    'retail':     _retail,
+    'paid':       _paid,
+    'retailIn':   retailIn.name,
+    'paidIn':     paidIn.name,
     'source':     purchaseSource.key,
     'insiderPts': insiderPointsOverride,
     'ebS':        ebaySealed,
@@ -448,6 +467,8 @@ class LegoSet {
     OpenExtras?     openExtras,
     double?         retail,
     double?         paid,
+    Currency        retailIn = Currency.usd, // of the new [retail]
+    Currency        paidIn   = Currency.usd, // of the new [paid]
     PurchaseSource? purchaseSource,
     double?         insiderPointsOverride,
     double?         ebaySealed,
@@ -476,8 +497,10 @@ class LegoSet {
     status:               status            ?? this.status,
     qty:                  qty               ?? this.qty,
     openExtras:           openExtras        ?? this.openExtras,
-    retail:               clearRetail ? null : retail ?? this.retail,
-    paid:                 clearPaid ? null : paid ?? this.paid,
+    retail:               clearRetail ? null : retail ?? _retail,
+    paid:                 clearPaid ? null : paid ?? _paid,
+    retailIn:             retail != null ? retailIn : this.retailIn,
+    paidIn:               paid != null ? paidIn : this.paidIn,
     purchaseSource:       purchaseSource    ?? this.purchaseSource,
     insiderPointsOverride:insiderPointsOverride ?? this.insiderPointsOverride,
     ebaySealed:           ebaySealed        ?? this.ebaySealed,

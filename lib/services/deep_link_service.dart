@@ -15,6 +15,7 @@ class DeepLinkService {
   VoidCallback? _onScan;
   VoidCallback? _onLookup;
   Function(String)? _onSetDetail;
+  Function(String)? _onInvite;
 
   /// Initialize deep link listening. Call once in main() before runApp().
   /// Pass callbacks for what to do when each deep link is encountered.
@@ -22,10 +23,12 @@ class DeepLinkService {
     required VoidCallback onScan,
     required VoidCallback onLookup,
     required Function(String setNum) onSetDetail,
+    required Function(String code) onInvite,
   }) {
     _onScan = onScan;
     _onLookup = onLookup;
     _onSetDetail = onSetDetail;
+    _onInvite = onInvite;
     _appLinks = AppLinks();
     _listenDeepLinks();
   }
@@ -40,6 +43,8 @@ class DeepLinkService {
           _onLookup?.call();
         } else if (uri.host == 'set' && uri.pathSegments.isNotEmpty) {
           _onSetDetail?.call(uri.pathSegments.first);
+        } else if (uri.host == 'invite' && uri.pathSegments.isNotEmpty) {
+          _onInvite?.call(uri.pathSegments.first);
         }
       },
       onError: (err) {

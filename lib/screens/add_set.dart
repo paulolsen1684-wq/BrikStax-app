@@ -15,6 +15,8 @@ import '../widgets/sheets.dart';
 import '../widgets/set_added_celebration.dart';
 import '../widgets/market.dart';
 import '../utils/price_input.dart';
+import '../utils/money.dart';
+import '../services/currency_service.dart';
 
 class AddSetScreen extends StatefulWidget {
   final String?               initialNum;
@@ -87,6 +89,7 @@ class _State extends State<AddSetScreen> {
   // The number being typed, and what was filled in for it: a new number
   // clears that, but never something the user typed over it.
   String _num = '', _autoName = '', _autoRetail = '';
+  double? _retailUsd; // what [_autoRetail] was, before converting
 
   void _forget() {
     _rb = null;
@@ -96,6 +99,7 @@ class _State extends State<AddSetScreen> {
     if (_cName.text == _autoName) _cName.text = '';
     if (_cRet.text == _autoRetail) _cRet.text = '';
     _autoName = _autoRetail = '';
+    _retailUsd = null;
   }
 
   Future<void> _lookup(String num) async {
@@ -129,7 +133,7 @@ class _State extends State<AddSetScreen> {
       if (!mounted || details == null || typed != _cNum.text.trim()) return;
       if (details.retail != null && _cRet.text.isEmpty) {
         setState(() =>
-            _cRet.text = _autoRetail = details.retail!.toStringAsFixed(2));
+            _cRet.text = _autoRetail = moneyInput(_retailUsd = details.retail));
       }
       _exitDate = details.exitDate;
       _minifigs = details.minifigs;
@@ -139,12 +143,17 @@ class _State extends State<AddSetScreen> {
   Future<void> _save() async {
     if (!(_form.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
+    final cur = CurrencyService.instance.current;
+    // Left as filled in: keep the dollar price it came from.
+    final filled = _autoRetail.isNotEmpty && _cRet.text == _autoRetail;
     final result = await context.read<CollectionProvider>().addSet(
       num:            _cNum.text.trim(),
       name:           _cName.text.trim(),
       status:         _status,
       qty:            math.max(1, int.tryParse(_cQty.text.trim()) ?? 1),
-      retail:         parsePrice(_cRet.text),
+      retail:         filled ? _retailUsd : parsePrice(_cRet.text),
+      retailIn:       filled ? Currency.usd : cur,
+      paidIn:         cur,
       paid:           parsePrice(_cPaid.text),
       notes:          _cNotes.text.trim(),
       pieces:         _rb?['num_parts'] as int?,
@@ -347,12 +356,12 @@ class _State extends State<AddSetScreen> {
                 // ── Prices ────────────────────────────────────────────────
                 Row(children: [
                   Expanded(child: _field(bt, 'MSRP / Retail', _cRet,
-                      hint: '0.00', prefix: '\$',
+                      hint: '0.00', prefix: moneySymbol,
                       keyboard: const TextInputType.numberWithOptions(
                           decimal: true))),
                   const SizedBox(width: 12),
                   Expanded(child: _field(bt, 'Price paid', _cPaid,
-                      hint: '0.00', prefix: '\$',
+                      hint: '0.00', prefix: moneySymbol,
                       keyboard: const TextInputType.numberWithOptions(
                           decimal: true))),
                 ]),
@@ -401,7 +410,7 @@ class _State extends State<AddSetScreen> {
                         if (_source.earnsInsiderPoints)
                           Text(
                             _insiderPts > 0
-                                ? '\$${_insiderPts.toStringAsFixed(2)} Insider points (5%)'
+                                ? '$moneySymbol${_insiderPts.toStringAsFixed(2)} Insider points (5%)'
                                 : '5% back in Insider points',
                             style: BT.mono(size: 9, color: BT.c.primary),
                           ),

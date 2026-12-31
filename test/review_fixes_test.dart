@@ -169,9 +169,11 @@ void main() {
       await svc.init();
       await svc.add(WishlistItem(id: 'a', num: '75192', name: 'Falcon',
           addedAt: DateTime(2026)));
+      await pumpEventQueue(); // the sync at start-up
     });
     test('asks for a price and keeps edits made meanwhile', () async {
       _answer = (r) {
+        if (r.url.path.endsWith('wanted')) return http.Response('', 404);
         expect(r.method, 'POST');
         svc.update(svc.items.single.copyWith(targetPrice: 49.99));
         return http.Response(jsonEncode(
@@ -184,7 +186,52 @@ void main() {
       expect(w.targetPrice, 49.99);
       expect(DateTime.now().difference(w.lastChecked!).inHours, 48);
     });
+    test('has no limit, and looks up 10 a day', () async {
+      SharedPreferences.setMockInitialValues({});
+      for (var i = 0; i < 12; i++) {
+        await svc.add(WishlistItem(id: 'n$i', num: '${1000 + i}', name: '',
+            addedAt: DateTime(2026)));
+      }
+      expect(svc.count, 13);
+      var calls = 0;
+      _answer = (r) {
+        if (r.url.path.endsWith('wanted')) return http.Response('', 404);
+        calls++;
+        return http.Response(jsonEncode({'avg': null, 'source': 'live'}), 200);
+      };
+      final before = svc.items.where((w) => w.lastChecked == null).length;
+      final r = await svc.checkAll();
+      expect((calls, r.left), (10, before - 10));
+      await svc.checkAll();
+      expect(calls, 10);
+      for (var i = 0; i < 12; i++) {
+        await svc.remove('n$i');
+      }
+    }, timeout: const Timeout(Duration(seconds: 40)));
+    test('picks up overnight prices, sending only set numbers', () async {
+      SharedPreferences.setMockInitialValues({});
+      await svc.update(svc.items.single.copyWith(lastChecked: DateTime(2026)));
+      final priced = DateTime.now().subtract(const Duration(hours: 5));
+      final asked = <String>[];
+      _answer = (r) {
+        asked.add(r.body);
+        return http.Response(jsonEncode({'prices': {'75192': {'avg': 612.5,
+            'fetched_at': priced.millisecondsSinceEpoch}}}), 200);
+      };
+      final points = svc.items.single.priceHistory.length;
+      expect((await svc.sync()).found, 1);
+      expect(svc.items.single.currentPrice, 612.5);
+      expect(asked, ['{"sets":["75192"]}']);
+      // Not again so soon, and never the same price twice.
+      await svc.sync();
+      expect(asked.length, 1);
+      expect((await svc.sync(always: true)).found, 0);
+      expect(svc.items.single.priceHistory.length, points + 1);
+    });
     test('says when it failed', () async {
+      SharedPreferences.setMockInitialValues({});
+      await svc.update(svc.items.single.copyWith(
+          lastChecked: DateTime(2026)));
       _answer = (_) => http.Response('', 500);
       final r = await svc.checkAll();
       expect((r.found, r.failed), (0, 1));

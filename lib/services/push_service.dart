@@ -193,6 +193,8 @@ class PushService extends ChangeNotifier {
 
     if (!alreadyAttempted) {
       final gotToken = await _requestPermissionAndGetToken();
+      // No Firebase (iPhones, for now) means nobody was asked yet.
+      if (!_firebaseReady) return;
       await prefs.setBool(_kAutoAttemptedKey, true);
       if (!gotToken) {
         _optedIn = false;

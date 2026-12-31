@@ -1,38 +1,37 @@
 // lib/services/wishlist_service.dart
-// Manages the wishlist: persistence (sqflite), the free-tier cap, price checks
+// Manages the wishlist: persistence (sqflite), price checks
 // against the Worker's eBay endpoint, and alert detection. Notifications are
 // handled separately (see notification_service.dart) so this works without that
 // dependency — it computes which items have alerts; the UI/notifier consumes them.
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/wishlist_item.dart';
 import '../models/lego_set.dart' show PricePoint;
 import 'api.dart';
+import 'currency_service.dart';
 
 class WishlistService extends ChangeNotifier {
   WishlistService._();
   static final WishlistService instance = WishlistService._();
 
-  // Free tier allows this many; Pro = unlimited. Tune as needed.
-  static const int freeTierCap = 5;
+  /// Prices looked up on eBay per day. Every player shares one monthly
+  /// allowance, and the wishlist itself has no limit.
+  static const checksPerDay = 10;
+  static const _kChecks = 'wishlist_checks';
+  static const _kSynced = 'wishlist_synced';
 
   // A drop of this fraction since last check counts as a "price drop" alert.
   static const double dropThreshold = 0.10; // 10%
 
   Database? _db;
   final List<WishlistItem> _items = [];
-  bool _isPro = false; // wire to your entitlement check when Pro launches
 
   List<WishlistItem> get items => List.unmodifiable(_items);
-  bool get isPro => _isPro;
   int  get count => _items.length;
-  bool get atCap => !_isPro && _items.length >= freeTierCap;
-  int  get remainingFreeSlots =>
-      _isPro ? 9999 : (freeTierCap - _items.length).clamp(0, freeTierCap);
-
-  void setProStatus(bool pro) { _isPro = pro; notifyListeners(); }
 
   // ── Storage ────────────────────────────────────────────────────────────────
 
@@ -54,7 +53,23 @@ class WishlistService extends ChangeNotifier {
     return _db!;
   }
 
+  /// Targets set while the app only knew dollars.
+  int get targetsInDollars => _items.where((w) =>
+      w.targetPrice != null && w.targetIn == Currency.usd).length;
+
+  /// They were typed in [c] all along: the numbers stay as they are.
+  Future<void> readTargetsAs(Currency c) async {
+    for (final w in _items.toList()) {
+      if (w.targetPrice != null && w.targetIn == Currency.usd) {
+        await update(w.withTargetIn(c));
+      }
+    }
+  }
+
   Future<void> init() async {
+    CurrencyService.instance
+      ..removeListener(notifyListeners)
+      ..addListener(notifyListeners);
     try {
       final db = await _database;
       final rows = await db.query('wishlist', orderBy: 'added DESC');
@@ -67,6 +82,7 @@ class WishlistService extends ChangeNotifier {
       }
       notifyListeners();
     } catch (_) {}
+    unawaited(sync());
   }
 
   Future<void> _persist(WishlistItem item) async {
@@ -82,14 +98,36 @@ class WishlistService extends ChangeNotifier {
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
 
-  /// Returns false if blocked by the free-tier cap.
-  Future<bool> add(WishlistItem item) async {
-    if (atCap) return false;
-    if (_items.any((w) => w.num == item.num)) return true; // already there
+  Future<void> add(WishlistItem item) async {
+    if (_items.any((w) => w.num == item.num)) return; // already there
     _items.insert(0, item);
     await _persist(item);
     notifyListeners();
-    return true;
+    unawaited(sync(always: true));
+  }
+
+  /// Puts back a backup's items. One already here for the same set is
+  /// replaced.
+  Future<int> restore(List<WishlistItem> saved) async {
+    var n = 0;
+    for (final w in saved) {
+      if (w.num.isEmpty) continue;
+      final i = _items.indexWhere((x) => x.num == w.num);
+      final id = i >= 0 ? _items[i].id
+          : _items.any((x) => x.id == w.id) ? w.num : w.id;
+      final item = WishlistItem.fromJson({...w.toJson(), 'id': id});
+      if (i >= 0) {
+        _items[i] = item;
+      } else {
+        _items.add(item);
+      }
+      await _persist(item);
+      n++;
+    }
+    _items.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    notifyListeners();
+    unawaited(sync(always: true));
+    return n;
   }
 
   Future<void> remove(String id) async {
@@ -129,6 +167,12 @@ class WishlistService extends ChangeNotifier {
     final priced = DateTime.now()
         .subtract(Duration(hours: data?['age_hours'] as int? ?? 0));
 
+    return PriceCheck(found: true, live: live,
+        alert: await _applyPrice(item, price, priced));
+  }
+
+  Future<WishlistAlert?> _applyPrice(
+      WishlistItem item, double price, DateTime priced) async {
     final prev = item.currentPrice;
     final history = List<PricePoint>.from(item.priceHistory)
       ..add(PricePoint(date: priced, avg: price));
@@ -150,28 +194,111 @@ class WishlistService extends ChangeNotifier {
         alert = WishlistAlert(updated, WishlistAlertKind.drop);
       }
     }
-    return PriceCheck(found: true, live: live, alert: alert);
+    return alert;
   }
 
-  /// Check every item (Pro auto-check, or manual "refresh all").
-  Future<({List<WishlistAlert> alerts, int found, int failed})>
-      checkAll() async {
+  static String _plain(String num) => num.replaceAll(RegExp(r'-\d+$'), '');
+
+  /// Picks up the prices the server looked up overnight, and tells it which
+  /// sets are wanted (just the numbers). About twice a day unless [always].
+  Future<({List<WishlistAlert> alerts, int found})> sync(
+      {bool always = false}) async {
     final alerts = <WishlistAlert>[];
-    var found = 0, failed = 0, wait = false;
-    for (final id in [for (final w in _items) w.id]) {
+    var found = 0;
+    if (_items.isEmpty) return (alerts: alerts, found: found);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final since = now - (prefs.getInt(_kSynced) ?? 0);
+      if (!always && since >= 0 && since < 12 * 3600000) {
+        return (alerts: alerts, found: found);
+      }
+      final nums = {for (final w in _items) _plain(w.num)}.toList();
+      for (var i = 0; i < nums.length; i += 500) {
+        final prices = await Api.instance.fetchWanted(
+            nums.sublist(i, i + 500 > nums.length ? nums.length : i + 500));
+        if (prices == null) return (alerts: alerts, found: found);
+        for (final w in [..._items]) {
+          final p = prices[_plain(w.num)];
+          // checkPrice only knows the age in whole hours, so a price that
+          // close is the one it already has.
+          if (p == null || (w.lastChecked != null &&
+              p.date.difference(w.lastChecked!).inMinutes < 60)) {
+            continue;
+          }
+          final item = _items.where((x) => x.id == w.id).firstOrNull;
+          if (item == null) continue;
+          final alert = await _applyPrice(item, p.avg, p.date);
+          found++;
+          if (alert != null) alerts.add(alert);
+        }
+      }
+      await prefs.setInt(_kSynced, now);
+    } catch (_) {}
+    return (alerts: alerts, found: found);
+  }
+
+  /// Checks the wishes with no price from the last week, the longest waiting
+  /// first. [left] counts those that have to wait for tomorrow.
+  Future<({List<WishlistAlert> alerts, int found, int failed, int left})>
+      checkAll() async {
+    // Prices the server already has cost no lookup.
+    final shared = await sync(always: true);
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final day = '${now.year}-${now.month}-${now.day}';
+    // Today's lookups, and when each set was last asked about (a set without
+    // recent sales has no price to go by).
+    final log = _checkLog(prefs.getString(_kChecks));
+    var used = log['day'] == day ? log['used'] as int? ?? 0 : 0;
+    final asked = Map<String, dynamic>.from(log['asked'] as Map? ?? {});
+
+    DateTime? last(WishlistItem w) {
+      final ms = asked[w.num] as int?;
+      final a = ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+      final p = w.lastChecked;
+      if (a == null || p == null) return a ?? p;
+      return a.isAfter(p) ? a : p;
+    }
+    final due = [
+      for (final w in _items)
+        if (last(w) == null || now.difference(last(w)!).inDays >= 7) w,
+    ]..sort((a, b) => (last(a) ?? DateTime(0)).compareTo(last(b) ?? DateTime(0)));
+
+    final alerts = shared.alerts;
+    var found = shared.found, failed = 0, left = due.length, wait = false;
+    for (final w in due) {
+      if (used >= checksPerDay) break;
+      left--;
       // eBay's price service refuses calls that come too close together.
       if (wait) await Future.delayed(const Duration(milliseconds: 1200));
       try {
-        final check = await checkPrice(id);
+        final check = await checkPrice(w.id);
         wait = check.live;
+        if (check.live) {
+          used++;
+          asked[w.num] = now.millisecondsSinceEpoch;
+        }
         if (check.found) found++;
         if (check.alert != null) alerts.add(check.alert!);
       } on ApiException {
+        used++;
         failed++;
         wait = true;
       }
     }
-    return (alerts: alerts, found: found, failed: failed);
+    asked.removeWhere((num, _) => !contains(num));
+    await prefs.setString(_kChecks,
+        jsonEncode({'day': day, 'used': used, 'asked': asked}));
+    return (alerts: alerts, found: found, failed: failed, left: left);
+  }
+
+  static Map<String, dynamic> _checkLog(String? saved) {
+    try {
+      return jsonDecode(saved ?? '{}') as Map<String, dynamic>;
+    } catch (_) {
+      return {};
+    }
   }
 
   /// Items currently at/below target (for the dashboard "near target" hook).

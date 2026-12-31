@@ -5,6 +5,8 @@
 // backup can earn a dozen rewards at once, and they used to open as a stack
 // of dialogs on top of each other.
 import 'package:flutter/material.dart';
+import '../../../screens/invite_screen.dart';
+import '../../../services/invite_service.dart';
 import '../services/achievement_service.dart';
 import '../services/loot_service.dart';
 import 'achievement_popup.dart';
@@ -21,6 +23,7 @@ class RewardPopupHost extends StatefulWidget {
 class _RewardPopupHostState extends State<RewardPopupHost> {
   final _achievements = AchievementService.instance;
   final _loot = LootService.instance;
+  final _invites = InviteService.instance;
   bool _showing = false;
 
   @override
@@ -28,6 +31,7 @@ class _RewardPopupHostState extends State<RewardPopupHost> {
     super.initState();
     _achievements.addListener(_onChange);
     _loot.addListener(_onChange);
+    _invites.addListener(_onChange);
     _onChange(); // anything earned before this screen was built
   }
 
@@ -35,12 +39,14 @@ class _RewardPopupHostState extends State<RewardPopupHost> {
   void dispose() {
     _achievements.removeListener(_onChange);
     _loot.removeListener(_onChange);
+    _invites.removeListener(_onChange);
     super.dispose();
   }
 
   bool get _hasPending =>
       _achievements.pendingUnlocks.isNotEmpty ||
       _achievements.pendingPieces.isNotEmpty ||
+      _invites.pending.isNotEmpty ||
       _loot.pendingBundles.isNotEmpty;
 
   void _onChange() {
@@ -62,6 +68,10 @@ class _RewardPopupHostState extends State<RewardPopupHost> {
           _achievements.dismissPiece(id);
           await MarketReveal.show(context, id,
               reason: '${trophyPieceById[id]!.trophy} reward');
+        } else if (_invites.pending.isNotEmpty) {
+          final reward = _invites.pending.first;
+          _invites.dismiss(reward);
+          await InviteRewardScreen.show(context, reward);
         } else {
           final bundle = _loot.pendingBundles.first;
           await BundlePopup.show(context, bundle);

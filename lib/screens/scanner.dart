@@ -22,6 +22,7 @@ import '../services/api.dart';
 import 'add_set.dart';
 import 'set_lookup_screen.dart';
 import '../widgets/market.dart';
+import '../utils/money.dart';
 
 const String _kWorkerUrl =
     'https://brikstax-worker.paul-olsen1684.workers.dev';
@@ -496,6 +497,31 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
     }
   }
 
+  Widget _cameraError(BuildContext context, MobileScannerException e) {
+    final denied = e.errorCode == MobileScannerErrorCode.permissionDenied;
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(child: SizedBox(width: 220, child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            denied
+                ? 'BrikStax can\'t use the camera. Allow it in your phone\'s '
+                    'settings, or enter the number instead.'
+                : 'The camera didn\'t start.',
+            textAlign: TextAlign.center,
+            style: BrikType.ui(size: 14, color: Colors.white),
+          ),
+          TextButton(
+            onPressed: () => _controller.start(),
+            child: Text('Try again', style: BrikType.ui(size: 14,
+                color: BT.c.primary, weight: FontWeight.w700)),
+          ),
+        ],
+      ))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -504,6 +530,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
         MobileScanner(
           controller: _controller,
           onDetect: _onDetect,
+          errorBuilder: _cameraError,
         ),
 
         Center(
@@ -538,7 +565,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                   ),
                 ),
                 const Spacer(),
-                Container(
+                if (DevMode.instance.isOn) Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: BT.c.positive.withOpacity(.2),
@@ -551,7 +578,7 @@ class _LiveScannerScreenState extends State<_LiveScannerScreen> {
                 GestureDetector(
                   onTap: () async {
                     await _controller.toggleTorch();
-                    setState(() => _torchOn = !_torchOn);
+                    if (mounted) setState(() => _torchOn = !_torchOn);
                   },
                   child: Container(
                     width: 40, height: 40,
@@ -816,7 +843,7 @@ class RetailCheckSheet extends StatelessWidget {
       child: Row(children: [
         Text(label, style: BT.mono(size: 11, color: color)),
         const Spacer(),
-        Text('\$${price.toStringAsFixed(2)}',
+        Text(fmtMoney(price, cents: true),
             style: BT.display(size: 20, color: valueColor)),
       ]),
     );

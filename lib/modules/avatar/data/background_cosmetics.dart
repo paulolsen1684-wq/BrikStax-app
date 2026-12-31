@@ -158,6 +158,8 @@ const List<BackgroundCosmetic> allBackgroundCosmetics = [
   BackgroundCosmetic(id: 'bg_bathtime', name: 'Bath Time', slot: CosmeticSlot.background, assetPath: '', rarity: CosmeticRarity.common, description: "The Rubber Duck's natural habitat."),
   BackgroundCosmetic(id: 'bg_coffeenook', name: 'Coffee Nook', slot: CosmeticSlot.background, assetPath: '', rarity: CosmeticRarity.common, description: 'The Coffee Mug never actually leaves.'),
   BackgroundCosmetic(id: 'bg_displaycase', name: 'Display Case', slot: CosmeticSlot.background, assetPath: '', rarity: CosmeticRarity.rare, description: 'Where the First Edition Tag stays mint.'),
+  // From inviting five friends (invite_service.dart).
+  BackgroundCosmetic(id: 'bg_clubhouse', name: 'Clubhouse', slot: CosmeticSlot.background, assetPath: '', rarity: CosmeticRarity.legendary, isQuestExclusive: true, description: 'Built for the whole crew.'),
 ];
 
 Map<String, BackgroundCosmetic> get backgroundCosmeticsById =>

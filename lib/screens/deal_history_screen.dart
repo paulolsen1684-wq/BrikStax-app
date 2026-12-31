@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/deals_service.dart';
+import '../services/wishlist_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
 import '../theme/tokens.dart';
@@ -104,13 +105,19 @@ class _State extends State<DealHistoryScreen> {
                 : RefreshIndicator(
                     onRefresh: _load,
                     color: BT.c.primary,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                      itemCount: _deals!.length,
-                      itemBuilder: (_, i) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: MarketDealTile(deal: _deals![i]),
-                      ),
+                    child: ListenableBuilder(
+                      listenable: WishlistService.instance,
+                      builder: (_, __) {
+                        final deals = Deal.wishedFirst(_deals!);
+                        return ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                          itemCount: deals.length,
+                          itemBuilder: (_, i) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: MarketDealTile(deal: deals[i]),
+                          ),
+                        );
+                      },
                     ),
                   )),
         ]),
@@ -163,6 +170,18 @@ class MarketDealTile extends StatelessWidget {
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (deal.onWishlist)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Row(children: [
+                      Icon(Icons.favorite_rounded, size: 14,
+                          color: bt.primary),
+                      const SizedBox(width: BrikSpace.xs),
+                      Flexible(child: Text('On your wishlist',
+                          style: BrikType.ui(size: 12, color: bt.primary,
+                              weight: FontWeight.w600))),
+                    ]),
+                  ),
                 if (meta.isNotEmpty || deal.featured)
                   Row(children: [
                     Expanded(child: Text(meta, maxLines: 1,

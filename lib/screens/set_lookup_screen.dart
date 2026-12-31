@@ -25,6 +25,7 @@ import '../theme/tokens.dart';
 import 'add_set.dart';
 import 'set_detail.dart';
 import '../widgets/market.dart';
+import '../utils/money.dart';
 
 class SetLookupScreen extends StatefulWidget {
   /// Looked up straight away, e.g. from a scanned share card.
@@ -49,7 +50,7 @@ class _State extends State<SetLookupScreen> {
   double? _ebaySealed;
   double? _ebayOpen;
 
-  String _lookedUpNum = ''; // the exact string we last successfully resolved
+  String _wanted = ''; // the number being looked up or shown
 
   @override
   void initState() {
@@ -72,9 +73,11 @@ class _State extends State<SetLookupScreen> {
   void _onNumChange() {
     final v = _numCtrl.text.trim();
     if (v.length < 4) {
-      if (_rb != null || _error != null) {
-        setState(() { _rb = null; _bs = null; _error = null; _ebaySealed = null; _ebayOpen = null; });
-      }
+      _wanted = '';
+      setState(() {
+        _looking = false; _ebayLoading = false; _error = null;
+        _rb = null; _bs = null; _ebaySealed = null; _ebayOpen = null;
+      });
       return;
     }
     Future.delayed(const Duration(milliseconds: 650), () {
@@ -83,7 +86,8 @@ class _State extends State<SetLookupScreen> {
   }
 
   Future<void> _lookup(String num) async {
-    if (_looking || num == _lookedUpNum) return;
+    if (num == _wanted) return;
+    _wanted = num; // a newer number replaces a lookup still under way
     setState(() {
       _looking = true;
       _error = null;
@@ -91,51 +95,52 @@ class _State extends State<SetLookupScreen> {
       _bs = null;
       _ebaySealed = null;
       _ebayOpen = null;
+      _ebayLoading = false;
     });
 
     final rb = await Api.instance.fetchSet(num);
-    if (!mounted) return;
+    if (!mounted || _wanted != num) return;
     if (rb == null) {
+      _wanted = ''; // so the same number can be tried again
       setState(() { _looking = false; _error = 'No set found for "$num"'; });
       return;
     }
 
-    _lookedUpNum = num;
     setState(() { _rb = rb; _looking = false; });
 
     // Best-effort, independent of the Rebrickable result above.
     final cleanNum = (rb['set_num'] as String? ?? num).replaceAll(RegExp(r'-\d+$'), '');
     Api.instance.fetchSetDetails(cleanNum).then((bs) {
-      if (mounted && _lookedUpNum == num) setState(() => _bs = bs);
+      if (mounted && _wanted == num) {
+        setState(() => _bs = bs ?? (retail: null, exitDate: null, minifigs: null));
+      }
     });
 
     _fetchEbay(cleanNum, rb['name'] as String? ?? '', num);
   }
 
   // `forNum` is the lookup this fetch was started for -- compared against
-  // _lookedUpNum before either setState below applies. Looking up set A,
+  // _wanted before either setState below applies. Looking up set A,
   // then quickly looking up set B before A's (slower, two-sequential-call)
   // eBay fetch finishes, used to let A's stale prices land on top of B's
-  // display once A finally resolved: the old guard only checked
-  // `_lookedUpNum.isEmpty`, which is false the instant ANY lookup has ever
-  // completed, not just this one.
+  // display once A finally resolved.
   Future<void> _fetchEbay(String setNum, String name, String forNum) async {
     setState(() => _ebayLoading = true);
     try {
       final sealed = await Api.instance.fetchEbay(setNum, name, sealed: true);
-      if (!mounted || _lookedUpNum != forNum) return;
+      if (!mounted || _wanted != forNum) return;
       if (sealed?['source'] != 'cache') {
         await Future.delayed(const Duration(milliseconds: 1200));
       }
       final open = await Api.instance.fetchEbay(setNum, name, sealed: false);
-      if (!mounted || _lookedUpNum != forNum) return;
+      if (!mounted || _wanted != forNum) return;
       setState(() {
         _ebaySealed = (sealed?['avg'] as num?)?.toDouble();
         _ebayOpen   = (open?['avg']   as num?)?.toDouble();
         _ebayLoading = false;
       });
     } catch (_) {
-      if (mounted && _lookedUpNum == forNum) setState(() => _ebayLoading = false);
+      if (mounted && _wanted == forNum) setState(() => _ebayLoading = false);
     }
   }
 
@@ -287,15 +292,15 @@ class _State extends State<SetLookupScreen> {
         const SizedBox(height: 14),
         Wrap(spacing: 10, runSpacing: 10, children: [
           _stat(bt, 'Pieces', pieces != null ? '$pieces' : '—'),
-          _stat(bt, 'Retail', retail != null ? '\$${retail.toStringAsFixed(2)}' : '—'),
+          _stat(bt, 'Retail', retail != null ? fmtMoney(retail, cents: true) : '—'),
           _stat(bt, 'Cost/piece', costPerPiece != null ? '${(costPerPiece * 100).toStringAsFixed(1)}¢' : '—'),
           _stat(bt, 'eBay sealed',
               _ebayLoading && _ebaySealed == null ? '…' :
-              _ebaySealed != null ? '\$${_ebaySealed!.toStringAsFixed(0)}' : '—',
+              _ebaySealed != null ? fmtMoney(_ebaySealed!) : '—',
               color: BT.c.positive),
           _stat(bt, 'eBay open',
               _ebayLoading && _ebayOpen == null ? '…' :
-              _ebayOpen != null ? '\$${_ebayOpen!.toStringAsFixed(0)}' : '—',
+              _ebayOpen != null ? fmtMoney(_ebayOpen!) : '—',
               color: BT.c.positive),
         ]),
 

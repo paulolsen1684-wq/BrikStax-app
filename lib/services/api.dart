@@ -57,7 +57,7 @@ class Api {
     final sn = setNum.contains('-') ? setNum : '$setNum-1';
     final rows = <Map<String, dynamic>>[];
     String? next = 'https://rebrickable.com/api/v3/lego/sets/$sn/parts/'
-        '?page_size=1000';
+        '?page_size=1000&inc_minifig_parts=1';
     var retries = 0;
     while (next != null) {
       try {
@@ -182,7 +182,8 @@ class Api {
         ),
         headers: {'Authorization': 'key ${K.rbKey}'},
       );
-      if (d == null) break;
+      // A wrong token or a lost connection isn't an empty collection.
+      if (d == null) throw const ApiException('import_failed');
       final items = d['results'] as List? ?? [];
       for (final item in items) {
         final setData = (item['set'] ?? item) as Map<String, dynamic>;
@@ -487,6 +488,31 @@ class Api {
   // All users share one cached result per set/condition per 7 days.
   // Worker endpoint: POST /ebay  { num, condition, name? }
   // Response: { source, avg, median, min, max, count, fetched_at, age_hours }
+
+  /// The shared prices of [nums], which also puts them on the server's
+  /// nightly list. No device id is sent. Null when it couldn't be reached.
+  Future<Map<String, ({double avg, DateTime date})>?> fetchWanted(
+      List<String> nums) async {
+    try {
+      final r = await _client.post(
+        Uri.parse('${K.workerUrl}wanted'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'sets': nums}),
+      ).timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) return null;
+      final prices = (jsonDecode(r.body) as Map)['prices'] as Map;
+      return {
+        for (final e in prices.entries)
+          e.key as String: (
+            avg: (e.value['avg'] as num).toDouble(),
+            date: DateTime.fromMillisecondsSinceEpoch(
+                e.value['fetched_at'] as int),
+          ),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<Map<String, dynamic>?> fetchEbay(
     String num,

@@ -14,6 +14,8 @@ import '../theme/tokens.dart';
 import '../widgets/market.dart';
 import '../widgets/set_image.dart';
 import '../utils/price_input.dart';
+import '../utils/money.dart';
+import '../services/currency_service.dart';
 
 class WishlistScreen extends StatefulWidget {
   /// Body only, for Inventory's Wishlist tab (flat themes).
@@ -25,9 +27,15 @@ class WishlistScreen extends StatefulWidget {
 class _State extends State<WishlistScreen> {
   bool _checking = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WishlistService.instance.sync();
+  }
+
   Future<void> _refreshPrices() async {
     setState(() => _checking = true);
-    final (:alerts, :found, :failed) =
+    final (:alerts, :found, :failed, :left) =
         await WishlistService.instance.checkAll();
     if (!mounted) return;
     setState(() => _checking = false);
@@ -42,9 +50,12 @@ class _State extends State<WishlistScreen> {
             ? found == 0
                 ? 'Couldn\'t check prices. Try again later.'
                 : 'Some prices couldn\'t be checked. Try again later.'
-            : found == 0
-                ? 'No recent eBay sales found'
-                : 'Prices updated — nothing at target yet'),
+            : left > 0
+                ? 'That\'s today\'s price checks. $left more '
+                    '${left == 1 ? 'set' : 'sets'} to check tomorrow.'
+                : found == 0
+                    ? 'No new prices. Each set is checked once a week.'
+                    : 'Prices updated — nothing at target yet'),
         duration: const Duration(seconds: 3),
       ));
     }
@@ -102,21 +113,6 @@ class _State extends State<WishlistScreen> {
           ),
         ),
 
-        // ── Free-tier indicator ─────────────────────────────────────────
-        if (!svc.isPro)
-          Container(
-            width: double.infinity,
-            color: BT.c.tint(BT.c.primary),
-            padding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 7),
-            child: Text(
-              svc.atCap
-                  ? '★ Free limit reached (${WishlistService.freeTierCap}). Upgrade to Pro for unlimited wishlist + auto alerts.'
-                  : '${svc.remainingFreeSlots} of ${WishlistService.freeTierCap} free slots left · Pro = unlimited + auto alerts',
-              style: BT.mono(size: 9, color: BT.c.tx2),
-            ),
-          ),
-
         Expanded(
           child: items.isEmpty
               ? _emptyState(bt)
@@ -129,7 +125,7 @@ class _State extends State<WishlistScreen> {
       ]),
       floatingActionButton: FloatingActionButton(
         heroTag: 'wishlist_fab',
-        onPressed: svc.atCap ? _showUpgrade : _showAdd,
+        onPressed: _showAdd,
         backgroundColor: BT.c.primary,
         foregroundColor: BT.c.onPrimary,
         shape: RoundedRectangleBorder(
@@ -153,7 +149,7 @@ class _State extends State<WishlistScreen> {
             Expanded(child: QuickActionTile(vertical: false,
                 icon: Icons.add_circle_outline_rounded,
                 label: 'Add to Wishlist',
-                onTap: svc.atCap ? _showUpgrade : _showAdd)),
+                onTap: _showAdd)),
             if (items.isNotEmpty) ...[
               const SizedBox(width: BrikSpace.md),
               Expanded(child: QuickActionTile(vertical: false,
@@ -164,9 +160,7 @@ class _State extends State<WishlistScreen> {
           ]),
           const SizedBox(height: BrikSpace.md),
           Align(alignment: Alignment.centerLeft, child: Text(
-            svc.isPro
-                ? '${items.length} ${items.length == 1 ? 'Set' : 'Sets'}'
-                : '${items.length} of ${WishlistService.freeTierCap} free slots used',
+            '${items.length} ${items.length == 1 ? 'Set' : 'Sets'}',
             style: BrikType.num(size: 13, color: bt.tx2,
                 weight: FontWeight.w500),
           )),
@@ -191,10 +185,15 @@ class _State extends State<WishlistScreen> {
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(
                   BrikSpace.lg, 0, BrikSpace.lg, BrikSpace.xl),
-              itemCount: items.length,
+              itemCount: items.length + 1,
               separatorBuilder: (_, __) =>
                   const SizedBox(height: BrikSpace.md),
-              itemBuilder: (_, i) => _marketCard(bt, items[i]),
+              itemBuilder: (_, i) => i < items.length
+                  ? _marketCard(bt, items[i])
+                  : Text('BrikStax may earn a commission from shop links. As '
+                      'an Amazon Associate, we earn from qualifying purchases.',
+                      textAlign: TextAlign.center,
+                      style: BrikType.ui(size: 12, color: bt.tx2)),
             )),
     ]);
   }
@@ -238,7 +237,7 @@ class _State extends State<WishlistScreen> {
                   Wrap(spacing: BrikSpace.sm, runSpacing: BrikSpace.xs,
                       crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text(w.currentPrice != null
-                            ? '\$${w.currentPrice!.toStringAsFixed(2)}'
+                            ? fmtMoney(w.currentPrice!, cents: true)
                             : 'No price yet',
                         style: BrikType.num(size: 16,
                             color: w.currentPrice != null ? bt.tx : bt.tx2,
@@ -250,7 +249,7 @@ class _State extends State<WishlistScreen> {
                   ]),
                   if (w.targetPrice != null) ...[
                     const SizedBox(height: 4),
-                    Text('Target \$${w.targetPrice!.toStringAsFixed(2)}',
+                    Text('Your target ${fmtMoney(w.targetPrice!, cents: true)}',
                         style: BrikType.num(size: 12, color: bt.tx2,
                             weight: FontWeight.w500)),
                   ],
@@ -347,7 +346,7 @@ class _State extends State<WishlistScreen> {
                 const SizedBox(height: 5),
                 Row(children: [
                   if (w.currentPrice != null)
-                    Text('\$${w.currentPrice!.toStringAsFixed(0)}',
+                    Text(fmtMoney(w.currentPrice!),
                         style: BT.body(size: 14,
                             color: atTarget ? BT.c.positive : bt.tx))
                   else
@@ -356,7 +355,7 @@ class _State extends State<WishlistScreen> {
                   if (w.targetPrice != null) ...[
                     const SizedBox(width: 6),
                     Text(
-                        'target \$${w.targetPrice!.toStringAsFixed(0)}',
+                        'target ${fmtMoney(w.targetPrice!)}',
                         style: BT.mono(size: 9, color: bt.tx3)),
                   ],
                   const Spacer(),
@@ -400,7 +399,7 @@ class _State extends State<WishlistScreen> {
   }
 
   // Search links, not a specific listing -- there's no ASIN/eBay item id
-  // for an arbitrary set, just a set number + name. Both carry BrikStax's
+  // for an arbitrary set, just a set number + name. Amazon and eBay carry BrikStax's
   // own affiliate tag (see services/affiliate_links.dart). Each chip is
   // its own GestureDetector nested inside the card's (onTap: _showEdit) --
   // Flutter's gesture arena resolves the tap to whichever recognizer is
@@ -410,6 +409,9 @@ class _State extends State<WishlistScreen> {
         () => _openBuyLink(amazonSearchUrl(w.num, w.name)))),
     const SizedBox(width: 6),
     Expanded(child: _buyChip(bt, 'eBay', BT.c.opened, () => _openEbayLink(w))),
+    const SizedBox(width: 6),
+    Expanded(child: _buyChip(bt, 'Target', BT.c.negative,
+        () => _openBuyLink(targetSearchUrl(w.num, w.name)))),
   ]);
 
   // Tries a real, currently-active listing first (Api.fetchEbayProductUrl,
@@ -437,7 +439,8 @@ class _State extends State<WishlistScreen> {
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(Icons.open_in_new, size: 11, color: color),
             const SizedBox(width: 4),
-            Text(label, style: BT.mono(size: 10, weight: FontWeight.w700, color: color)),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label,
+                style: BT.mono(size: 10, weight: FontWeight.w700, color: color)))),
           ]),
         ),
       );
@@ -485,7 +488,7 @@ class _State extends State<WishlistScreen> {
   void _showEdit(WishlistItem w) {
     final bt = context.bt;
     final targetCtrl = TextEditingController(
-        text: w.targetPrice?.toStringAsFixed(0) ?? '');
+        text: moneyInput(w.targetPrice));
     bool nTarget = w.notifyOnTarget;
     bool nDrop   = w.notifyOnDrop;
 
@@ -519,7 +522,7 @@ class _State extends State<WishlistScreen> {
                 style: BT.mono(size: 10, color: bt.tx3)),
             const SizedBox(height: 14),
             _SheetField(
-              label: 'Target price \$',
+              label: 'Target price $moneySymbol',
               controller: targetCtrl,
               hint: '700',
               keyboard:
@@ -551,7 +554,10 @@ class _State extends State<WishlistScreen> {
                 final now = WishlistService.instance.items
                     .where((x) => x.id == w.id).firstOrNull ?? w;
                 await WishlistService.instance.update(now.copyWith(
-                  targetPrice: parsePrice(targetCtrl.text),
+                  // Not retyped: keep the currency it was typed in.
+                  targetPrice: targetCtrl.text == moneyInput(w.targetPrice)
+                      ? null : parsePrice(targetCtrl.text),
+                  targetIn: CurrencyService.instance.current,
                   clearTarget: targetCtrl.text.trim().isEmpty,
                   notifyOnTarget: nTarget,
                   notifyOnDrop: nDrop,
@@ -575,33 +581,6 @@ class _State extends State<WishlistScreen> {
     );
   }
 
-  void _showUpgrade() {
-    final bt = context.bt;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: bt.cardBg,
-        title: Text('Go Pro', style: BT.display(size: 22, color: bt.tx)),
-        content: Text(
-          'You\'ve hit the free wishlist limit of '
-          '${WishlistService.freeTierCap}. '
-          'BrikStax Pro unlocks an unlimited wishlist and automatic price '
-          'alerts, so you never miss a deal on a set you want.',
-          style: BT.mono(size: 12, color: bt.tx2),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('Maybe later',
-                  style: BT.body(size: 14, color: bt.tx2))),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Learn about Pro'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ── Add sheet widget ──────────────────────────────────────────────────────────
@@ -614,6 +593,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
   final _numCtrl    = TextEditingController();
   final _nameCtrl   = TextEditingController();
   final _retailCtrl = TextEditingController();
+  double? _retailUsd; // what [_autoRetail] was, before converting
   final _targetCtrl = TextEditingController();
 
   bool _looking = false;
@@ -686,37 +666,35 @@ class _AddWishSheetState extends State<_AddWishSheet> {
       final price = await Api.instance.fetchRetail(num);
       if (mounted && typed == _num && price != null && _retailCtrl.text.trim().isEmpty) {
         setState(() =>
-            _retailCtrl.text = _autoRetail = price.toStringAsFixed(2));
+            _retailCtrl.text = _autoRetail = moneyInput(_retailUsd = price));
       }
     } catch (_) {}
   }
 
   Future<void> _add() async {
-    final n = _numCtrl.text.trim();
+    final n = _numCtrl.text.trim().replaceAll(RegExp(r'-\d+$'), '');
     if (n.isEmpty) return;
     setState(() => _busy = true);
 
     final d = _lookupData;
+    // Left as filled in: keep the dollar price it came from.
+    final filled = _autoRetail.isNotEmpty && _retailCtrl.text == _autoRetail;
     final item = WishlistItem(
       id: 'wish_${DateTime.now().millisecondsSinceEpoch}',
       num: n,
       name: _nameCtrl.text.trim(),
       imageUrl: d?['set_img_url'] as String?,
       theme: d?['theme_name'] as String?,
-      retailPrice: parsePrice(_retailCtrl.text),
+      retailPrice: filled ? _retailUsd : parsePrice(_retailCtrl.text),
       targetPrice: parsePrice(_targetCtrl.text),
+      retailIn: filled ? Currency.usd : CurrencyService.instance.current,
+      targetIn: CurrencyService.instance.current,
       addedAt: DateTime.now(),
     );
 
-    final ok = await WishlistService.instance.add(item);
+    await WishlistService.instance.add(item);
     if (!mounted) return;
     Navigator.pop(context);
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-            'Free wishlist limit reached — upgrade to Pro'),
-      ));
-    }
   }
 
   @override
@@ -763,7 +741,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
           ),
           Row(children: [
             Expanded(child: _SheetField(
-              label: 'Retail \$',
+              label: 'Retail $moneySymbol',
               controller: _retailCtrl,
               hint: 'auto',
               keyboard:
@@ -771,7 +749,7 @@ class _AddWishSheetState extends State<_AddWishSheet> {
             )),
             const SizedBox(width: 10),
             Expanded(child: _SheetField(
-              label: 'Target \$',
+              label: 'Target $moneySymbol',
               controller: _targetCtrl,
               hint: '700',
               keyboard:

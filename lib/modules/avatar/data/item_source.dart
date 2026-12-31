@@ -6,6 +6,8 @@
 // (test/item_source_test.dart compares them).
 import '../../../models/lego_set.dart';
 import '../../../providers/collection.dart';
+import '../../../services/first_steps_service.dart';
+import '../../../services/invite_service.dart';
 import '../models/avatar_state.dart';
 import 'achievements.dart';
 import 'bundles.dart';
@@ -92,6 +94,10 @@ String sourceOfOwned(String id) {
   if (AvatarState.starterIds.contains(id)) return 'Yours from the start';
   if (_flags(id).secret) return 'A rare surprise';
   if (trophyPieceById[id] case final p?) return '${p.trophy} trophy';
+  if (inviteItemIds.contains(id)) return 'From inviting friends';
+  if (FirstStepsService.instance.kept.contains(id)) {
+    return 'From your first outfits';
+  }
   if (_flags(id).event) {
     return 'Special event item';
   }
@@ -125,6 +131,13 @@ ItemSource sourceOfMissing(String id, CollectionProvider col,
     if (e.value.id != id) continue;
     return of(e.key, '${e.value.trophy} trophy: '
         '${AllAchievements.byId[e.key]!.condition}');
+  }
+  for (final r in inviteRewards) {
+    if (r.items.contains(id)) {
+      return ItemSource('Invite ${r.friends} friends',
+          have: InviteService.instance.friends.toDouble(),
+          goal: r.friends.toDouble());
+    }
   }
   if (_flags(id).event) {
     return const ItemSource('From special events. Watch the Dashboard.');

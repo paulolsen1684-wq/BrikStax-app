@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet">
+<style>*{box-sizing:border-box;margin:0}body{font-family:Inter,"Segoe UI";background:#262E39;color:#F2F5F9;width:1230px;padding:30px;display:flex;gap:30px}
+.col{width:370px}.cap{font-size:19px;font-weight:700;text-align:center;margin-bottom:14px;color:#C3CDDA}
+.ph{width:370px;height:780px;background:#0E1319;border-radius:36px;border:2px solid #3A4656;padding:44px 20px 20px;display:flex;flex-direction:column}
+h1{font-size:28px;font-weight:900;letter-spacing:-.03em}p{font-size:15px;color:#A9B5C5;margin:8px 0 18px;line-height:1.4}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.c{height:246px;background:radial-gradient(circle at 50% 45%,#2C3A50,#171E28 72%);border:1px solid #2A3441;border-radius:16px;position:relative;text-align:center;font-size:14px;font-weight:600}
+.c.on{border:2px solid #F5B942}.c.on:after{content:"✓";position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:12px;background:#F5B942;color:#17120A;font-weight:900;line-height:24px}
+.f{position:absolute;left:50%;top:14px;width:96px;height:182px;margin-left:-48px;transform:scale(1.18);transform-origin:50% 0}.f img{position:absolute;left:0;top:0;width:96px;height:182px;image-rendering:pixelated}
+.b{height:54px;border-radius:14px;background:#F5B942;color:#17120A;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;margin-top:auto}.b.off{background:#252E3A;color:#8391A5}
+.big{height:430px;background:radial-gradient(circle,#31405A,#171E28 70%);border:1px solid #2A3441;border-radius:16px;position:relative}.big .f{transform:scale(2.1);top:20px}
+.two{display:flex;gap:10px;margin-top:12px}.two div{flex:1;background:#171E28;border:1px solid #2A3441;border-radius:12px;padding:12px;font-size:14px;font-weight:600;text-align:center}.two .w{border:2px solid #F5B942}
+</style><body></body><script>
+const fig=(h,t,l)=>`<div class="f">${[`legs_${l}`,`torso_${t}`,'head_01',`hat_${h}`].map(q=>`<img src="../../../assets/avatar_base/${q}.png">`).join('')}</div>`;
+const A=[['redcap','plaid','denim'],['yellowhard','overalls','worker'],['safari','redvest','shorts'],['beanie','yellow','waders']];
+const B=[['bucket','overalls','shorts'],['beanie','plaid','campfire'],['redcap','yellow','sweats'],['safari','redvest','mail']];
+const pick=(o,on)=>`<div class="ph"><h1>Pick two outfits</h1><p>Yours to keep, hats and all. You can find more later.</p><div class="g">${o.map((x,i)=>`<div class="c ${on.includes(i)?'on':''}">${fig(...x)}</div>`).join('')}</div><div class="b ${on.length<2?'off':''}">${on.length<2?'Pick two':'Keep these two'}</div></div>`;
+document.body.innerHTML=`<div class="col"><div class="cap">Tap any two</div>${pick(A,[0,2])}</div><div class="col"><div class="cap">Someone else gets a different mix</div>${pick(B,[])}</div>
+<div class="col"><div class="cap">Then choose which to wear</div><div class="ph"><h1>Looking good</h1><p>Mix the pieces any time in your Den.</p><div class="big">${fig(...A[0])}</div><div class="two"><div class="w">Outfit 1</div><div>Outfit 2</div></div><div class="b">Wear it</div></div></div>`;
+</script>

@@ -69,6 +69,8 @@ COMMUNITY_BANNER = "📸 Share a photo of your sets — approved posts appear he
 # below) is provisioned and confirmed working. Gates only the value-fetch
 # button in the minifig feature; catalog browsing works regardless.
 FEATURE_MINIFIG_VALUES = "false"
+# Invite a friend. Turn on once the app update with it is in both stores.
+FEATURE_INVITES = "false"
 # Kill switch for GET /set-image, absent/unset = enabled (opt-OUT, not
 # opt-in, since this is already live and working) -- set to "true" here and
 # redeploy to disable without touching handleSetImage's code. The client

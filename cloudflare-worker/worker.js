@@ -1755,7 +1755,9 @@ async function handleFeatureFlags(env) {
     // this flag. Stays "false" until BRICKECONOMY_KEY is provisioned via
     // `wrangler secret put` and confirmed working -- see handleMinifigValue's
     // own "API key not configured" guard for the failure mode this prevents.
-    minifig_values: env.FEATURE_MINIFIG_VALUES === "true"
+    minifig_values: env.FEATURE_MINIFIG_VALUES === "true",
+    // Shows Invite a friend (Den and Settings). Off until its update is out.
+    invites: env.FEATURE_INVITES === "true"
   });
 }
 __name(handleFeatureFlags, "handleFeatureFlags");
@@ -1991,6 +1993,67 @@ async function handleEventsPost(request, env) {
   }
 }
 __name(handleEventsPost, "handleEventsPost");
+// ── Invite a friend (2026-12-30) ───────────────────────────────────────────
+// One code per device. A friend enters it once, and it counts when their app
+// reports 3 sets. Only the inviter is rewarded (Apple has rejected apps that
+// reward the new person for joining), and the app pays from the count this
+// returns. Shown only when FEATURE_INVITES is on.
+var INVITE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0 O 1 I L
+async function ensureInviteTables(env) {
+  await env.PRICE_CACHE.batch([
+    env.PRICE_CACHE.prepare("CREATE TABLE IF NOT EXISTS invite_codes (code TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)"),
+    env.PRICE_CACHE.prepare("CREATE TABLE IF NOT EXISTS invite_uses (friend_id TEXT PRIMARY KEY, code TEXT NOT NULL, used_at INTEGER NOT NULL, confirmed_at INTEGER)"),
+    env.PRICE_CACHE.prepare("CREATE INDEX IF NOT EXISTS idx_invite_uses_code ON invite_uses(code)")
+  ]);
+}
+__name(ensureInviteTables, "ensureInviteTables");
+// POST /invite/code {user_id}          -> {code, friends, waiting}
+// POST /invite/use {user_id, code}     -> {ok} | 404 unknown | 409 own, friends, used
+// POST /invite/confirm {user_id}       -> {ok} (this device now has 3 sets)
+async function handleInvite(action, request, env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding");
+  let body;
+  try { body = await request.json(); } catch { return err("Invalid JSON"); }
+  const user = body?.user_id;
+  if (typeof user !== "string" || !/^[0-9a-f-]{36}$/i.test(user)) return err("Missing user_id");
+  const db = env.PRICE_CACHE;
+  try {
+    await ensureInviteTables(env);
+    if (action === "code") {
+      const find = () => db.prepare("SELECT code FROM invite_codes WHERE user_id = ?").bind(user).first();
+      let row = await find();
+      // OR IGNORE covers both a code already taken and two requests at once.
+      for (let i = 0; !row && i < 5; i++) {
+        const code = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => INVITE_LETTERS[b % INVITE_LETTERS.length]).join("");
+        await db.prepare("INSERT OR IGNORE INTO invite_codes (code, user_id, created_at) VALUES (?, ?, ?)").bind(code, user, Date.now()).run();
+        row = await find();
+      }
+      if (!row) return err("Could not make a code", 500);
+      const n = await db.prepare("SELECT COUNT(confirmed_at) AS friends, COUNT(*) AS total FROM invite_uses WHERE code = ?").bind(row.code).first();
+      return json({ code: row.code, friends: n.friends, waiting: n.total - n.friends });
+    }
+    if (action === "use") {
+      const code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const owner = await db.prepare("SELECT user_id FROM invite_codes WHERE code = ?").bind(code).first();
+      if (!owner) return err("unknown_code", 404);
+      if (owner.user_id === user) return err("own_code", 409);
+      // Two people can't both count as the other's friend.
+      const swap = await db.prepare("SELECT 1 FROM invite_uses u JOIN invite_codes c ON c.code = u.code WHERE u.friend_id = ? AND c.user_id = ?").bind(owner.user_id, user).first();
+      if (swap) return err("already_friends", 409);
+      const put = await db.prepare("INSERT OR IGNORE INTO invite_uses (friend_id, code, used_at) VALUES (?, ?, ?)").bind(user, code, Date.now()).run();
+      if (!put.meta.changes) {
+        const old = await db.prepare("SELECT code FROM invite_uses WHERE friend_id = ?").bind(user).first();
+        if (old?.code !== code) return err("already_used", 409);
+      }
+      return json({ ok: true });
+    }
+    await db.prepare("UPDATE invite_uses SET confirmed_at = ? WHERE friend_id = ? AND confirmed_at IS NULL").bind(Date.now(), user).run();
+    return json({ ok: true });
+  } catch (e) {
+    return err("DB error: " + e.message, 500);
+  }
+}
+__name(handleInvite, "handleInvite");
 var worker_default = {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -2013,10 +2076,12 @@ var worker_default = {
     if (path === "/community/like" && request.method === "POST") return handleCommunityLike(request, env);
     if (path === "/community/claim-rewards" && request.method === "POST") return handleCommunityClaimRewards(request, env);
     if (path === "/community/moderate" && request.method === "POST") return handleCommunityModerate(request, env);
+    if (["/invite/code", "/invite/use", "/invite/confirm"].includes(path) && request.method === "POST") return handleInvite(path.slice(8), request, env);
     if (path === "/push/register" && request.method === "POST") return handlePushRegister(request, env);
     if (path === "/push/send" && request.method === "POST") return handlePushSend(request, env);
     if (path.startsWith("/community/photo/") && request.method === "GET") return handleCommunityPhoto(url, env);
     if (path === "/ebay" && request.method === "POST") return handleEbay(request, env);
+    if (path === "/wanted" && request.method === "POST") return handleWanted(request, env);
     if (path === "/ebay/search" && request.method === "POST") return handleEbaySearch(request, env);
     if (path === "/ebay" && request.method === "GET") return checkEbayCache(url, env);
     if (path === "/ebay/product" && request.method === "GET") return handleEbayProduct(url, env);
@@ -2037,8 +2102,8 @@ var worker_default = {
     if (path === "/news/clear" && request.method === "POST") return handleNewsClear(request, env);
     if (path === "/deals" && request.method === "GET") return handleDealsGet(url, env);
     if (path === "/deals/add" && request.method === "POST") return handleDealsAdd(request, env);
+    if (path === "/deals/command" && request.method === "POST") return updateDealCommand(request, env);
     if (path === "/deals/clear" && request.method === "POST") return handleDealsClear(request, env);
-    if (path === "/deals/check" && request.method === "GET") return json(await checkSlickdealsForDealCandidates(env));
     if (path === "/qr" && request.method === "GET") return handleQrCode(url);
     if (path === "/seed/status" && request.method === "GET") return handleSeedStatus(request, env);
     if (path === "/seed/run" && request.method === "GET") return handleSeedRun(request, env);
@@ -2051,11 +2116,17 @@ var worker_default = {
   async scheduled(event, env, ctx) {
     console.log("Cron trigger fired:", (/* @__PURE__ */ new Date()).toISOString(), "cron:", event.cron);
     if (event.cron === DEAL_CRON) {
-      ctx.waitUntil(checkSlickdealsForDealCandidates(env));
-      ctx.waitUntil(snapshotPriceHistory(env));
+      // Midnight Central: look up the wishlist sets first, so the day's price
+      // history has them.
+      const night = new Date(event.scheduledTime).getUTCHours() === 6;
+      ctx.waitUntil((async () => {
+        if (night) await checkWantedPrices(env);
+        await snapshotPriceHistory(env);
+      })());
       return;
     }
     ctx.waitUntil(runSeedBatch(env));
+    ctx.waitUntil(fillDealRetail(env));
     ctx.waitUntil(cleanupExpiredCommunityPosts(env));
     ctx.waitUntil(checkRssForNewsCandidates(env));
   }
@@ -2379,15 +2450,14 @@ async function handleDiscord(request, env, ctx) {
       return handleDiscordModerate([{ name: "id", value: id }], env, "reject");
     }
     if (customId && customId.startsWith("deal_post:")) {
-      return handleDealPostButton(customId, env);
+      return discordReply("\u2139\uFE0F This button is retired. Paste the link into `/deallink` instead.");
     }
+    if (customId && customId.startsWith("deal_store:")) return handleDealStoreButton(customId, body, env);
+    if (customId && customId.startsWith("deal_remove:")) return handleDealRemoveButton(customId, body, env);
     return discordReply("\u2753 Unknown button.");
   }
   if (body.type === 5) {
     const customId = body.data.custom_id;
-    if (customId && customId.startsWith("deal_modal:")) {
-      return handleDealModalSubmit(customId, body, env);
-    }
     return discordReply("\u2753 Unknown modal.");
   }
   if (body.type === 2) {
@@ -2424,9 +2494,7 @@ async function handleDiscord(request, env, ctx) {
     }
     if (cmd === "deallink") {
       const linkUrl = opt(options, "url");
-      const price = opt(options, "price");
       if (!linkUrl) return discordReply("\u274C Missing url.");
-      if (price == null) return discordReply("\u274C Missing price \u2014 retail price/title can be auto-filled, but the deal price itself has to be entered manually.");
       ctx.waitUntil(handleDealLinkDeferred(linkUrl, options, body, env));
       return new Response(JSON.stringify({ type: DISCORD_DEFERRED }), {
         headers: { "Content-Type": "application/json" }
@@ -2699,6 +2767,11 @@ async function handleEbayProduct(url, env) {
   }
 }
 __name(handleEbayProduct, "handleEbayProduct");
+// Feed text can arrive wrapped in CDATA, with & written as &amp;.
+function plainFeedText(t) {
+  return String(t ?? "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").trim();
+}
+__name(plainFeedText, "plainFeedText");
 async function handleDealsGet(url, env) {
   if (!env.PRICE_CACHE) return err("No D1 binding");
   const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 50);
@@ -2712,12 +2785,12 @@ async function handleDealsGet(url, env) {
     `).bind(now, limit).all();
     const deals = (rows.results || []).map((r) => ({
       id: r.deal_id || String(r.id),
-      title: r.title,
+      title: plainFeedText(r.title),
       setNum: r.set_num,
       retailPrice: r.retail_price,
       dealPrice: r.deal_price,
       retailer: r.retailer,
-      url: r.url,
+      url: plainFeedText(r.url),
       imageUrl: r.image_url,
       note: r.note,
       featured: r.featured === 1,
@@ -3637,6 +3710,81 @@ async function handleEbay(request, env) {
   return json({ source: "live", age_hours: 0, ...ebayData, fetched_at: Date.now() });
 }
 __name(handleEbay, "handleEbay");
+// ── Nightly wishlist prices ─────────────────────────────────────────────────
+// Each app sends the set numbers on its wishlist about once a day, with no
+// device id, and gets the shared prices back. A set is listed once however many
+// people want it, and drops off when no app has asked for it in 30 days.
+const WANTED_DAYS = 30;
+const WANTED_PER_NIGHT = 25;
+// The night stops here, so lookups people ask for still have room under the
+// monthly cap of 1350.
+const WANTED_MONTHLY_STOP = 1200;
+async function ensureWantedTable(env) {
+  await env.PRICE_CACHE.prepare(
+    "CREATE TABLE IF NOT EXISTS wanted_sets (set_num TEXT PRIMARY KEY, wanted_at INTEGER NOT NULL, tried_at INTEGER NOT NULL DEFAULT 0)"
+  ).run();
+}
+async function handleWanted(request, env) {
+  if (!env.PRICE_CACHE) return err("No D1 binding", 503);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return err("Invalid JSON body");
+  }
+  if (!Array.isArray(body?.sets)) return err("Missing sets");
+  const nums = [...new Set(body.sets.slice(0, 500).map((n) => String(n).trim()))].filter((n) => /^\d{3,7}$/.test(n));
+  if (!nums.length) return json({ prices: {} });
+  const list = JSON.stringify(nums);
+  const now = Date.now();
+  await ensureWantedTable(env);
+  // Rewritten at most once a day per set.
+  await env.PRICE_CACHE.prepare(
+    "INSERT INTO wanted_sets (set_num, wanted_at) SELECT value, ?1 FROM json_each(?2) WHERE true ON CONFLICT(set_num) DO UPDATE SET wanted_at = excluded.wanted_at WHERE wanted_sets.wanted_at < ?1 - 86400000"
+  ).bind(now, list).run();
+  const { results } = await env.PRICE_CACHE.prepare(
+    "SELECT set_num, avg_price, fetched_at FROM price_cache WHERE cache_key IN (SELECT value || ':sealed' FROM json_each(?1)) AND avg_price IS NOT NULL"
+  ).bind(list).all();
+  const prices = {};
+  for (const r of results) prices[r.set_num] = { avg: r.avg_price, fetched_at: r.fetched_at };
+  return json({ prices });
+}
+async function checkWantedPrices(env, wait = 1200) {
+  if (!env.PRICE_CACHE) return { looked: 0 };
+  let looked = 0;
+  try {
+    await ensureWantedTable(env);
+    await ensureEbayUsageTable(env);
+    const now = Date.now();
+    const week = now - EBAY_CACHE_TTL_DAYS * 864e5;
+    await env.PRICE_CACHE.prepare("DELETE FROM wanted_sets WHERE wanted_at < ?").bind(now - WANTED_DAYS * 864e5).run();
+    const usage = await env.PRICE_CACHE.prepare("SELECT call_count FROM ebay_usage WHERE month_key = ?").bind(new Date().toISOString().slice(0, 7)).first();
+    const room = Math.min(WANTED_PER_NIGHT, WANTED_MONTHLY_STOP - (usage?.call_count ?? 0));
+    if (room <= 0) return { looked };
+    const { results } = await env.PRICE_CACHE.prepare(`
+      SELECT w.set_num, (SELECT set_name FROM barcode_cache WHERE set_num IN (w.set_num, w.set_num || '-1') AND set_name IS NOT NULL LIMIT 1) AS name
+      FROM wanted_sets w LEFT JOIN price_cache p ON p.cache_key = w.set_num || ':sealed'
+      WHERE COALESCE(p.fetched_at, 0) < ?1 AND w.tried_at < ?1
+      ORDER BY MAX(COALESCE(p.fetched_at, 0), w.tried_at), w.wanted_at DESC LIMIT ?2
+    `).bind(week, room).all();
+    for (const { set_num, name } of results) {
+      if (looked) await new Promise((r) => setTimeout(r, wait));
+      looked++;
+      const res = await handleEbay(new Request("https://worker/ebay", {
+        method: "POST",
+        body: JSON.stringify({ num: set_num, condition: "sealed", name: name || "" })
+      }), env);
+      // Out of lookups: the rest wait for another night.
+      if (res.status === 429 || res.status === 403 || res.status === 500) break;
+      // Also marked when nothing sold, so it doesn't hold up the others.
+      await env.PRICE_CACHE.prepare("UPDATE wanted_sets SET tried_at = ? WHERE set_num = ?").bind(now, set_num).run();
+    }
+  } catch (e) {
+    console.error("checkWantedPrices failed:", e.message);
+  }
+  console.log("Wishlist prices looked up:", looked);
+  return { looked };
+}
 // ── General eBay sold-price search (home lab's Marketplace checker) ─────────
 // Any keywords, not just LEGO sets. Requires x-lab-secret = env.LAB_SECRET
 // (set with `wrangler secret put LAB_SECRET`; no default, so it's off until
@@ -5184,101 +5332,256 @@ async function handleNewsLinkDeferred(linkUrl, interactionBody, env) {
   }
 }
 __name(handleNewsLinkDeferred, "handleNewsLinkDeferred");
-async function handleDealLinkDeferred(linkUrl, options, interactionBody, env) {
-  const applicationId = interactionBody.application_id;
-  const interactionToken = interactionBody.token;
-  const followupUrl = `https://discord.com/api/v10/webhooks/${applicationId}/${interactionToken}/messages/@original`;
-  async function editReply(content) {
+// /deallink: turns a pasted link into a clean deal. Only the link's own text is
+// read, never the page behind it: Slickdeals does not allow bots.
+// The name, picture and retail price come from Brickset.
+var DEAL_DAYS = 4;
+var DEAL_LOOKUP_MS = 8000;
+var DEAL_STORES = {
+  target: ["Target", "target.com", (n) => `https://www.target.com/s?searchTerm=LEGO+${n}`],
+  walmart: ["Walmart", "walmart.com", (n) => `https://www.walmart.com/search?q=LEGO+${n}`],
+  lego: ["LEGO", "lego.com", (n) => `https://www.lego.com/en-us/search?q=${n}`],
+  bestbuy: ["Best Buy", "bestbuy.com", (n) => `https://www.bestbuy.com/site/searchpage.jsp?st=LEGO+${n}`],
+  ebay: ["eBay", "ebay.com", (n) => buildEbayAffiliateLink(`https://www.ebay.com/sch/i.html?_nkw=LEGO+${n}`)],
+  amazon: ["Amazon", "amazon.com", (n) => buildAmazonAffiliateLink(`https://www.amazon.com/s?k=LEGO+${n}`)]
+};
+function readDealLink(raw) {
+  let u;
+  try {
+    u = new URL(String(raw).trim().replace(/&amp;/g, "&"));
+  } catch (_) {
+    return null;
+  }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.toLowerCase();
+  const on = (domain) => host === domain || host.endsWith("." + domain);
+  const store = Object.keys(DEAL_STORES).find((k) => on(DEAL_STORES[k][1])) || null;
+  let path;
+  try {
+    path = decodeURIComponent(u.pathname);
+  } catch (_) {
+    path = u.pathname;
+  }
+  // Segments that are only a number are the site's own ids. Slickdeals puts
+  // its id in front of the words.
+  const words = path.split("/").filter((p) => /[a-z]/i.test(p) && !/^A-\d+$/i.test(p)).map((p) => on("slickdeals.net") ? p.replace(/^\d{6,}-/, "") : p).join("/");
+  const nums = [...words.matchAll(/(?<![a-z\d])(\d{4,7})(?![a-z\d])(?!-(?:pcs?|pieces?)\b)/gi)].map((m) => m[1]).filter((n) => !/^20[12]\d$/.test(n));
+  nums.sort((a, b) => (b.length === 5) - (a.length === 5));
+  // A deal site often ends the title with the price: 10300-...-108-56.
+  let price = null;
+  if (on("slickdeals.net")) {
+    const m = words.match(/\d{5}-(\d{1,4})(?:-(\d{2}))?(?=-(?!pcs?\b|pieces?\b)|$)/i) || words.match(/-(\d{1,4})(?:-(\d{2}))?$/) || words.match(/(?:^|\/)(\d{1,4})-(\d{2})-/);
+    if (m) price = parseFloat(`${m[1]}.${m[2] || "00"}`);
+  }
+  // Drop everything after the address: other sites' referral codes live there.
+  let url = null;
+  if (store) {
+    const clean = new URL(u.origin + u.pathname);
+    clean.protocol = "https:";
+    if (/\/(search|s)\/?$|^\/sch\//.test(u.pathname)) {
+      for (const k of ["q", "searchTerm", "_nkw", "k"]) if (u.searchParams.has(k)) clean.searchParams.set(k, u.searchParams.get(k));
+    }
+    url = clean.toString();
+    if (store === "amazon") url = buildAmazonAffiliateLink(url.replace(/\/ref=.*$/, ""));
+    if (store === "ebay") url = buildEbayAffiliateLink(url);
+  }
+  return { store, url, price, nums: [...new Set(nums)].slice(0, 3) };
+}
+__name(readDealLink, "readDealLink");
+async function askBrickset(num, signal, env) {
+  if (await reserveBricksetCall(env, "deals", 60) === null) return null;
+  const params = JSON.stringify({ setNumber: `${num}-1`, pageSize: 1 });
+  const res = await fetch(`https://brickset.com/api/v3.asmx/getSets?apiKey=${encodeURIComponent(env.BRICKSET_KEY || BRICKSET_KEY_FALLBACK)}&userHash=&params=${encodeURIComponent(params)}`, { signal, headers: { "User-Agent": "BrikStax/2.4", "Accept": "application/json" } });
+  const text = await res.text();
+  return res.ok ? JSON.parse(text.substring(text.indexOf("{"))).sets?.[0] : null;
+}
+__name(askBrickset, "askBrickset");
+// Hourly: live deals posted while Brickset was down get their retail price.
+async function fillDealRetail(env) {
+  const rows = await env.PRICE_CACHE.prepare(
+    "SELECT DISTINCT set_num FROM deals WHERE retail_price IS NULL AND set_num IS NOT NULL AND expires_at > ? LIMIT 2"
+  ).bind(Date.now()).all();
+  for (const { set_num } of rows.results || []) {
     try {
-      await fetch(followupUrl, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content })
-      });
+      const set = await askBrickset(set_num, AbortSignal.timeout(DEAL_LOOKUP_MS), env);
+      const retail = set?.LEGOCom?.US?.retailPrice;
+      if (retail) await env.PRICE_CACHE.prepare(
+        "UPDATE deals SET retail_price = ? WHERE set_num = ? AND retail_price IS NULL"
+      ).bind(retail, set_num).run();
     } catch (e) {
-      console.error("Failed to edit deferred reply:", e.message);
+      console.error("Deal retail price:", e.message);
     }
-  }
-  __name(editReply, "editReply");
-  const price = opt(options, "price");
-  const retail = opt(options, "retail");
-  const setNum = opt(options, "set");
-  const retailer = opt(options, "retailer");
-  const note = opt(options, "note");
-  const featured = opt(options, "featured");
-  const days = opt(options, "days");
-  let html;
-  try {
-    const res = await fetch(linkUrl, {
-      headers: { "User-Agent": "BrikStax/2.4 (link preview bot)" }
-    });
-    if (!res.ok) {
-      await editReply(`\u274C Couldn't fetch that link (HTTP ${res.status}).`);
-      return;
-    }
-    html = await res.text();
-  } catch (e) {
-    await editReply(`\u274C Fetch failed: ${e.message}`);
-    return;
-  }
-  function metaTag(prop) {
-    const re1 = new RegExp(
-      `<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']*)["']`,
-      "i"
-    );
-    const re2 = new RegExp(
-      `<meta[^>]+content=["']([^"']*)["'][^>]+property=["']${prop}["']`,
-      "i"
-    );
-    const m = html.match(re1) || html.match(re2);
-    return m ? decodeHtmlEntities(m[1]) : null;
-  }
-  __name(metaTag, "metaTag");
-  function decodeHtmlEntities(str) {
-    return str.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
-  }
-  __name(decodeHtmlEntities, "decodeHtmlEntities");
-  let title = metaTag("og:title");
-  const image = metaTag("og:image");
-  if (!title) {
-    const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/i);
-    title = titleMatch ? decodeHtmlEntities(titleMatch[1]).trim() : null;
-  }
-  if (!title) {
-    await editReply(
-      `\u26A0\uFE0F Couldn't find a title for that page. Try \`/deal\` instead and enter it manually.`
-    );
-    return;
-  }
-  const expiresDays = days != null ? days : 30;
-  const expires_at = Date.now() + expiresDays * 24 * 60 * 60 * 1e3;
-  try {
-    await env.PRICE_CACHE.prepare(`
-      INSERT INTO deals
-        (deal_id, title, set_num, retail_price, deal_price,
-         retailer, url, image_url, note, featured, expires_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      null,
-      title,
-      setNum || null,
-      retail != null ? retail : null,
-      price,
-      retailer || null,
-      linkUrl,
-      image || null,
-      note || null,
-      featured ? 1 : 0,
-      expires_at,
-      Date.now()
-    ).run();
-    const pct = retail && price ? ` (${Math.round((1 - price / retail) * 100)}% off)` : "";
-    await editReply(`\u2705 Deal posted: **${title}**${pct}${featured ? " \u2B50 featured" : ""}`);
-  } catch (e) {
-    await editReply(`\u274C DB error: ${e.message}`);
   }
 }
+__name(fillDealRetail, "fillDealRetail");
+// Admin: makes /deallink's price box optional, now that links are read for it.
+async function updateDealCommand(request, env) {
+  if (!checkAdminSecret(request, env)) return err("Unauthorized", 401);
+  const call = async (path, init = {}) => {
+    const res = await fetch(`https://discord.com/api/v10${path}`, {
+      ...init,
+      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" }
+    });
+    if (!res.ok) throw new Error(`Discord ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return res.json();
+  };
+  try {
+    const app = (await call("/applications/@me")).id;
+    const guild = (await call("/channels/1518832709378510878")).guild_id;
+    for (const base of [`/applications/${app}/commands`, `/applications/${app}/guilds/${guild}/commands`]) {
+      const cmd = (await call(base)).find((c) => c.name === "deallink");
+      if (!cmd) continue;
+      const options = cmd.options.map((o) => {
+        if (o.name === "price") return { ...o, required: false, description: "Deal price (read from the link if it's there)" };
+        if (o.name === "days") return { ...o, description: "Expires in N days (def 4)" };
+        return o;
+      });
+      const done = await call(`${base}/${cmd.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ description: "Turn a deal link into a post", options })
+      });
+      return json({ options: done.options.map((o) => [o.name, !!o.required]) });
+    }
+    return err("No deallink command", 404);
+  } catch (e) {
+    return err(e.message, 502);
+  }
+}
+__name(updateDealCommand, "updateDealCommand");
+// Brickset has the retail price but can be slow or down, so Rebrickable is
+// asked at the same time for the name and picture.
+async function lookUpDealSet(num, env) {
+  const signal = AbortSignal.timeout(DEAL_LOOKUP_MS);
+  const brickset = () => askBrickset(num, signal, env);
+  const rebrickable = async () => {
+    const res = await Promise.race([rbFetch(`sets/${num}-1/`, env), new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("timeout"))))]);
+    return res.ok ? res.json() : null;
+  };
+  const known = () => env.PRICE_CACHE.prepare(
+    "SELECT set_name FROM barcode_cache WHERE set_num = ? LIMIT 1"
+  ).bind(num).first();
+  const [bs, rb, saved] = await Promise.all([brickset, rebrickable, known].map((ask) => ask().catch((e) => {
+    console.error("Deal set lookup:", e.message);
+    return null;
+  })));
+  const name = bs?.name || rb?.name || saved?.set_name;
+  if (!name) return null;
+  return {
+    num,
+    name,
+    retail: bs?.LEGOCom?.US?.retailPrice || null,
+    image: rb?.set_img_url || bs?.image?.imageURL || `https://cdn.rebrickable.com/media/sets/${num}-1.jpg`
+  };
+}
+__name(lookUpDealSet, "lookUpDealSet");
+var discordUser = (body) => body.member?.user?.id || body.user?.id || "0";
+function dealSummary(d) {
+  const off = d.retail_price ? Math.round((1 - d.deal_price / d.retail_price) * 100) : null;
+  return `**${d.title}** (${d.set_num}) \u2014 $${d.deal_price.toFixed(2)}` + (off == null ? ", no retail price yet (added later if Brickset has it)" : off > 0 ? `, ${off}% off $${d.retail_price.toFixed(2)}` : `, \u26A0\uFE0F not below retail ($${d.retail_price.toFixed(2)})`);
+}
+__name(dealSummary, "dealSummary");
+// Puts a waiting deal live. The same set at the same store replaces the deal
+// already up. A waiting deal has expires_at 0, so the app never sees it.
+async function publishDeal(id, url, retailer, days, user, env) {
+  const db = env.PRICE_CACHE;
+  const now = Date.now();
+  const d = await db.prepare("SELECT * FROM deals WHERE id = ?").bind(id).first();
+  if (!d) return { content: "\u274C That deal is gone. Send the link again." };
+  const old = await db.prepare(
+    "DELETE FROM deals WHERE set_num = ? AND retailer = ? AND id != ? AND expires_at > ? RETURNING id"
+  ).bind(d.set_num, retailer, id, now).all();
+  await db.prepare(
+    "UPDATE deals SET url = ?, retailer = ?, expires_at = ?, created_at = ? WHERE id = ?"
+  ).bind(url, retailer, now + days * 864e5, now, id).run();
+  return {
+    content: `\u2705 ${old.results?.length ? "Deal updated" : "Deal posted"} (${retailer}, ${days} days): ${dealSummary(d)}\n<${url}>`,
+    components: [{ type: 1, components: [{ type: 2, style: 4, label: "Remove", custom_id: `deal_remove:${id}:${user}` }] }]
+  };
+}
+__name(publishDeal, "publishDeal");
+async function handleDealLinkDeferred(linkUrl, options, body, env) {
+  let reply;
+  try {
+    reply = await makeDealFromLink(linkUrl, options, discordUser(body), env);
+  } catch (e) {
+    reply = { content: `\u274C Something went wrong: ${e.message}` };
+  }
+  const res = await fetch(`https://discord.com/api/v10/webhooks/${body.application_id}/${body.token}/messages/@original`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(reply)
+  });
+  if (!res.ok) console.error("Failed to edit deferred reply:", res.status);
+}
 __name(handleDealLinkDeferred, "handleDealLinkDeferred");
+async function makeDealFromLink(linkUrl, options, user, env) {
+  const link = readDealLink(linkUrl);
+  if (!link) return { content: "\u274C That doesn't look like a link." };
+  const price = Number(opt(options, "price") ?? link.price ?? NaN);
+  if (Number.isNaN(price)) return { content: "\u274C That link doesn't include the price. Send it again with the `price` box filled in." };
+  if (!(price > 0)) return { content: "\u274C The price has to be more than 0." };
+  const typed = String(opt(options, "set") || "").trim().replace(/-1$/, "");
+  let set = null;
+  for (const n of typed ? [typed] : link.nums) {
+    if (/^[A-Za-z0-9]{3,12}$/.test(n)) set = await lookUpDealSet(n, env);
+    if (set) break;
+  }
+  if (!set) {
+    return { content: typed ? `\u274C Couldn't find set ${typed}. Check the number.` : "\u274C Couldn't find a set number in that link. Send it again with the `set` box filled in." };
+  }
+  const days = Math.min(Math.max(Number(opt(options, "days")) || DEAL_DAYS, 1), 30);
+  const now = Date.now();
+  const row = {
+    title: `LEGO ${set.name}`.replace(/^LEGO LEGO/i, "LEGO"),
+    set_num: set.num,
+    retail_price: Number(opt(options, "retail")) || set.retail,
+    deal_price: price
+  };
+  const added = await env.PRICE_CACHE.prepare(`
+    INSERT INTO deals (title, set_num, retail_price, deal_price, url, image_url, note, featured, expires_at, created_at)
+    VALUES (?, ?, ?, ?, '', ?, ?, ?, 0, ?) RETURNING id
+  `).bind(row.title, row.set_num, row.retail_price, price, set.image, opt(options, "note") || null, opt(options, "featured") ? 1 : 0, now).first();
+  const warn = link.price && Math.abs(link.price - price) >= 0.5 ? `\n\u26A0\uFE0F The link says $${link.price.toFixed(2)}, you typed $${price.toFixed(2)}.` : "";
+  if (link.store) {
+    const done = await publishDeal(added.id, link.url, DEAL_STORES[link.store][0], days, user, env);
+    return { ...done, content: done.content + warn };
+  }
+  const named = String(opt(options, "retailer") || "").toLowerCase().replace(/\.com$|[^a-z]/g, "");
+  if (DEAL_STORES[named]?.[2]) {
+    const done = await publishDeal(added.id, DEAL_STORES[named][2](set.num), DEAL_STORES[named][0], days, user, env);
+    return { ...done, content: done.content + warn };
+  }
+  const buttons = Object.keys(DEAL_STORES).map((k) => ({
+    type: 2,
+    style: 1,
+    label: DEAL_STORES[k][0],
+    custom_id: `deal_store:${added.id}:${user}:${days}:${k}`
+  }));
+  return {
+    content: `${dealSummary(row)}${warn}\nWhich store has it? It posts when you tap one.`,
+    // Discord refuses a row of more than five.
+    components: [buttons.slice(0, 3), buttons.slice(3)].map((components) => ({ type: 1, components }))
+  };
+}
+__name(makeDealFromLink, "makeDealFromLink");
+// Type 7 replaces the message the button was on.
+var discordEdit = (data) => new Response(JSON.stringify({ type: 7, data }), { headers: { "Content-Type": "application/json" } });
+async function handleDealStoreButton(customId, body, env) {
+  const [, id, user, days, key] = customId.split(":");
+  if (user !== discordUser(body)) return discordReply("\u274C Only the person who sent the link can do that.");
+  const d = await env.PRICE_CACHE.prepare("SELECT set_num FROM deals WHERE id = ?").bind(Number(id)).first();
+  const store = DEAL_STORES[key];
+  if (!d || !store?.[2]) return discordEdit({ content: "\u274C That deal is gone. Send the link again.", components: [] });
+  return discordEdit(await publishDeal(Number(id), store[2](d.set_num), store[0], Number(days), user, env));
+}
+__name(handleDealStoreButton, "handleDealStoreButton");
+async function handleDealRemoveButton(customId, body, env) {
+  const [, id, user] = customId.split(":");
+  if (user !== discordUser(body)) return discordReply("\u274C Only the person who posted this can remove it.");
+  await env.PRICE_CACHE.prepare("DELETE FROM deals WHERE id = ?").bind(Number(id)).run();
+  return discordEdit({ content: "\u{1F5D1}\uFE0F Deal removed.", components: [] });
+}
+__name(handleDealRemoveButton, "handleDealRemoveButton");
 var RSS_FEED_SOURCES = [
   { url: "https://brickset.com/feed", label: "Brickset" },
   { url: "https://www.jaysbrickblog.com/feed/", label: "Jay's Brick Blog" },
@@ -5308,7 +5611,7 @@ function parseRssItems(xml) {
       const m = block.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
       return m ? m[1].trim() : null;
     }, "get");
-    const title = get("title");
+    const title = plainFeedText(get("title"));
     const link = get("link");
     const guid = get("guid");
     const pubDateRaw = get("pubDate");
@@ -5479,264 +5782,6 @@ async function handleRssPostButton(customId, env) {
   }
 }
 __name(handleRssPostButton, "handleRssPostButton");
-var SLICKDEALS_LEGO_RSS = "https://slickdeals.net/newsearch.php?rss=1&q=lego";
-function extractPriceGuess(text) {
-  if (!text) return null;
-  const m = text.match(/\$?\s?(\d{1,4}(?:,\d{3})*\.\d{2})/);
-  if (!m) return null;
-  const v = parseFloat(m[1].replace(/,/g, ""));
-  return isNaN(v) ? null : v;
-}
-__name(extractPriceGuess, "extractPriceGuess");
-function inferRetailer(url) {
-  try {
-    const host = new URL(url).hostname.toLowerCase();
-    if (host.includes("amazon.")) return "Amazon";
-    if (host.includes("ebay.")) return "eBay";
-    if (host.includes("walmart.")) return "Walmart";
-    if (host.includes("target.")) return "Target";
-    if (host.includes("lego.com")) return "LEGO";
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
-__name(inferRetailer, "inferRetailer");
-async function checkSlickdealsForDealCandidates(env) {
-  const diag = { ok: true };
-  if (!env.PRICE_CACHE) {
-    diag.ok = false;
-    diag.error = "no_db";
-    return diag;
-  }
-  if (!env.DISCORD_BOT_TOKEN) {
-    diag.ok = false;
-    diag.error = "no_discord_bot_token";
-    return diag;
-  }
-  await ensureGuidHashColumns(env);
-  const MOD_CHANNEL_ID = "1518832709378510878";
-  let xml;
-  try {
-    const res = await fetch(SLICKDEALS_LEGO_RSS, {
-      headers: { "User-Agent": "BrikStax/2.4 (deal reader)" }
-    });
-    diag.slickdeals_status = res.status;
-    if (!res.ok) {
-      diag.ok = false;
-      diag.error = `slickdeals_http_${res.status}`;
-      return diag;
-    }
-    xml = await res.text();
-    diag.xml_length = xml.length;
-  } catch (e) {
-    diag.ok = false;
-    diag.error = `slickdeals_fetch_failed: ${e.message}`;
-    return diag;
-  }
-  const rawItems = parseRssItems(xml);
-  diag.rss_items_parsed = rawItems.length;
-  const items = rawItems.filter((item) => /lego/i.test(item.title)).sort((a, b) => b.pubDate - a.pubDate);
-  diag.items_matching_lego = items.length;
-  diag.sample_titles = rawItems.slice(0, 5).map((i) => i.title);
-  const candidates = [];
-  let alreadySeenCount = 0;
-  for (const item of items) {
-    if (candidates.length >= 8) break;
-    try {
-      const seen = await env.PRICE_CACHE.prepare(
-        "SELECT guid FROM deal_seen WHERE guid = ?"
-      ).bind(item.guid).first();
-      if (seen) {
-        alreadySeenCount++;
-        continue;
-      }
-    } catch (e) {
-      diag.deal_seen_check_error = e.message;
-    }
-    candidates.push(item);
-  }
-  diag.already_seen = alreadySeenCount;
-  diag.new_candidates = candidates.length;
-  if (candidates.length === 0) {
-    diag.posted = false;
-    return diag;
-  }
-  const priceGuesses = /* @__PURE__ */ new Map();
-  for (const item of candidates) {
-    const guess = extractPriceGuess(item.title) ?? extractPriceGuess(item.summary);
-    priceGuesses.set(item.guid, guess);
-    item.hash = await shortHash(item.guid);
-    try {
-      await env.PRICE_CACHE.prepare(`
-        INSERT INTO deal_seen (guid, title, url, image_url, summary, price_guess, suggested_at, guid_hash)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(guid) DO NOTHING
-      `).bind(item.guid, item.title, item.url, item.image, item.summary, guess, Date.now(), item.hash).run();
-    } catch (e) {
-      diag.deal_seen_insert_error = e.message;
-    }
-  }
-  const lines = candidates.map((item, i) => {
-    const guess = priceGuesses.get(item.guid);
-    return `**${i + 1}.** ${item.title}${guess != null ? ` \u2014 ~$${guess.toFixed(2)}` : ""}
-${item.url}`;
-  }).join("\n\n");
-  const components = [];
-  for (let i = 0; i < candidates.length; i += 5) {
-    components.push({
-      type: 1,
-      components: candidates.slice(i, i + 5).map((item, j) => ({
-        type: 2,
-        style: 3,
-        label: `Post #${i + j + 1}`,
-        custom_id: `deal_post:${item.hash}`
-      }))
-    });
-  }
-  try {
-    const res = await fetch(
-      `https://discord.com/api/v10/channels/${MOD_CHANNEL_ID}/messages`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bot ${env.DISCORD_BOT_TOKEN}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          content: `\u{1F4B8} <@285276700562948106> **New LEGO deals found** \u2014 tap a button, confirm the price, and it posts to the deals feed. Open the deal page first if you want the affiliate link applied \u2014 the modal's retailer-link field needs the real Amazon/eBay URL, not this Slickdeals link:
-
-${lines}`,
-          components,
-          allowed_mentions: { users: ["285276700562948106"] }
-        })
-      }
-    );
-    const bodyText = await res.text().catch(() => "(no body)");
-    diag.posted = res.ok;
-    diag.discord_status = res.status;
-    diag.discord_body = bodyText;
-  } catch (e) {
-    diag.posted = false;
-    diag.discord_post_error = e.message;
-  }
-  return diag;
-}
-__name(checkSlickdealsForDealCandidates, "checkSlickdealsForDealCandidates");
-async function handleDealPostButton(customId, env) {
-  const hash = customId.replace("deal_post:", "");
-  const cached = await env.PRICE_CACHE.prepare(
-    "SELECT * FROM deal_seen WHERE guid_hash = ?"
-  ).bind(hash).first();
-  if (!cached) return discordReply("\u274C Couldn't find that deal \u2014 it may have expired.");
-  const modalTitle = cached.title.length > 40 ? cached.title.slice(0, 37) + "..." : cached.title;
-  return new Response(JSON.stringify({
-    type: DISCORD_MODAL,
-    data: {
-      custom_id: `deal_modal:${hash}`,
-      title: modalTitle,
-      components: [
-        {
-          type: 1,
-          components: [{
-            type: 4,
-            // TEXT_INPUT
-            style: 1,
-            // short
-            custom_id: "price",
-            label: "Deal price",
-            placeholder: "e.g. 39.99",
-            value: cached.price_guess != null ? String(cached.price_guess) : void 0,
-            required: true
-          }]
-        },
-        {
-          type: 1,
-          components: [{
-            type: 4,
-            style: 1,
-            custom_id: "retail",
-            label: "Retail / MSRP price (optional)",
-            placeholder: "e.g. 49.99",
-            required: false
-          }]
-        },
-        {
-          type: 1,
-          components: [{
-            type: 4,
-            style: 1,
-            custom_id: "url",
-            // Slickdeals' own <link> always points to their slickdeals.net/f/...
-            // deal page, never straight to the retailer -- open that page, find
-            // the actual "Buy Now" / outbound link, paste it here. Left blank,
-            // this posts the Slickdeals page itself and gets no affiliate tag,
-            // since inferRetailer() can't identify Amazon/eBay from a
-            // slickdeals.net URL.
-            label: "Direct retailer link (for affiliate tag)",
-            placeholder: "Amazon/eBay link from the deal page -- blank = no affiliate tag",
-            required: false
-          }]
-        }
-      ]
-    }
-  }), { headers: { "Content-Type": "application/json" } });
-}
-__name(handleDealPostButton, "handleDealPostButton");
-async function handleDealModalSubmit(customId, interactionBody, env) {
-  const hash = customId.replace("deal_modal:", "");
-  const values = {};
-  for (const row of interactionBody.data.components || []) {
-    for (const comp of row.components || []) {
-      values[comp.custom_id] = comp.value;
-    }
-  }
-  const price = parseFloat(values.price);
-  const retail = values.retail ? parseFloat(values.retail) : null;
-  if (!values.price || isNaN(price)) {
-    return discordReply("\u274C Invalid price -- try the button again.");
-  }
-  const cached = await env.PRICE_CACHE.prepare(
-    "SELECT * FROM deal_seen WHERE guid_hash = ?"
-  ).bind(hash).first();
-  if (!cached) return discordReply("\u274C Couldn't find that deal \u2014 it may have expired.");
-  const rawUrl = values.url && values.url.trim() || cached.url;
-  const retailer = inferRetailer(rawUrl);
-  let url = rawUrl;
-  try {
-    if (retailer === "Amazon") url = buildAmazonAffiliateLink(url);
-    else if (retailer === "eBay") url = buildEbayAffiliateLink(url);
-  } catch (_) {
-  }
-  const expires_at = Date.now() + 30 * 24 * 60 * 60 * 1e3;
-  try {
-    await env.PRICE_CACHE.prepare(`
-      INSERT INTO deals
-        (deal_id, title, set_num, retail_price, deal_price,
-         retailer, url, image_url, note, featured, expires_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      null,
-      cached.title,
-      null,
-      retail,
-      price,
-      retailer,
-      url,
-      cached.image_url,
-      null,
-      0,
-      expires_at,
-      Date.now()
-    ).run();
-    const pct = retail && price ? ` (${Math.round((1 - price / retail) * 100)}% off)` : "";
-    const tagNote = retailer === "Amazon" || retailer === "eBay" ? ` \u2014 affiliate link applied` : ` \u2014 \u26A0\uFE0F no affiliate link (no retailer URL given)`;
-    return discordReply(`\u2705 Deal posted${retailer ? ` (${retailer})` : ""}: **${cached.title}** \u2014 $${price.toFixed(2)}${pct}${tagNote}`);
-  } catch (e) {
-    return discordReply(`\u274C DB error: ${e.message}`);
-  }
-}
-__name(handleDealModalSubmit, "handleDealModalSubmit");
 export {
   worker_default as default
 };

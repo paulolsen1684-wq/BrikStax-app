@@ -2,7 +2,24 @@
 
 Paste-ready text for Play Console's **App content → Store presence → Main store listing → Release notes** field (per-release, under **Production → Create new release**). Play Store enforces a 500-character limit per language — the block below is well under that.
 
-## v2.5.2+14 (current)
+## v2.5.3+15 (current, planned for January 2, 2027)
+
+```
+• New sets get their eBay price right away
+• New here? First steps pay Briks and two free outfits
+• See prices in pounds, euros, C$ or A$
+• Backups now include your wishlist, minifigs and parts progress
+• Parts lists include minifig parts
+• Clear help when the scanner can't use the camera
+• Set Lookup always shows the number you typed
+• Price refreshes and imports say when they fail
+• The wishlist is free, with no limit
+• The Random Set widget shows your sets
+```
+
+---
+
+## v2.5.2+14
 
 ```
 • Adding a photo to a Community post no longer freezes the app

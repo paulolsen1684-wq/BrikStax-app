@@ -73,6 +73,7 @@ const Map<String, BgPalette> bgPalettes = {
   'bg_bathtime':         BgPalette(Color(0xFF163038), Color(0xFF20434C), Color(0xFF0C1E22)),
   'bg_coffeenook':       BgPalette(Color(0xFF2E2016), Color(0xFF3E2C1E), Color(0xFF1C130C)),
   'bg_displaycase':      BgPalette(Color(0xFF1E262E), Color(0xFF2A343E), Color(0xFF10161C)),
+  'bg_clubhouse':        BgPalette(Color(0xFF3A2414), Color(0xFF4E321C), Color(0xFF24160C)),
 };
 
 /// The room's picture, or null for an id that isn't a room. Every room has

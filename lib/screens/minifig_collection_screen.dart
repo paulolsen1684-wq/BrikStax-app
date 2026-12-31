@@ -16,6 +16,7 @@ import '../theme/tokens.dart';
 import 'minifig_detail_screen.dart';
 import 'minifig_lookup_screen.dart';
 import '../widgets/market.dart';
+import '../utils/money.dart';
 
 class MinifigCollectionScreen extends StatefulWidget {
   const MinifigCollectionScreen({super.key});
@@ -152,7 +153,7 @@ class _State extends State<MinifigCollectionScreen> {
                               ),
                             ])),
                             if (m.hasValue)
-                              Text('\$${m.valueUsd!.toStringAsFixed(0)}',
+                              Text(fmtMoney(m.valueUsd!),
                                   style: BT.body(size: 13, weight: FontWeight.w700, color: BT.c.positive))
                             else
                               Icon(Icons.chevron_right, color: bt.txMuted, size: 18),

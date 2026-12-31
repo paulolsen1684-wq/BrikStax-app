@@ -2,6 +2,7 @@
 // A set the user WANTS (not owns). Lighter than LegoSet. Tracks a target price
 // and the latest known market price so we can alert when it's a good time to buy.
 import '../models/lego_set.dart' show PricePoint;
+import '../services/currency_service.dart';
 
 class WishlistItem {
   final String   id;
@@ -9,8 +10,12 @@ class WishlistItem {
   final String   name;
   final String?  imageUrl;
   final String?  theme;
-  final double?  retailPrice;
-  final double?  targetPrice;  // "alert me at or below this"
+  // As typed or fetched, in [retailIn]/[targetIn]. Read [retailPrice] and
+  // [targetPrice] instead: they are in US dollars, like [currentPrice].
+  final double?  _retail;
+  final double?  _target;      // "alert me at or below this"
+  final Currency retailIn;
+  final Currency targetIn;
   final double?  currentPrice; // last fetched market value
   final DateTime? lastChecked;
   final List<PricePoint> priceHistory;
@@ -24,17 +29,28 @@ class WishlistItem {
     this.name = '',
     this.imageUrl,
     this.theme,
-    this.retailPrice,
-    this.targetPrice,
+    double? retailPrice,
+    double? targetPrice,
+    this.retailIn = Currency.usd,
+    this.targetIn = Currency.usd,
     this.currentPrice,
     this.lastChecked,
     this.priceHistory = const [],
     this.notifyOnTarget = true,
     this.notifyOnDrop = false,
     required this.addedAt,
-  });
+  }) : _retail = retailPrice, _target = targetPrice;
 
   // ── Computed ──────────────────────────────────────────────────────────────
+
+  double? get retailPrice => _retail == null ? null
+      : CurrencyService.instance.toUsd(_retail!, retailIn);
+  double? get targetPrice => _target == null ? null
+      : CurrencyService.instance.toUsd(_target!, targetIn);
+
+  /// The same number, read as another currency.
+  WishlistItem withTargetIn(Currency c) =>
+      copyWith(targetPrice: _target, targetIn: c);
 
   /// True if the current price meets the user's target.
   bool get atOrBelowTarget {
@@ -83,6 +99,8 @@ class WishlistItem {
       theme:         j['theme'] as String?,
       retailPrice:   (j['retail']  as dynamic)?.toDouble(),
       targetPrice:   (j['target']  as dynamic)?.toDouble(),
+      retailIn:      Currency.parse(j['retailIn']),
+      targetIn:      Currency.parse(j['targetIn']),
       currentPrice:  (j['current'] as dynamic)?.toDouble(),
       lastChecked:   j['checked'] != null
           ? DateTime.fromMillisecondsSinceEpoch(j['checked'] as int)
@@ -102,8 +120,10 @@ class WishlistItem {
     'name':    name,
     'img':     imageUrl,
     'theme':   theme,
-    'retail':  retailPrice,
-    'target':  targetPrice,
+    'retail':  _retail,
+    'target':  _target,
+    'retailIn': retailIn.name,
+    'targetIn': targetIn.name,
     'current': currentPrice,
     'checked': lastChecked?.millisecondsSinceEpoch,
     'ph':      priceHistory.map((p) => p.toJson()).toList(),
@@ -118,6 +138,8 @@ class WishlistItem {
     String?   theme,
     double?   retailPrice,
     double?   targetPrice,
+    Currency  retailIn = Currency.usd, // of the new [retailPrice]
+    Currency  targetIn = Currency.usd, // of the new [targetPrice]
     double?   currentPrice,
     DateTime? lastChecked,
     List<PricePoint>? priceHistory,
@@ -130,8 +152,10 @@ class WishlistItem {
     name:          name           ?? this.name,
     imageUrl:      imageUrl        ?? this.imageUrl,
     theme:         theme          ?? this.theme,
-    retailPrice:   retailPrice    ?? this.retailPrice,
-    targetPrice:   clearTarget ? null : targetPrice ?? this.targetPrice,
+    retailPrice:   retailPrice    ?? _retail,
+    targetPrice:   clearTarget ? null : targetPrice ?? _target,
+    retailIn:      retailPrice != null ? retailIn : this.retailIn,
+    targetIn:      targetPrice != null ? targetIn : this.targetIn,
     currentPrice:  currentPrice   ?? this.currentPrice,
     lastChecked:   lastChecked    ?? this.lastChecked,
     priceHistory:  priceHistory   ?? this.priceHistory,

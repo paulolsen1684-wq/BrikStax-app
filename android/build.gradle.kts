@@ -98,6 +98,7 @@ project(":home_widget") { forceJava17() }
 project(":mobile_scanner") { forceJava17() }
 project(":package_info_plus") { forceJava17() }
 project(":share_plus") { forceJava17() }
+project(":in_app_review") { forceJava17() } // hit as a real failure 2026-12-30
 
 // sentry_flutter used to need two extra hand-rolled overrides on top of
 // forceJava17() -- compileSdk forced to 36 (its 8.14.2 bundled

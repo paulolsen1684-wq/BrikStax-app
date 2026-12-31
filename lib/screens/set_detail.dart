@@ -21,6 +21,9 @@ import 'market_set_share.dart';
 import '../widgets/market.dart';
 import '../widgets/set_image.dart';
 import '../utils/price_input.dart';
+import '../utils/money.dart';
+import '../services/currency_service.dart';
+import 'currency_sheet.dart';
 
 class SetDetailScreen extends StatefulWidget {
   final String setId;
@@ -454,7 +457,7 @@ class _PTile extends StatelessWidget {
           ]),
           const SizedBox(height: 4),
           Text(
-            value != null ? '\$${value!.toStringAsFixed(0)}' : '—',
+            value != null ? fmtMoney(value!) : '—',
             style: BT.display(size: 22, color: color ?? bt.tx),
           ),
         ]),
@@ -519,6 +522,8 @@ class _PricesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bt = context.bt;
+    final pricing = context.select<CollectionProvider, bool>(
+        (c) => c.isPricing(s.id));
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 100),
       children: [
@@ -568,7 +573,7 @@ class _PricesTab extends StatelessWidget {
               Expanded(child: Text('Sealed premium',
                   style: BT.mono(size: 11, color: bt.tx2))),
               Text(
-                '+\$${(s.ebaySealed! - s.ebayOpen!).toStringAsFixed(0)}',
+                '+${fmtMoney(s.ebaySealed! - s.ebayOpen!)}',
                 style: BT.display(size: 20, color: bt.tx),
               ),
             ]),
@@ -590,7 +595,7 @@ class _PricesTab extends StatelessWidget {
               InfoRow(
                 label: 'vs paid',
                 value: '${s.ebayAvg! >= s.effectivePaid! ? "+" : ""}'
-                    '\$${(s.ebayAvg! - s.effectivePaid!).toStringAsFixed(2)}',
+                    '${fmtMoney(s.ebayAvg! - s.effectivePaid!, cents: true)}',
                 valueColor:
                     s.ebayAvg! >= s.effectivePaid! ? BT.c.positive : BT.c.negative,
               ),
@@ -618,10 +623,11 @@ class _PricesTab extends StatelessWidget {
             ),
             child: InfoRow(
               label: '🟡 LEGO Insider points',
-              value: '\$${s.insiderPoints!.toStringAsFixed(2)}',
+              value: fmtMoney(s.insiderPoints!, cents: true),
               valueColor: BT.c.primary,
             ),
           ),
+        const ConvertedNote(),
         if (s.ebayFetchedAt != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -649,6 +655,7 @@ class _PricesTab extends StatelessWidget {
               Text(
                   s.sealedZeroResults && s.openZeroResults
                       ? 'No recent eBay sales found'
+                      : pricing ? 'Checking eBay prices…'
                       : 'No price data yet',
                   style: BT.body(size: 14, color: bt.txMuted)),
               const SizedBox(height: 4),
@@ -656,6 +663,7 @@ class _PricesTab extends StatelessWidget {
                   s.sealedZeroResults && s.openZeroResults
                       ? 'This set hasn\'t sold on eBay recently in either '
                         'condition. Try again later.'
+                      : pricing ? 'This takes a few seconds.'
                       : 'Tap Refresh eBay to fetch current prices',
                   style: BT.mono(size: 11, color: bt.tx2),
                   textAlign: TextAlign.center),
@@ -685,7 +693,7 @@ class _PricesTab extends StatelessWidget {
           Text(label, style: BT.mono(size: 11, color: bt.tx3)),
           const Spacer(),
           Text(
-            value != null ? '\$${value.toStringAsFixed(2)}' : '—',
+            value != null ? fmtMoney(value, cents: true) : '—',
             style: BT.mono(size: 14,
                 color: bt.tx, weight: FontWeight.w500),
           ),
@@ -743,7 +751,7 @@ class _ChartTab extends StatelessWidget {
             for (final (label, value, color) in prices) ...[
               Row(children: [
                 Expanded(child: Text(label, style: small)),
-                Text('\$${value.toStringAsFixed(2)}',
+                Text(fmtMoney(value, cents: true),
                     style: BrikType.num(size: 15, color: bt.tx)),
               ]),
               const SizedBox(height: 6),
@@ -757,6 +765,7 @@ class _ChartTab extends StatelessWidget {
             ],
           ]),
         ),
+        const ConvertedNote(),
         const SizedBox(height: BrikSpace.xl),
         Text('${s.status == 'sealed' ? 'Sealed' : 'Opened'} price over time',
             style: title),
@@ -914,7 +923,7 @@ class _DetailsTabState extends State<_DetailsTab> {
   Future<void> _editPrice(LegoSet s, {required bool isRetail}) async {
     final current = isRetail ? s.retail : s.paid;
     final ctrl = TextEditingController(
-        text: current != null ? current.toStringAsFixed(2) : '');
+        text: moneyInput(current));
     final bt = context.bt;
     final result = await showModalBottomSheet<String>(
       context: context,
@@ -950,7 +959,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                 autofocus: true,
                 style: BT.mono(size: 16, color: bt.tx),
                 decoration: InputDecoration(
-                  prefixText: '\$',
+                  prefixText: moneySymbol,
                   prefixStyle: BT.mono(size: 16, color: bt.txMuted),
                   border: kFieldBorder,
                   enabledBorder: kFieldBorder,
@@ -977,8 +986,10 @@ class _DetailsTabState extends State<_DetailsTab> {
       return;
     }
     final v = parsePrice(result);
-    if (v != null) {
-      _save((s) => isRetail ? s.copyWith(retail: v) : s.copyWith(paid: v));
+    if (v != null && result != moneyInput(current)) {
+      final cur = CurrencyService.instance.current;
+      _save((s) => isRetail ? s.copyWith(retail: v, retailIn: cur)
+          : s.copyWith(paid: v, paidIn: cur));
     }
   }
 
@@ -1039,13 +1050,13 @@ class _DetailsTabState extends State<_DetailsTab> {
           _editRow(bt,
             label: 'MSRP / Retail',
             value: s.retail != null
-                ? '\$${s.retail!.toStringAsFixed(2)}' : 'Not set',
+                ? fmtMoney(s.retail!, cents: true) : 'Not set',
             onTap: () => _editPrice(s, isRetail: true),
           ),
           _editRow(bt,
             label: 'Price paid',
             value: s.paid != null
-                ? '\$${s.paid!.toStringAsFixed(2)}' : 'Not set',
+                ? fmtMoney(s.paid!, cents: true) : 'Not set',
             onTap: () => _editPrice(s, isRetail: false),
             isLast: true,
           ),
@@ -1108,7 +1119,7 @@ class _DetailsTabState extends State<_DetailsTab> {
                 if (s.purchaseSource.earnsInsiderPoints &&
                     (s.insiderPoints ?? 0) > 0)
                   Text(
-                      '\$${s.insiderPoints!.toStringAsFixed(2)} Insider points',
+                      '${fmtMoney(s.insiderPoints!, cents: true)} Insider points',
                       style: BT.mono(size: 9, color: BT.c.primary)),
               ])),
               Icon(Icons.chevron_right, color: bt.txMuted, size: 18),
@@ -1381,8 +1392,10 @@ class _DetailsTabState extends State<_DetailsTab> {
             Icon(Icons.language, size: 16, color: BT.c.opened),
             const SizedBox(width: 10),
             Text('Language', style: BT.mono(size: 11, color: bt.tx3)),
-            const Spacer(),
-            Text(selected, style: BT.body(size: 13, color: bt.tx)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(selected, textAlign: TextAlign.end,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: BT.body(size: 13, color: bt.tx))),
             const SizedBox(width: 6),
             Icon(Icons.unfold_more, color: bt.txMuted, size: 16),
           ]),

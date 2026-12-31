@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>BrikStax store pictures, three styles</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}html,body{overflow:hidden;background:#080B0F}body{font-family:Inter,"Segoe UI",sans-serif;color:#F2F5F9}
+.p{color:#F2F5F9;position:relative;overflow:hidden;width:1206px;height:2622px;flex:none}.p>*{position:absolute}
+h1{left:84px;right:84px;top:130px;font-weight:900;font-size:176px;line-height:.98;letter-spacing:-.045em}
+.fig{width:96px;height:182px;transform-origin:0 0}.fig img{position:absolute;left:0;top:0;width:96px;height:182px;image-rendering:pixelated}
+.card{background:#121922;border:3px solid #2E3B4C;border-radius:56px;padding:52px 56px;color:#F2F5F9;box-shadow:0 40px 90px #0006}
+.card .n{font-weight:800;font-size:66px;letter-spacing:-.03em}.card .m{font-weight:500;font-size:42px;color:#93A1B5;margin-top:10px}
+.card .v{font-weight:900;font-size:190px;letter-spacing:-.05em;line-height:1;margin-top:26px;color:#2ECC71}
+.tag{display:inline-block;font-weight:800;font-size:36px;letter-spacing:.06em;color:#F5B942;border:3px solid #A47D32;background:#3A3020;border-radius:22px;padding:10px 24px}
+.cor{border:0 solid;width:130px;height:130px}
+.box{border-radius:24px;background:#fff}
+</style><body></body><script>
+const A='../../../assets/avatar_base/',R='../../../assets/avatar/dens/bg_';
+const who=(x,y,s,p)=>`<div class="fig" style="left:${x}px;top:${y}px;transform:scale(${s})">${p.map(q=>`<img src="${A}${q}.png">`).join('')}</div>`;
+const WZ=['legs_wizard','torso_wizard','head_01','hat_wizard'],NE=['legs_neon_f00','torso_neon_f00','head_02','hat_neon_f00'],ST=['legs_storm_f00','torso_storm_f00','head_01','hat_storm_f00'],SP=['legs_space','torso_keeper','head_02','hat_space'];
+const set=(n,x,y,w,o='')=>`<canvas data-set="${n}" style="left:${x}px;top:${y}px;width:${w}px;${o}"></canvas>`;
+const price=(y,o='')=>`<div class="card" style="left:84px;right:84px;top:${y}px;${o}"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div class="n">Eiffel Tower</div><div class="m">10307 · 10,001 pcs</div></div><span class="tag">SEALED</span></div><div class="v">$710</div><div class="m">Average eBay sale</div></div>`;
+const small=(y,o='')=>`<div class="card" style="left:84px;right:84px;top:${y}px;display:flex;align-items:center;justify-content:space-between;${o}"><div><div class="n">Galaxy Explorer</div><div class="m">10497 · Sealed</div></div><div style="font-weight:900;font-size:130px;letter-spacing:-.05em;color:#2ECC71">$106</div></div>`;
+const BARS=[3,1,2,2,1,3,1,1,2,4,1,2,3,1,1,2,1,3,2,1,4,1,1,2,2,1,3,1,2,1,1,3,2,1];
+const bars=(x,y,w,h,c)=>{const t=BARS.reduce((a,b)=>a+b),u=w/t;let q=0;return `<svg style="left:${x}px;top:${y}px" width="${w}" height="${h}">${BARS.map((b,i)=>{const r=i%2?'':`<rect x="${q*u}" width="${b*u}" height="${h}" fill="${c}"/>`;q+=b;return r}).join('')}</svg>`};
+const finder=(x,y,w,h,c)=>[[0,0,'18px 0 0 18px','60px 0 0 0'],[1,0,'18px 18px 0 0','0 60px 0 0'],[0,1,'0 0 18px 18px','0 0 0 60px'],[1,1,'0 18px 18px 0','0 0 60px 0']].map(([a,b,bw,r])=>`<div class="cor" style="left:${x+a*(w-130)}px;top:${y+b*(h-130)}px;border-color:${c};border-width:${bw};border-radius:${r}"></div>`).join('');
+// the box being scanned: a plain carton with the set on it, no logo
+const carton=(y,bg,edge)=>`<div style="left:150px;top:${y}px;width:906px;height:900px;border-radius:36px;background:${bg};box-shadow:0 50px 100px #0005,inset 0 -26px 0 ${edge}"></div>${set(10497,250,y+30,700)}<div class="box" style="left:300px;top:${y+610}px;width:606px;height:220px"></div>${bars(345,y+640,516,160,'#111')}${finder(230,y+555,746,330,'#2ECC71')}<div style="left:270px;top:${y+716}px;width:666px;height:8px;background:#F0573F;box-shadow:0 0 30px #F0573F"></div>`;
+const room=(n,h,left,top=0)=>`<img src="${R}${n}.png" style="left:${left}px;top:${top}px;height:${h}px;width:${h*1264/848}px">`;
+const shade=(a,b,c,d)=>`<div style="left:0;right:0;top:${a}px;height:${b}px;background:linear-gradient(180deg,${c},${d})"></div>`;
+const P={
+A1:`<div class="p" style="background:#F5B942;color:#17120A"><h1>What are your sets worth?</h1>${set(10307,225,700,756)}${price(2010)}</div>`,
+A2:`<div class="p" style="background:#F5B942;color:#17120A"><h1 style="font-size:156px">Scan the box.<br>See the price.</h1>${carton(800,'#2B6FD6','#1D4F9E')}${small(1960)}</div>`,
+A3:`<div class="p" style="background:#F5B942;color:#17120A"><h1 style="font-size:156px">Build a Den<br>to show it off.</h1><div style="left:84px;top:640px;width:1038px;height:2100px;border-radius:64px 64px 0 0;overflow:hidden;box-shadow:0 0 0 8px #17120A"><img src="../shots/den.png" style="position:absolute;left:0;top:-125px;width:1038px"></div></div>`,
+B1:`<div class="p" style="background:radial-gradient(circle at 50% 42%,#3A4F70 0,#17202C 45%,#0A0E13 75%)">${set(10307,120,430,966)}${shade(1500,1122,'#0A0E1300','#0A0E13 45%')}<h1 style="top:110px;font-size:150px">Worth more than you think.</h1><div style="left:84px;top:1960px"><span class="tag">SEALED</span><div style="font-weight:900;font-size:330px;letter-spacing:-.06em;line-height:1;color:#F5B942;margin-top:14px">$710</div><div style="font-weight:600;font-size:52px;color:#C4CFDE;margin-top:10px">Eiffel Tower 10307 · average eBay sale</div></div></div>`,
+B2:`<div class="p" style="background:radial-gradient(circle at 50% 50%,#2C3C54 0,#141C26 50%,#0A0E13 80%)"><h1>Scan it.<br>Know it.</h1>${set(10497,-60,560,1326)}<div class="box" style="left:253px;top:1560px;width:700px;height:270px"></div>${bars(303,1600,600,190,'#111')}${finder(170,1490,866,410,'#F5B942')}<div style="left:210px;top:1690px;width:786px;height:8px;background:#F5B942;box-shadow:0 0 40px #F5B942"></div>${small(2080)}</div>`,
+B3:`<div class="p" style="background:#0A0E13">${room('wizardsstudy',1800,-960,500)}${shade(499,420,'#0A0E13','#0A0E1300')}<h1>Then<br>show it off.</h1>${who(20,980,6.4,WZ)}<div style="left:0;right:0;top:2050px;height:300px;background:linear-gradient(180deg,#0A0E1300,#0A0E13)"></div><div style="left:84px;top:2470px;font-weight:700;font-size:56px">52 rooms. Outfits you earn, never buy.</div></div>`,
+C1:`<div class="p" style="background:#0A1330">${room('garage',2070,-560,552)}${shade(0,560,'#16305F','#16305F')}${shade(550,420,'#16305F','#16305F00')}<h1>Your sets.<br>Your Den.</h1>${who(40,1120,6.9,SP)}<div class="card" style="left:650px;top:960px;width:490px;padding:30px;background:#fff;border:0;transform:rotate(3deg)"><canvas data-set="10497" style="width:430px;display:block"></canvas><div style="color:#17120A;font-weight:800;font-size:44px;margin-top:14px">Galaxy Explorer</div><div style="color:#0E8A45;font-weight:900;font-size:120px;letter-spacing:-.05em;line-height:1.05">$106</div></div></div>`,
+C2:`<div class="p" style="background:#0E8A45"><h1>Scan a box.<br>Track its value.</h1>${carton(800,'#F5B942','#C98F22')}${small(1860)}${who(400,2150,4.2,WZ)}</div>`,
+C3:`<div class="p" style="background:#2A1A5E">${room('shadowrealm',2070,-640,552)}${shade(0,560,'#3B2486','#3B2486')}${shade(550,420,'#3B2486','#3B248600')}<h1>Collect sets.<br>Earn outfits.</h1>${who(355,1090,5.2,ST)}${who(-20,1390,5.6,NE)}${who(690,1390,5.6,WZ)}</div>`};
+const im=s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=s});
+// white studio background -> clear; soft edge
+function cut(c,i,n){const w=c.width=i.width,h=c.height=i.height,g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(0,0,w,h),p=d.data,seen=new Uint8Array(w*h),st=[];const lo=q=>Math.min(p[q*4],p[q*4+1],p[q*4+2]);
+ for(let x=0;x<w;x++)st.push(x,(h-1)*w+x);for(let y=0;y<h;y++)st.push(y*w,y*w+w-1);
+ const T=n==10307?232:236;if(n==10307)for(let q=0;q<w*h;q++)if(lo(q)>246)st.push(q);
+ while(st.length){const q=st.pop();if(seen[q]||lo(q)<T)continue;seen[q]=1;const x=q%w;if(x)st.push(q-1);if(x<w-1)st.push(q+1);if(q>=w)st.push(q-w);if(q<w*(h-1))st.push(q+w)}
+ for(let q=0;q<w*h;q++)if(seen[q])p[q*4+3]=0;else{const x=q%w;let e=0;if(x&&seen[q-1])e++;if(x<w-1&&seen[q+1])e++;if(q>=w&&seen[q-w])e++;if(q<w*(h-1)&&seen[q+w])e++;if(e)p[q*4+3]=lo(q)>190?60:170}
+ g.putImageData(d,0,0)}
+const k=location.hash.slice(1),scaled=(h,s)=>`<div style="width:${1206*s}px;height:${2622*s}px;overflow:hidden;border-radius:${70*s}px;flex:none"><div style="transform:scale(${s});transform-origin:0 0">${h}</div></div>`;
+const row=(q,s)=>[1,2,3].map(i=>scaled(P[q+i],s)).join('');
+document.body.innerHTML=P[k]||(k==='small'?`<div style="padding:30px;background:#fff;color:#111;width:760px">${[['A','Bright gold'],['B','Dark, one huge set'],['C','Pixel art']].map(([q,t])=>`<div style="font-weight:700;font-size:22px;margin:6px 0 12px">${t}</div><div style="display:flex;gap:12px;margin-bottom:22px">${row(q,.17)}</div>`).join('')}</div>`:`<div style="display:flex;gap:24px;padding:24px">${row(k||'A',.42)}</div>`);
+(async()=>{for(const c of document.querySelectorAll('canvas'))cut(c,await im(c.dataset.set+'.jpg'),+c.dataset.set);document.title='ready'})();
+</script>

@@ -4,6 +4,8 @@
 // home_widget package. Call updateWidget() whenever the collection's
 // portfolio value or set count changes.
 import 'package:home_widget/home_widget.dart';
+import '../utils/money.dart';
+import 'currency_service.dart';
 
 class WidgetService {
   WidgetService._();
@@ -42,7 +44,8 @@ class WidgetService {
       await HomeWidget.saveWidgetData<String>('set_count', setCount.toString());
       await HomeWidget.saveWidgetData<String>(
         'portfolio_value',
-        portfolioValue > 0 ? '\$${_fmt(portfolioValue)}' : '—',
+        portfolioValue > 0 ? '$moneySymbol'
+            '${_fmt(CurrencyService.instance.toLocal(portfolioValue))}' : '—',
       );
       await HomeWidget.updateWidget(
         name: _androidWidgetName,

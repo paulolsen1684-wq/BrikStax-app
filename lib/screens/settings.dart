@@ -22,8 +22,14 @@ import 'push_test_screen.dart';
 import 'deal_history_screen.dart';
 import 'parts_merger_screen.dart';
 import 'collection_share_screen.dart';
+import 'invite_screen.dart';
+import '../services/backup_service.dart';
+import '../services/invite_service.dart';
 import '../services/local_notification_service.dart';
 import 'package:http/http.dart' as http;
+import '../utils/money.dart';
+import '../services/currency_service.dart';
+import 'currency_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -79,6 +85,41 @@ class _State extends State<SettingsScreen> {
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const ThemePickerScreen())),
           ),
+          _tile(bt,
+            icon: Icons.currency_exchange, bg: BT.c.tint(BT.c.primary),
+            iconColor: BT.c.primary,
+            title: 'Currency',
+            sub: 'How prices are shown',
+            value: '${CurrencyService.instance.current.symbol} '
+                '${CurrencyService.instance.current.name.toUpperCase()}',
+            onTap: () => CurrencySheet.show(context),
+          ),
+
+          // ── Friends ──────────────────────────────────────────────────────
+          if (InviteService.instance.enabled) ...[
+            _header(bt, 'Friends'),
+            _tile(bt,
+              icon: Icons.group_add_outlined, bg: BT.c.tint(BT.c.primary),
+              iconColor: BT.c.primary,
+              title: 'Invite a friend',
+              sub: 'Share your code and earn an outfit and a new room',
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const InviteScreen())),
+            ),
+            if (InviteService.instance.usedCode == null &&
+                InviteService.canUseCode(
+                    context.watch<CollectionProvider>().sets, DateTime.now()))
+              _tile(bt,
+                icon: Icons.redeem_outlined, bg: BT.c.tint(BT.c.positive),
+                iconColor: BT.c.positive,
+                title: 'I have a friend\'s code',
+                sub: 'Enter it so they get their reward',
+                onTap: () async {
+                  await FriendCodeSheet.show(context);
+                  if (mounted) setState(() {});
+                },
+              ),
+          ],
 
           // ── Tools ────────────────────────────────────────────────────────
           _header(bt, 'Tools'),
@@ -94,7 +135,7 @@ class _State extends State<SettingsScreen> {
             icon: Icons.ios_share, bg: BT.c.tint(BT.c.primary),
             iconColor: BT.c.primary,
             title: 'Share Your Collection',
-            sub: 'A stat card for Instagram & co. — dollar amounts hidden by default',
+            sub: 'A stat card for Instagram & co. Prices are hidden by default',
             onTap: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => const CollectionShareScreen())),
           ),
@@ -267,7 +308,7 @@ class _State extends State<SettingsScreen> {
             icon: Icons.settings_backup_restore, bg: BT.c.tint(BT.c.positive),
             iconColor: BT.c.positive,
             title: 'Restore from backup',
-            sub: 'Paste a backup .json to import your sets',
+            sub: 'Paste a backup .json to bring everything back',
             onTap: () => _showRestore(col),
           ),
 
@@ -386,9 +427,15 @@ class _State extends State<SettingsScreen> {
                 if (token.isEmpty) return;
                 setState(() => _importRbBusy = true);
                 Navigator.pop(ctx);
-                final count = await col.importFromRebrickable(token);
-                _update(() => _importRbBusy = false);
-                _snack('Imported $count set${count!=1?"s":""}');
+                try {
+                  final count = await col.importFromRebrickable(token);
+                  _snack('Imported $count set${count!=1?"s":""}');
+                } catch (_) {
+                  _snack('Couldn\'t read your Rebrickable sets. '
+                      'Check the token and your connection.');
+                } finally {
+                  _update(() => _importRbBusy = false);
+                }
               },
               child: _importRbBusy
                   ? CircularProgressIndicator(
@@ -402,11 +449,13 @@ class _State extends State<SettingsScreen> {
   }
 
   Future<void> _backupJson(CollectionProvider col) async {
-    final data = jsonEncode({
-      'sets': col.exportJson(),
-      'v': 'v2', 'app': 'BrikStax',
-      'date': DateTime.now().toIso8601String(),
-    });
+    final String data;
+    try {
+      data = jsonEncode(await buildBackup(col));
+    } catch (_) {
+      _snack('Couldn\'t make the backup. Try again.');
+      return;
+    }
     final name = 'brikstax-${DateTime.now().toIso8601String().substring(0,10)}.json';
     if (!mounted) return;
     // Text is the easiest to paste back in Restore, but Android can't pass on
@@ -422,16 +471,18 @@ class _State extends State<SettingsScreen> {
 
   Future<void> _exportCsv(CollectionProvider col) async {
     const hdr = 'Set #,Name,Condition,Qty,Pieces,Year,'
-        'Retail,Paid,eBay Sealed,eBay Open,ROI %,Source,Notes,Retired';
+        'Retail,Paid,eBay Sealed,eBay Open,ROI %,Source,Notes,Retired,Currency';
+    final cur = CurrencyService.instance.current.name.toUpperCase();
     final rows = col.sets.map((s) => [
       s.num, '"${s.name.replaceAll('"', '""')}"',
       s.status, s.qty, s.pieces ?? '', s.year ?? '',
-      s.retail ?? '', s.paid ?? '',
-      s.ebaySealed ?? '', s.ebayOpen ?? '',
+      moneyInput(s.retail), moneyInput(s.paid),
+      moneyInput(s.ebaySealed), moneyInput(s.ebayOpen),
       s.roi != null ? s.roi!.toStringAsFixed(2) : '',
       s.purchaseSource.label,
       '"${s.notes.replaceAll('"', '""')}"',
       s.retired ? 'yes' : 'no',
+      cur,
     ].join(',')).join('\n');
     if (!mounted) return;
     await shareFile(context, utf8.encode('$hdr\n$rows'),
@@ -519,7 +570,7 @@ class _State extends State<SettingsScreen> {
             const SizedBox(height: 6),
             Text(
               'Paste the contents of a BrikStax backup .json file below. '
-              'Your existing sets are kept — restored sets are merged in.',
+              'What you have now is kept — the backup is merged in.',
               style: BT.mono(size: 11, color: bt.tx2),
             ),
             const SizedBox(height: 14),
@@ -563,13 +614,16 @@ class _State extends State<SettingsScreen> {
 
   Future<void> _doRestore(CollectionProvider col, String raw) async {
     try {
-      final decoded = jsonDecode(raw);
-      final List<dynamic> sets = decoded is Map
-          ? (decoded['sets'] as List<dynamic>? ?? [])
-          : (decoded as List<dynamic>);
-      if (sets.isEmpty) { _snack('No sets found in that backup'); return; }
-      final count = await col.importJson(sets);
-      _snack('Restored $count set${count != 1 ? "s" : ""}');
+      final n = await restoreBackup(col, jsonDecode(raw));
+      final parts = [
+        if (n.sets > 0) '${n.sets} set${n.sets != 1 ? "s" : ""}',
+        if (n.wishlist > 0) '${n.wishlist} on your wishlist',
+        if (n.minifigs > 0) '${n.minifigs} minifig${n.minifigs != 1 ? "s" : ""}',
+        if (n.checks > 0)
+          '${n.checks} parts check${n.checks != 1 ? "s" : ""}',
+      ];
+      _snack(parts.isEmpty ? 'Nothing to restore in that backup'
+          : 'Restored ${parts.join(', ')}');
     } catch (_) {
       _snack('That doesn\'t look like a valid backup');
     }
@@ -624,7 +678,7 @@ class _State extends State<SettingsScreen> {
             const SizedBox(height: 6),
             Text(
               'Set data from BrickSet and Rebrickable. Market estimates from '
-              'eBay sold listings. LEGO® is a trademark of the LEGO Group, '
+              'eBay sold listings. Exchange rates from Frankfurter. LEGO® is a trademark of the LEGO Group, '
               'which does not sponsor or endorse this app.',
               style: BT.mono(size: 10, color: bt.tx2),
             ),
@@ -678,6 +732,7 @@ class _State extends State<SettingsScreen> {
     VoidCallback? onTap,
     bool busy = false,
     double? progress,
+    String? value,
   }) =>
       SliverToBoxAdapter(
         child: GestureDetector(
@@ -710,6 +765,10 @@ class _State extends State<SettingsScreen> {
                 Text(sub, style: BT.mono(size: 9,
                     color: onTap != null ? bt.tx3 : bt.txMuted)),
               ])),
+              if (value != null)
+                Padding(padding: const EdgeInsets.only(left: 8, right: 4),
+                    child: Text(value, style: BT.body(size: 14,
+                        color: bt.primary))),
               if (busy)
                 SizedBox(
                   width: 20, height: 20,

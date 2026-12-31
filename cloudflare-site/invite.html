@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A friend invited you to BrikStax</title>
+<meta name="description" content="Track your LEGO sets and see what they're worth.">
+<meta name="robots" content="noindex">
+<meta name="apple-itunes-app" content="app-id=6794055836">
+<meta property="og:title" content="See what your sets are worth">
+<meta property="og:description" content="A friend invited you to BrikStax, a free tracker for your LEGO collection.">
+<meta property="og:image" content="https://brikstax.pages.dev/images/app/banner.png">
+<meta name="theme-color" content="#0F141A">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.invite{max-width:560px}
+.invite .lead{margin-top:14px}
+.code{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:28px 0 16px;text-align:center;color:var(--tx2)}
+.code b{display:block;color:var(--gold);font-size:40px;letter-spacing:.14em;margin:6px 0 8px .14em;line-height:1.2}
+.code button{background:none;border:0;color:var(--tx2);font:inherit;font-weight:600;padding:8px 16px;cursor:pointer}
+.cta{display:grid;gap:12px}
+.steps{margin:28px 0 0;padding-left:22px;color:var(--tx2);line-height:1.6}
+#open{margin-top:20px;display:inline-block;color:var(--gold);font-weight:600}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="brand" href="/"><svg class="logo" width="24" height="30" viewBox="0 0 268 338" aria-hidden="true"></svg>BrikStax</a>
+  <a class="home" href="/">About the app</a>
+</div></nav>
+
+<main class="page"><div class="wrap"><div class="invite">
+  <h1>A friend wants you to see what your sets are worth</h1>
+  <p class="lead">Scan a box or type its number to see what it sells for. Free, with no account.</p>
+  <div class="code" id="box" hidden>Your friend's code<b id="code"></b><button id="copy" type="button">Copy</button></div>
+  <div class="cta">
+    <a class="btn main" href="https://apps.apple.com/us/app/brikstax-lego-set-tracker/id6794055836">Get it for iPhone</a>
+    <a class="btn side" href="https://forms.gle/zA8zBRYECMWkYpRT8">Join the Android beta</a>
+  </div>
+  <ol class="steps" id="steps" hidden>
+    <li>Install BrikStax and open Settings.</li>
+    <li>Tap "I have a friend's code" and enter it.</li>
+    <li>Add 3 sets, and your friend gets a reward.</li>
+  </ol>
+  <a id="open" hidden>Already installed? Enter the code now</a>
+</div></div></main>
+
+<footer><div class="wrap">
+  <a href="/checker">Parts Checker</a><a href="/parts-merger">Parts Merger</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+  <p>© 2026 BrikStax. LEGO® is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this app.</p>
+</div></footer>
+<script src="/site.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const code=(new URLSearchParams(location.search).get('c')||'').trim().toUpperCase();
+if(/^[A-Z0-9]{6}$/.test(code)){
+  $('code').textContent=code;$('open').href='brikstax://invite/'+code;
+  for(const id of ['box','steps','open'])$(id).hidden=false;
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('copy').textContent='Copied'}catch{$('copy').textContent='Hold the code to copy it'}};
+}
+</script>
+</body>
+</html>

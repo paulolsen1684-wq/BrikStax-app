@@ -45,6 +45,7 @@
                 <data android:scheme="brikstax" android:host="scan" />
                 <data android:scheme="brikstax" android:host="lookup" />
                 <data android:scheme="brikstax" android:host="set" />
+                <data android:scheme="brikstax" android:host="invite" />
             </intent-filter>
         </activity>
 

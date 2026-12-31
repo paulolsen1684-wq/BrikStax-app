@@ -30,6 +30,7 @@ class FeatureFlagService extends ChangeNotifier {
   bool   _scannerEnabled       = false;
   bool   _pushNotificationsEnabled = false;
   bool   _minifigValuesEnabled = false;
+  bool   _invitesEnabled       = false;
   String? _communityBanner;
   bool   _loaded               = false;
 
@@ -43,6 +44,8 @@ class FeatureFlagService extends ChangeNotifier {
   /// BRICKECONOMY_KEY is provisioned on the Worker and this flag is flipped
   /// on, same zero-app-update mechanism as the other flags here.
   bool    get minifigValuesEnabled => _minifigValuesEnabled;
+  /// Shows Invite a friend, see InviteService.
+  bool    get invitesEnabled => _invitesEnabled;
   /// Free-text notice for the Community feed, or null when there isn't one.
   /// Already trimmed; an empty/whitespace-only value from the Worker is
   /// treated the same as unset so a stray space in the dashboard field
@@ -63,6 +66,7 @@ class FeatureFlagService extends ChangeNotifier {
         _scannerEnabled       = data['scanner'] == true;
         _pushNotificationsEnabled = data['push_notifications'] == true;
         _minifigValuesEnabled = data['minifig_values'] == true;
+        _invitesEnabled = data['invites'] == true;
         final banner = (data['community_banner'] as String?)?.trim();
         _communityBanner = (banner != null && banner.isNotEmpty) ? banner : null;
       }

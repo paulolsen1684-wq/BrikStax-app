@@ -1,7 +1,7 @@
 name: brikstax
 description: BrikStax — LEGO Collection Tracker with eBay price tracking
 publish_to: none
-version: 2.5.2+14
+version: 2.5.3+15
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -48,6 +48,8 @@ dependencies:
   sentry_flutter: ^9.25.0
   package_info_plus: ^9.0.1
   app_links: ^7.2.1
+  # The phone's own "rate this app" pop-up (services/review_service.dart).
+  in_app_review: ^2.0.12
 
   # Push notifications (Firebase Cloud Messaging). Dev-gated for now (see
   # push_service.dart) -- Android only until an iOS Firebase app + APNs key

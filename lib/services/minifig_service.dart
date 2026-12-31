@@ -5,7 +5,7 @@
 // an additive, opt-in, secondary collection (like the wishlist), not the
 // primary always-present Sets inventory Storage/CollectionProvider own.
 //
-// No item-count cap (unlike WishlistService.freeTierCap) -- owning many
+// No item-count cap -- owning many
 // minifigs costs the app nothing (Rebrickable catalog lookups are free,
 // embedded-key). Only the VALUE fetch is scarce, and that's throttled
 // server-side (see cloudflare-worker/worker.js's handleMinifigValue), not
@@ -16,6 +16,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/minifig.dart';
 import 'api.dart';
+import 'currency_service.dart';
 
 class MinifigService extends ChangeNotifier {
   MinifigService._();
@@ -48,6 +49,9 @@ class MinifigService extends ChangeNotifier {
   }
 
   Future<void> init() async {
+    CurrencyService.instance
+      ..removeListener(notifyListeners)
+      ..addListener(notifyListeners);
     try {
       final db = await _database;
       final rows = await db.query('minifigs', orderBy: 'added DESC');
@@ -80,6 +84,28 @@ class MinifigService extends ChangeNotifier {
     _items.insert(0, item);
     await _persist(item);
     notifyListeners();
+  }
+
+  /// Puts back a backup's minifigs, replacing any already here.
+  Future<int> restore(List<Minifig> saved) async {
+    var n = 0;
+    for (final m in saved) {
+      if (m.figNum.isEmpty) continue;
+      final i = _items.indexWhere((x) => x.figNum == m.figNum);
+      final id = i >= 0 ? _items[i].id
+          : _items.any((x) => x.id == m.id) ? m.figNum : m.id;
+      final item = Minifig.fromJson({...m.toJson(), 'id': id});
+      if (i >= 0) {
+        _items[i] = item;
+      } else {
+        _items.add(item);
+      }
+      await _persist(item);
+      n++;
+    }
+    _items.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    notifyListeners();
+    return n;
   }
 
   Future<void> remove(String id) async {

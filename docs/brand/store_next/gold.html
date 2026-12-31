@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>BrikStax store pictures, bright gold</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}html,body{overflow:hidden;background:#F5B942}body{font-family:Inter,"Segoe UI",sans-serif}
+.p{position:relative;overflow:hidden;flex:none;background:#F5B942;color:#17120A}.p>*{position:absolute}
+h1{left:84px;right:60px;top:120px;font-weight:900;font-size:156px;line-height:1;letter-spacing:-.045em}
+.win{overflow:hidden;background:#0F141A;box-shadow:0 0 0 9px #17120A,0 50px 110px #5A3D0080}.win img{position:absolute;left:0}
+.fig{width:96px;height:182px;transform-origin:0 0}.fig img{position:absolute;left:0;top:0;width:96px;height:182px;image-rendering:pixelated}
+.call{background:#2ECC71;border:9px solid #17120A;border-radius:60px;padding:44px 60px 50px;color:#07210F;box-shadow:0 40px 90px #0009}
+.call b{display:block;font-weight:900;letter-spacing:-.055em;line-height:1;color:#07210F}.call span{font-weight:600;font-size:50px;color:#0B3A1C}
+.cor{width:120px;height:120px;border:0 solid #17120A}
+</style><body></body><script>
+// gold.html#size=index   sizes: ios ios69 ios65 play pad;  gold.html#board / #boardpad
+// Every picture is drawn 1206 wide and scaled; what matters stays above y=2100 so the shorter Play size keeps it.
+const SIZE={ios:[1206,2622],ios69:[1320,2868],ios65:[1284,2778],play:[1080,1920],pad:[2064,2752]};
+const A='../../../assets/avatar_base/',R='../../../assets/avatar/dens/bg_',CUT=130;
+const who=(x,y,s,p)=>`<div class="fig" style="left:${x}px;top:${y}px;transform:scale(${s})">${p.map(q=>`<img src="${A}${q}.png">`).join('')}</div>`;
+const win=(f,top,H,x=84,w=1038,sw=1080)=>`<div class="win" style="left:${x}px;top:${top}px;width:${w}px;height:${H-top+80}px;border-radius:${w*.062}px ${w*.062}px 0 0"><img src="../shots/${f}.png" style="width:${w}px;top:${-CUT*w/sw}px"></div>`;
+const BARS=[3,1,2,2,1,3,1,1,2,4,1,2,3,1,1,2,1,3,2,1,4,1,1,2,2,1,3,1,2,1,1,3,2,1];
+const bars=(x,y,w,h)=>{const u=w/BARS.reduce((a,b)=>a+b);let q=0;return `<svg style="left:${x}px;top:${y}px" width="${w}" height="${h}">${BARS.map((b,i)=>{const r=i%2?'':`<rect x="${q*u}" width="${b*u}" height="${h}" fill="#111"/>`;q+=b;return r}).join('')}</svg>`};
+const finder=(x,y,w,h)=>[[0,0,'20px 0 0 20px','56px 0 0 0'],[1,0,'20px 20px 0 0','0 56px 0 0'],[0,1,'0 0 20px 20px','0 0 0 56px'],[1,1,'0 20px 20px 0','0 0 56px 0']].map(([a,b,bw,r])=>`<div class="cor" style="left:${x+a*(w-120)}px;top:${y+b*(h-120)}px;border-width:${bw};border-radius:${r}"></div>`).join('');
+const G=(H,in_,o='')=>`<div class="p" style="width:1206px;height:${H}px;${o}">${in_}</div>`;
+const PH=[
+H=>G(H,`<h1 style="font-size:184px;line-height:.96">What are your sets worth?</h1>${win('eiffel',760,H)}<div class="call" style="left:100px;right:100px;top:1625px;padding-bottom:74px"><b style="font-size:300px">$710</b><span>Average eBay sale, sealed</span></div>`),
+H=>G(H,`<h1>Scan the box.<br>See the price.</h1><div style="left:273px;top:590px;width:660px;height:270px;border-radius:28px;background:#fff"></div>${bars(323,630,560,190)}${finder(190,510,826,430)}<div style="left:225px;top:721px;width:756px;height:9px;background:#E5372A;box-shadow:0 0 26px #E5372A"></div>${win('set',1050,H)}`),
+H=>G(H,`<h1>Build a Den<br>to show it off.</h1>${win('den',560,H)}`),
+H=>{const s=H/2622,h=H-552,y=H-1232;return G(H,`<img src="${R}shadowrealm.png" style="left:-640px;top:552px;height:${h}px;width:2990px;object-fit:cover"><div style="left:0;right:0;top:0;height:560px;background:#3B2486"></div><div style="left:0;right:0;top:550px;height:420px;background:linear-gradient(180deg,#3B2486,#3B248600)"></div><h1>Collect sets.<br>Earn outfits.</h1>${who(355,y+5,5.2,['legs_storm_f00','torso_storm_f00','head_01','hat_storm_f00'])}${who(-20,y,5.6,['legs_neon_f00','torso_neon_f00','head_02','hat_neon_f00'])}${who(690,y,5.6,['legs_wizard','torso_wizard','head_01','hat_wizard'])}`,'background:#2A1A5E;color:#F2F5F9')},
+H=>G(H,`<h1 style="font-size:138px;white-space:nowrap;line-height:1.08">Your collection,<br>one total.</h1>${win('dash',560,H)}`),
+H=>G(H,`<h1 style="font-size:138px;white-space:nowrap;line-height:1.08">Every set,<br>sealed or open.</h1>${win('inventory',560,H)}`),
+H=>G(H,`<h1 style="font-size:138px;white-space:nowrap;line-height:1.08">Share your<br>biggest gainers.</h1>${win('share',560,H)}`)];
+const PAD=[['pad_dash','What are your sets worth?'],['pad_inventory','Every set, sealed or open.'],['pad_den','Build a Den to show it off.'],['pad_share','Share your biggest gainers.']].map(([f,t])=>()=>`<div class="p" style="width:2064px;height:2752px"><h1 style="left:140px;top:150px;font-size:148px;white-space:nowrap">${t}</h1>${win(f,460,2752,140,1784,2064)}</div>`);
+const pic=(k,i)=>{const [W,H]=SIZE[k];if(k==='pad')return PAD[i]();const s=W/1206;return `<div style="width:${W}px;height:${H}px;overflow:hidden"><div style="transform:scale(${s});transform-origin:0 0">${PH[i](Math.ceil(H/s))}</div></div>`};
+const thumb=(k,i,w)=>{const [W,H]=SIZE[k],s=w/W;return `<div style="width:${w}px;height:${H*s}px;overflow:hidden;border-radius:${w*.06}px;flex:none"><div style="transform:scale(${s});transform-origin:0 0">${pic(k,i)}</div></div>`};
+const [k,v]=location.hash.slice(1).split('=');
+const line=(k,n,w)=>`<div style="display:flex;gap:20px;margin-bottom:24px">${Array.from({length:n},(_,i)=>thumb(k,i,w)).join('')}</div>`;
+document.body.innerHTML=k==='board'?`<div style="padding:24px;background:#fff">${line('ios',7,300)}</div>`:k==='boardpad'?`<div style="padding:24px;background:#fff">${line('pad',4,400)}${line('play',7,226)}</div>`:pic(k,+v);
+</script>

@@ -10,6 +10,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/collection.dart';
+import '../../../services/invite_service.dart';
 import '../../../theme/app_themes.dart';
 import '../../../theme/tokens.dart';
 import '../../../widgets/market.dart';
@@ -58,6 +59,12 @@ class _Entry {
                 c.rarity, secret: c.isSecret, room: true),
       ]..sort((a, b) => a.rarity.index.compareTo(b.rarity.index)),
   };
+  /// What the grid shows. Invite prizes only while they can be earned.
+  static List<_Entry> of(EditorSlot slot, Set<String> owned) => [
+    for (final e in _bySlot[slot]!)
+      if (!inviteItemIds.contains(e.id) || owned.contains(e.id) ||
+          InviteService.instance.enabled) e,
+  ];
   static final _byId = {
     for (final l in _bySlot.values) for (final e in l) e.id: e,
   };
@@ -257,7 +264,7 @@ class _EditorState extends State<AvatarEditorScreen> {
 
   // ── Yours, then still to find ─────────────────────────────────────────────
   List<Widget> _items(BrikStaxColors bt) {
-    final all = _Entry._bySlot[_slot]!;
+    final all = _Entry.of(_slot, _svc.state.unlockedIds);
     final own = _svc.state.unlockedIds;
     final yours = [for (final e in all) if (own.contains(e.id)) e];
     final find = [for (final e in all) if (!own.contains(e.id)) e];

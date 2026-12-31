@@ -21,3 +21,9 @@ String ebaySearchUrl(String setNum, String name) {
       '&mkevt=1&mkcid=1&mkrid=$kEbayUsRotationId&toolid=10001&customid=wishlist'
       '&campid=${K.ebayCampaignId}';
 }
+
+/// Target's own search. Earns nothing until BrikStax joins its partner program.
+String targetSearchUrl(String setNum, String name) {
+  final q = Uri.encodeQueryComponent('LEGO $setNum $name'.trim());
+  return 'https://www.target.com/s?searchTerm=$q';
+}

@@ -24,7 +24,9 @@ class K {
   // Cloudflare Worker — handles BrickSet proxy AND eBay with D1 cache
   // eBay calls go to: POST ${workerUrl}ebay
   // BrickSet/proxy:   GET  ${workerUrl}?url=...
-  static const workerUrl = 'https://brikstax-worker.paul-olsen1684.workers.dev/';
+  // Test builds can use a local one: --dart-define=WORKER_URL=http://localhost:8799/
+  static const workerUrl = String.fromEnvironment('WORKER_URL',
+      defaultValue: 'https://brikstax-worker.paul-olsen1684.workers.dev/');
 
   // Business rules
   static const insiderPointsRate    = 0.05;   // 5% LEGO Insider
@@ -42,3 +44,8 @@ class K {
   static const dbName       = 'brickledger.db';
   static const prefEbayQuota= 'ebay_quota_v1';
 }
+
+/// The public website. Shared cards link here, so someone without the app has
+/// somewhere to land. The set page is cloudflare-site/set.html.
+const kSiteUrl = 'https://brikstax.pages.dev';
+String setPageUrl(String num) => '$kSiteUrl/set?n=${Uri.encodeQueryComponent(num)}';

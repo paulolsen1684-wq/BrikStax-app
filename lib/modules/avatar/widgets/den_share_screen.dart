@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/collection.dart';
 import '../../../widgets/share/den_card.dart';
 import '../../../widgets/share/share_studio.dart';
+import '../../../services/constants.dart';
 import '../data/backgrounds_art.dart' show denImageAsset;
 import '../services/achievement_service.dart';
 
@@ -32,7 +33,7 @@ class _DenShareScreenState extends State<DenShareScreen> {
     final col = context.watch<CollectionProvider>();
     return ShareStudio(
       title: 'Share your Den',
-      text: 'My LEGO Den, built with BrikStax 🧱',
+      text: 'My LEGO Den, built with BrikStax 🧱\n$kSiteUrl',
       fileName: 'brikstax_den.png',
       styles: [for (final s in DenCardStyle.values) s.label],
       hasDollars: (i) => DenCardStyle.values[i] == DenCardStyle.stats,

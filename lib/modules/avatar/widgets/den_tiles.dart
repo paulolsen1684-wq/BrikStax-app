@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/lego_set.dart';
 import '../../../providers/collection.dart';
-import '../../../screens/market_dashboard.dart' show fmtMoney;
+import '../../../utils/money.dart';
+import '../../../screens/invite_screen.dart';
 import '../../../screens/market_shell.dart';
+import '../../../services/invite_service.dart';
 import '../../../screens/set_detail.dart';
 import '../../../theme/app_themes.dart';
 import '../../../theme/tokens.dart';
 import '../../../widgets/atoms.dart' show SheetHandle;
+import '../../../widgets/market.dart' show MarketLinkCard;
 import '../../../widgets/set_image.dart';
 import '../data/den_trophies.dart';
 import '../data/item_source.dart' show progressFor;
@@ -42,6 +45,12 @@ class DenTiles extends StatelessWidget {
           _trophies(context, col, earned), gap,
           KeyedSubtree(key: setsKey, child: _bestSets(context, col)), gap,
           _badgeTile(context, col, earned),
+          if (InviteService.instance.enabled) ...[
+            gap,
+            MarketLinkCard(emoji: '🎉', title: 'Invite a friend',
+                subtitle: 'Earn an outfit and a new room',
+                open: (_) => const InviteScreen()),
+          ],
         ]);
       },
     );

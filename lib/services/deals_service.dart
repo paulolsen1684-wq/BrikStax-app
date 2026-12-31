@@ -4,6 +4,7 @@
 // Deals carry affiliate links — the UI shows an "Affiliate" disclosure tag.
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'wishlist_service.dart';
 
 class Deal {
   final String  id;
@@ -42,6 +43,23 @@ class Deal {
   /// `expires` is only a date, so the deal lasts until that day is over.
   bool get isExpired => expires != null &&
       DateTime.now().isAfter(expires!.add(const Duration(days: 1)));
+
+  /// The set this deal is for. Many deals only name it in their title, where
+  /// "1513-Piece" and the like are not set numbers.
+  Set<String> get setNums => setNum != null && setNum!.trim().isNotEmpty
+      ? {setNum!.trim().replaceFirst(RegExp(r'-1$'), '')}
+      : {for (final m in _inTitle.allMatches(title)) m[1]!};
+  static final _inTitle = RegExp(
+      r'(?<![\d.,$])(\d{4,7})(?![\d.,]*\d)(?!\s*-?\s*(?:pcs?|pieces?)\b)',
+      caseSensitive: false);
+
+  bool get onWishlist => setNums.any(WishlistService.instance.contains);
+
+  /// Deals on wished sets first, otherwise in the order given.
+  static List<Deal> wishedFirst(List<Deal> deals) => [
+    ...deals.where((d) => d.onWishlist),
+    ...deals.where((d) => !d.onWishlist),
+  ];
 
   factory Deal.fromJson(Map<String, dynamic> j) => Deal(
     id:          j['id']          as String? ?? '',
@@ -100,7 +118,8 @@ class DealsService {
     }
   }
 
-  /// Deal of the Day = whichever live deal was posted most recently. Used
+  /// Deal of the Day = the newest live deal, or the newest one for a set on
+  /// the wishlist. Used
   /// to prioritize `featured` first (server-sorted that way), which meant a
   /// deal marked featured could bury a newer post indefinitely -- per user
   /// feedback, "most recent" is simpler and more predictable, so this now
@@ -109,6 +128,6 @@ class DealsService {
   /// badge, it just no longer affects which one shows here.
   Future<Deal?> latest() async {
     final all = await fetch();
-    return all.isEmpty ? null : all.first;
+    return all.isEmpty ? null : Deal.wishedFirst(all).first;
   }
 }

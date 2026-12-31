@@ -14,7 +14,10 @@ import 'services/minifig_service.dart';
 import 'modules/community/services/community_service.dart';
 import 'services/feature_flag_service.dart';
 import 'services/device_identity.dart';
+import 'services/first_steps_service.dart';
+import 'services/invite_service.dart';
 import 'services/login_event_service.dart';
+import 'screens/invite_screen.dart';
 import 'screens/market_shell.dart';
 import 'screens/scanner.dart';
 import 'screens/set_lookup_screen.dart';
@@ -28,6 +31,7 @@ import 'services/whats_new_service.dart';
 import 'services/push_service.dart';
 import 'widgets/loading_screen.dart';
 import 'widgets/whats_new_popup.dart';
+import 'services/currency_service.dart';
 
 /// Flip to false to hide the Wishlist tab everywhere. Single source of truth.
 const bool kWishlistEnabled = true;
@@ -89,6 +93,9 @@ Future<void> _load(CollectionProvider collection) async {
       DeviceIdentity.instance.init(),
       WhatsNewService.instance.init(),
       LoginEventService.instance.init(),
+      InviteService.instance.init(),
+      FirstStepsService.instance.init(),
+      CurrencyService.instance.init(),
     ]);
   } catch (e, stack) {
     await Sentry.captureException(e, stackTrace: stack);
@@ -135,6 +142,7 @@ class _ShellState extends State<_Shell> {
     _checkWidgetLaunch();
     _initDeepLinks();
     _checkWhatsNew();
+    InviteService.instance.checkFriends();
     // Silent, automatic push activation -- no Settings toggle, see
     // push_service.dart's header comment. Safe to fire-and-forget on every
     // launch: gated behind DevMode/FeatureFlagService internally, so this
@@ -167,7 +175,14 @@ class _ShellState extends State<_Shell> {
       onScan: _goToScanner,
       onLookup: _goToSetLookup,
       onSetDetail: _goToSetDetail,
+      onInvite: _enterFriendCode,
     );
+  }
+
+  void _enterFriendCode(String code) {
+    if (mounted && InviteService.instance.enabled) {
+      FriendCodeSheet.show(context, code: code);
+    }
   }
 
   void _goToScanner() {

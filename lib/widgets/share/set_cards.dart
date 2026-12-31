@@ -15,12 +15,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/lego_set.dart';
-import '../../screens/market_dashboard.dart' show fmtCount, fmtMoney;
+import '../../utils/money.dart';
 import '../../theme/app_themes.dart';
 import '../../theme/tokens.dart';
 import '../market.dart';
 import '../set_image.dart';
 import '../spotlight.dart';
+import '../../services/constants.dart';
 import 'brand_mark.dart';
 import 'photo_backdrop.dart';
 
@@ -319,9 +320,10 @@ class SetShareCard extends StatelessWidget {
               child: Row(children: [
                 const ShareBrand(),
                 const Spacer(),
-                // Opens the set in BrikStax, see deep_link_service.dart.
+                // A web page, so it works without the app too. It has the store
+                // links and a button that opens the set in BrikStax.
                 QrImageView(
-                  data: 'brikstax://set/${set.num}',
+                  data: setPageUrl(set.num),
                   size: _story ? 64 : 54,
                   padding: const EdgeInsets.all(5),
                   backgroundColor: Colors.white,

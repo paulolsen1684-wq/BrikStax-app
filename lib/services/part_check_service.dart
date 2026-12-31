@@ -68,6 +68,41 @@ class PartCheckService {
     );
   }
 
+  /// Every set's progress, for a backup: set number -> part id -> count.
+  Future<Map<String, Map<String, int>>> exportAll() async {
+    final db = await _database;
+    final all = <String, Map<String, int>>{};
+    for (final r in await db.query('part_check')) {
+      (all[r['set_num'] as String] ??= {})[r['part_id'] as String] =
+          r['have_qty'] as int;
+    }
+    return all;
+  }
+
+  /// Puts back what [exportAll] saved. Returns how many sets it covered.
+  Future<int> restore(dynamic saved) async {
+    if (saved is! Map) return 0;
+    final db = await _database;
+    final batch = db.batch();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    var n = 0;
+    for (final MapEntry(key: num, value: parts) in saved.entries) {
+      if (num is! String || parts is! Map) continue;
+      for (final MapEntry(key: id, value: qty) in parts.entries) {
+        if (id is! String || qty is! int) continue;
+        batch.insert('part_check', {
+          'set_num': _norm(num),
+          'part_id': id,
+          'have_qty': qty,
+          'updated_at': now,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      n++;
+    }
+    await batch.commit(noResult: true);
+    return n;
+  }
+
   Future<void> clear(String setNum) async {
     final db = await _database;
     await db.delete('part_check', where: 'set_num = ?', whereArgs: [_norm(setNum)]);

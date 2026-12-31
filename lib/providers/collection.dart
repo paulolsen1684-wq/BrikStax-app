@@ -1,15 +1,23 @@
 // lib/providers/collection.dart
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../models/lego_set.dart';
 import '../modules/avatar/services/achievement_service.dart';
 import '../modules/avatar/services/loot_service.dart';
 import '../services/api.dart';
+import '../services/first_steps_service.dart';
+import '../services/invite_service.dart';
+import '../services/review_service.dart';
 import '../services/storage.dart';
 import '../modules/avatar/services/dev_mode.dart';
 import '../modules/avatar/services/secret_item_service.dart';
 import '../services/widget_service.dart';
 import '../services/verified.dart';
+import '../services/currency_service.dart';
+import '../services/wishlist_service.dart';
+import '../utils/money.dart';
 
 enum RefreshState { idle, running, done }
 
@@ -71,6 +79,16 @@ class CollectionProvider extends ChangeNotifier {
       setCount: count,
       portfolioValue: totalMarket,
     );
+    final s = _sets.isEmpty ? null : _sets[Random().nextInt(_sets.length)];
+    String money(double? v) => v == null ? '—' : fmtMoney(v);
+    WidgetService.instance.updateRandomSetWidget(
+      setName: s == null ? 'No sets' : s.name.isEmpty ? 'Set ${s.num}' : s.name,
+      setNum: s?.num ?? '',
+      setYear: s?.year?.toString() ?? '',
+      pieces: s?.pieces?.toString() ?? '—',
+      retail: money(s?.retail),
+      sealedValue: money(s?.ebaySealed),
+    );
   }
 
   /// Runs after anything that can change what's been earned, and once at
@@ -78,10 +96,43 @@ class CollectionProvider extends ChangeNotifier {
   void _checkRewards() {
     AchievementService.instance.check(this);
     LootService.instance.checkBundles(this);
+    unawaited(InviteService.instance.checkIn(_sets));
+    FirstStepsService.instance.check(_sets);
+  }
+
+  /// Every price on screen changes with the currency, the widget's too.
+  void _onCurrency() {
+    notifyListeners();
+    if (!_loading) _syncWidget();
+  }
+
+  @override
+  void dispose() {
+    CurrencyService.instance.removeListener(_onCurrency);
+    super.dispose();
+  }
+
+  /// Paid prices typed while the app only knew dollars.
+  int get paidInDollars => _sets.where((s) =>
+      s.paid != null && s.paidIn == Currency.usd).length;
+
+  /// They were typed in [c] all along: the numbers stay as they are.
+  Future<void> readPaidAs(Currency c) async {
+    for (var i = 0; i < _sets.length; i++) {
+      final s = _sets[i];
+      if (s.paid == null || s.paidIn != Currency.usd) continue;
+      final read = _sets[i] = s.withPaidIn(c);
+      await _storage.save(read);
+    }
+    notifyListeners();
+    _checkRewards();
   }
 
   // ── Init ───────────────────────────────────────────────────────────────────
   Future<void> init() async {
+    CurrencyService.instance
+      ..removeListener(_onCurrency)
+      ..addListener(_onCurrency);
     _loading = true;
     notifyListeners();
     try {
@@ -92,6 +143,13 @@ class CollectionProvider extends ChangeNotifier {
     }
     _loading = false;
     notifyListeners();
+    if (_error == null) {
+      _syncWidget();
+      FirstStepsService.instance.start(_sets);
+      unawaited(CurrencyService.instance.start(
+          isNew: _sets.isEmpty && WishlistService.instance.items.isEmpty,
+          country: PlatformDispatcher.instance.locale.countryCode));
+    }
     _checkRewards();
   }
 
@@ -103,6 +161,8 @@ class CollectionProvider extends ChangeNotifier {
     int              qty             = 1,
     double?          retail,
     double?          paid,
+    Currency         retailIn        = Currency.usd,
+    Currency         paidIn          = Currency.usd,
     String           notes           = '',
     int?             pieces,
     int?             year,
@@ -140,6 +200,8 @@ class CollectionProvider extends ChangeNotifier {
       qty:                  qty,
       retail:               retail,
       paid:                 paid,
+      retailIn:             retailIn,
+      paidIn:               paidIn,
       notes:                notes,
       pieces:               pieces,
       year:                 year,
@@ -160,6 +222,8 @@ class CollectionProvider extends ChangeNotifier {
     notifyListeners();
     _syncWidget();
     _checkRewards();
+    unawaited(ReviewService.instance.maybeAsk(_sets, _storage));
+    unawaited(fetchPrice(set.id));
     return set;
   }
 
@@ -191,9 +255,10 @@ class CollectionProvider extends ChangeNotifier {
   Future<Map<String, dynamic>?> lookupSet(String num) =>
       _api.fetchSet(num);
 
-  // ── Fill missing images ────────────────────────────────────────────────────
+  // ── Fill missing images and themes ────────────────────────────────────────────────────
   Future<int> fillImages({void Function(int done, int total)? onProgress}) async {
-    final missing = _sets.where((s) => s.imageUrl == null).toList();
+    final missing = _sets
+        .where((s) => s.imageUrl == null || s.theme == null).toList();
     int ok = 0;
     for (int i = 0; i < missing.length; i++) {
       onProgress?.call(i, missing.length);
@@ -201,14 +266,18 @@ class CollectionProvider extends ChangeNotifier {
       if (d != null) {
         final idx = _sets.indexWhere((s) => s.id == missing[i].id);
         if (idx >= 0) {
-          _sets[idx] = _sets[idx].copyWith(
-            imageUrl: d['set_img_url'] as String?,
-            pieces:   _sets[idx].pieces ?? d['num_parts'] as int?,
-            year:     _sets[idx].year   ?? d['year'] as int?,
-            theme:    _sets[idx].theme  ?? d['theme_name'] as String?,
+          final s = _sets[idx];
+          final filled = s.copyWith(
+            imageUrl: s.imageUrl ?? d['set_img_url'] as String?,
+            pieces:   s.pieces ?? d['num_parts'] as int?,
+            year:     s.year   ?? d['year'] as int?,
+            theme:    s.theme  ?? d['theme_name'] as String?,
           );
-          await _storage.save(_sets[idx]);
-          ok++;
+          if (filled.imageUrl != s.imageUrl || filled.theme != s.theme) {
+            _sets[idx] = filled;
+            await _storage.save(filled);
+            ok++;
+          }
         }
       }
       if (i < missing.length - 1) {
@@ -242,7 +311,7 @@ class CollectionProvider extends ChangeNotifier {
               (s.minifigs == null && details.minifigs != null);
           if (adds) {
             _sets[idx] = s.copyWith(
-              retail: s.retail ?? details.retail,
+              retail: s.retail == null ? details.retail : null,
               exitDate: s.exitDate ?? details.exitDate,
               minifigs: s.minifigs ?? details.minifigs,
             );
@@ -273,6 +342,26 @@ class CollectionProvider extends ChangeNotifier {
     _ebayState  = RefreshState.running;
     _ebayStatus = '';
     notifyListeners();
+    try {
+      await _refreshEbay(forceAll: forceAll, onError: onError);
+    } catch (_) {
+      _ebayStatus = 'Couldn\'t update prices. Try again later.';
+    }
+    // Always ends, or the button would stay stuck until a restart.
+    _ebayState = RefreshState.done;
+    notifyListeners();
+    _checkRewards();
+
+    await Future.delayed(const Duration(seconds: 3));
+    _ebayState = RefreshState.idle;
+    notifyListeners();
+    _syncWidget();
+  }
+
+  Future<void> _refreshEbay({
+    required bool forceAll,
+    void Function(String error)? onError,
+  }) async {
 
     // Only fetch stale sets unless forced
     final targets = forceAll
@@ -286,7 +375,7 @@ class CollectionProvider extends ChangeNotifier {
     // be free cache hits.
     final forceLive = forceAll && DevMode.instance.isOn;
 
-    int ok = 0, fail403 = 0;
+    int ok = 0, fail403 = 0, failed = 0;
 
     for (int i = 0; i < targets.length; i++) {
       final s = targets[i];
@@ -302,6 +391,7 @@ class CollectionProvider extends ChangeNotifier {
         final fromCache = sealedData?['source'] == 'cache';
         if (!fromCache) await Future.delayed(const Duration(milliseconds: 1200));
       } on ApiException catch (e) {
+        failed++;
         if (e.code == 'not_subscribed') { fail403++; }
       }
 
@@ -318,64 +408,8 @@ class CollectionProvider extends ChangeNotifier {
         openData = await _api.fetchEbay(s.num, s.name, sealed: false, force: forceLive);
       } on ApiException catch (_) {}
 
-      if (sealedData != null || openData != null) {
-        final now = DateTime.now();
-        final idx = _sets.indexWhere((x) => x.id == s.id);
-        if (idx < 0) continue;
-
-        final newPhS = sealedData != null
-            ? [
-                ..._sets[idx].phSealed,
-                PricePoint(
-                  date:   now,
-                  avg:    sealedData['avg'],
-                  median: sealedData['median'],
-                  min:    sealedData['min'],
-                  max:    sealedData['max'],
-                  count:  sealedData['count'] ?? 0,
-                ),
-              ]
-            : _sets[idx].phSealed;
-
-        final newPhO = openData != null
-            ? [
-                ..._sets[idx].phOpen,
-                PricePoint(
-                  date:   now,
-                  avg:    openData['avg'],
-                  median: openData['median'],
-                  min:    openData['min'],
-                  max:    openData['max'],
-                  count:  openData['count'] ?? 0,
-                ),
-              ]
-            : _sets[idx].phOpen;
-
-        // Distinguish "checked, found a real price" from "checked, found
-        // nothing" from "never checked" — see LegoSet.sealedZeroResults /
-        // openZeroResults. A successful fetch with a real avg always clears
-        // the zero-results flag; a successful fetch with count==0 sets it.
-        final sealedFoundNow = sealedData != null && sealedData['avg'] != null;
-        final openFoundNow   = openData   != null && openData['avg']   != null;
-
-        _sets[idx] = _sets[idx].copyWith(
-          ebaySealed:    sealedData?['avg'] ?? _sets[idx].ebaySealed,
-          ebayOpen:      openData?['avg']   ?? _sets[idx].ebayOpen,
-          ebayFetchedAt: now,
-          phSealed: newPhS.length > 52 ? newPhS.sublist(newPhS.length - 52) : newPhS,
-          phOpen:   newPhO.length > 52 ? newPhO.sublist(newPhO.length - 52) : newPhO,
-          sealedZeroResults: sealedFoundNow
-              ? false
-              : (sealedData != null && (sealedData['count'] ?? 0) == 0)
-                  ? true
-                  : _sets[idx].sealedZeroResults,
-          openZeroResults: openFoundNow
-              ? false
-              : (openData != null && (openData['count'] ?? 0) == 0)
-                  ? true
-                  : _sets[idx].openZeroResults,
-        );
-        await _storage.save(_sets[idx]);
+      if ((sealedData != null || openData != null) &&
+          await _savePrices(s.id, sealedData, openData)) {
         ok++;
       }
 
@@ -387,17 +421,124 @@ class CollectionProvider extends ChangeNotifier {
     if (ok > 0) {
       await _storage.recordQuotaCall();
       _quotaLeft = await _storage.quotaRemaining();
+      unawaited(ReviewService.instance.maybeAsk(_sets, _storage));
     }
 
-    _ebayState  = RefreshState.done;
-    _ebayStatus = ok > 0 ? 'Updated $ok set${ok != 1 ? "s" : ""}' : 'Nothing to update';
-    notifyListeners();
-    _checkRewards();
+    _ebayStatus = ok > 0 ? 'Updated $ok set${ok != 1 ? "s" : ""}'
+        : failed > 0 ? 'Couldn\'t update prices. Try again later.'
+        : 'Nothing to update';
+  }
 
-    await Future.delayed(const Duration(seconds: 3));
-    _ebayState = RefreshState.idle;
+  /// Adds a price check to the set. False if it was removed meanwhile.
+  Future<bool> _savePrices(String id, Map<String, dynamic>? sealedData,
+      Map<String, dynamic>? openData) async {
+      final now = DateTime.now();
+      final idx = _sets.indexWhere((x) => x.id == id);
+      if (idx < 0) return false;
+
+      final newPhS = sealedData != null
+          ? [
+              ..._sets[idx].phSealed,
+              PricePoint(
+                date:   now,
+                avg:    sealedData['avg'],
+                median: sealedData['median'],
+                min:    sealedData['min'],
+                max:    sealedData['max'],
+                count:  sealedData['count'] ?? 0,
+              ),
+            ]
+          : _sets[idx].phSealed;
+
+      final newPhO = openData != null
+          ? [
+              ..._sets[idx].phOpen,
+              PricePoint(
+                date:   now,
+                avg:    openData['avg'],
+                median: openData['median'],
+                min:    openData['min'],
+                max:    openData['max'],
+                count:  openData['count'] ?? 0,
+              ),
+            ]
+          : _sets[idx].phOpen;
+
+      // Distinguish "checked, found a real price" from "checked, found
+      // nothing" from "never checked" — see LegoSet.sealedZeroResults /
+      // openZeroResults. A successful fetch with a real avg always clears
+      // the zero-results flag; a successful fetch with count==0 sets it.
+      final sealedFoundNow = sealedData != null && sealedData['avg'] != null;
+      final openFoundNow   = openData   != null && openData['avg']   != null;
+
+      _sets[idx] = _sets[idx].copyWith(
+        ebaySealed:    sealedData?['avg'] ?? _sets[idx].ebaySealed,
+        ebayOpen:      openData?['avg']   ?? _sets[idx].ebayOpen,
+        ebayFetchedAt: now,
+        phSealed: newPhS.length > 52 ? newPhS.sublist(newPhS.length - 52) : newPhS,
+        phOpen:   newPhO.length > 52 ? newPhO.sublist(newPhO.length - 52) : newPhO,
+        sealedZeroResults: sealedFoundNow
+            ? false
+            : (sealedData != null && (sealedData['count'] ?? 0) == 0)
+                ? true
+                : _sets[idx].sealedZeroResults,
+        openZeroResults: openFoundNow
+            ? false
+            : (openData != null && (openData['count'] ?? 0) == 0)
+                ? true
+                : _sets[idx].openZeroResults,
+      );
+    await _storage.save(_sets[idx]);
+    return true;
+  }
+
+  // ── Price of a set that was just added ────────────────────────────────────
+  /// How many sets a day get their price on their own. eBay lookups are
+  /// limited for everyone together; the weekly refresh does the rest.
+  static const autoPricesPerDay = 10;
+  static const _kAutoPrices = 'auto_prices';
+  final _pricing = <String>{};
+
+  bool isPricing(String id) => _pricing.contains(id);
+  bool get pricing => _pricing.isNotEmpty;
+
+  /// Looks up one set that has no price yet, without using up a weekly
+  /// refresh. Quiet when it fails: Refresh eBay is still there.
+  Future<void> fetchPrice(String id) async {
+    final s = _sets.where((x) => x.id == id).firstOrNull;
+    if (s == null || s.ebayFetchedAt != null || !_pricing.add(id)) return;
     notifyListeners();
-    _syncWidget();
+    try {
+      if (!await _takeAutoPrice()) return;
+      // Its own condition first, so its value shows as soon as possible.
+      final sealed = s.status == 'sealed';
+      for (final cond in [sealed, !sealed]) {
+        final d = await _api.fetchEbay(s.num, s.name, sealed: cond);
+        if (d == null) break;
+        if (!await _savePrices(id, cond ? d : null, cond ? null : d)) break;
+        notifyListeners();
+        if (cond == sealed && d['source'] != 'cache') {
+          await Future.delayed(const Duration(milliseconds: 1200));
+        }
+      }
+    } catch (_) {
+      // No connection, or the monthly limit.
+    } finally {
+      _pricing.remove(id);
+      notifyListeners();
+      _syncWidget();
+      _checkRewards();
+    }
+  }
+
+  Future<bool> _takeAutoPrice() async {
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month}-${now.day}';
+    final saved = (await _storage.getPref(_kAutoPrices) ?? '').split(' ');
+    final used = saved.first == today ? int.tryParse(saved.last) ?? 0 : 0;
+    if (used >= autoPricesPerDay) return false;
+    await _storage.setPref(_kAutoPrices, '$today ${used + 1}');
+    return true;
   }
 
   // ── Import from Rebrickable ────────────────────────────────────────────────

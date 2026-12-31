@@ -195,7 +195,7 @@ class _ShareStudioState extends State<ShareStudio> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: Text('Show dollar amounts', style: label),
+            title: Text('Show prices', style: label),
             value: _dollars,
             activeTrackColor: bt.primary,
             inactiveThumbColor: bt.tx2,

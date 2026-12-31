@@ -22,7 +22,7 @@ async function rebrickable(path,tries=0){
 }
 async function setParts(num){
   const id=encodeURIComponent(setId(num));let rows=[],page=1,d;
-  do{d=await rebrickable(`sets/${id}/parts/?page_size=1000&page=${page++}`);rows=rows.concat(d.results)}while(d.next);
+  do{d=await rebrickable(`sets/${id}/parts/?page_size=1000&inc_minifig_parts=1&page=${page++}`);rows=rows.concat(d.results)}while(d.next);
   if(!rows.length)throw Error('not found');
   return rows;
 }

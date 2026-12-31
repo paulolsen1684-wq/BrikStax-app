@@ -14,6 +14,7 @@ import 'market_rewards.dart';
 import '../../../widgets/brik_icon.dart';
 import '../../../theme/tokens.dart';
 import '../../../widgets/market.dart';
+import '../../../utils/money.dart';
 
 class DailyFiveScreen extends StatefulWidget {
   const DailyFiveScreen({super.key});
@@ -205,7 +206,7 @@ class _State extends State<DailyFiveScreen> {
             else ...[
               _statRow(bt, 'Sets tracked', '${col.count}'),
               _statRow(bt, 'Market value',
-                  '\$${col.totalMarket.toStringAsFixed(0)}'),
+                  fmtMoney(col.totalMarket)),
               if (col.portfolioRoi != null)
                 _statRow(bt, 'Overall ROI',
                     '${col.portfolioRoi! >= 0 ? "+" : ""}${col.portfolioRoi!.toStringAsFixed(1)}%',
@@ -469,7 +470,7 @@ class _State extends State<DailyFiveScreen> {
             if (s.ebayAvg != null) ...[
               const SizedBox(height: 8),
               Text(
-                'Market: \$${(s.ebayAvg as num).toStringAsFixed(0)}',
+                'Market: ${fmtMoney((s.ebayAvg as num).toDouble())}',
                 style: BT.body(size: 14, color: BT.c.positive),
               ),
             ],

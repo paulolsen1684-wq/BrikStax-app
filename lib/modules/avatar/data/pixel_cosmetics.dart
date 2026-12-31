@@ -684,6 +684,27 @@ const List<PixelCosmetic> allPixelCosmetics = [
     assetPath: 'assets/avatar_base/thumb_item_stormjar.png',
   ),
 
+  // From inviting three friends (invite_service.dart), so kept out of the
+  // random pools with isQuestExclusive. Art: tools/avatar_base/batch3.js.
+  PixelCosmetic(
+    id: 'px_hat_party', name: 'Party Hat', slot: PixelSlot.hat,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "Everyone's invited.",
+    assetPath: 'assets/avatar_base/thumb_hat_party.png',
+  ),
+  PixelCosmetic(
+    id: 'px_torso_party', name: 'Confetti Jacket', slot: PixelSlot.torso,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "It never fully comes out in the wash.",
+    assetPath: 'assets/avatar_base/thumb_torso_party.png',
+  ),
+  PixelCosmetic(
+    id: 'px_legs_party', name: 'Dance Pants', slot: PixelSlot.legs,
+    rarity: PixelRarity.epic, isQuestExclusive: true,
+    description: "Made for the good songs.",
+    assetPath: 'assets/avatar_base/thumb_legs_party.png',
+  ),
+
   // Holiday log-in event prizes (2026-12-22), from tools/avatar_base/holiday.js.
   // Kept out of the random pools with isQuestExclusive.
   PixelCosmetic(

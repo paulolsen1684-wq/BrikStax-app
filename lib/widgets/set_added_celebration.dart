@@ -61,7 +61,8 @@ class _SetAddedOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final intensity = tier.rarity.index / 4.0;
     return IgnorePointer(
-      child: Center(
+      // Text in an overlay is underlined in yellow without a Material.
+      child: Material(type: MaterialType.transparency, child: Center(
         child: SizedBox(
           width: 220, height: 220,
           child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
@@ -87,7 +88,7 @@ class _SetAddedOverlay extends StatelessWidget {
             ),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

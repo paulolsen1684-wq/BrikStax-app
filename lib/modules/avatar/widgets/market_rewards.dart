@@ -6,7 +6,7 @@
 // BrikShop.show each hand over here. Rules and prices are unchanged.
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../../screens/market_dashboard.dart' show fmtCount;
+import '../../../utils/money.dart';
 import '../../../services/local_notification_service.dart';
 import '../../../theme/app_themes.dart';
 import '../../../theme/tokens.dart';

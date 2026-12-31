@@ -108,6 +108,9 @@ class BaseAvatarFigure extends StatelessWidget {
     'px_torso_storm': 'torso_storm',
     'px_legs_storm': 'legs_storm',
     'px_item_stormjar': 'item_stormjar',
+    'px_hat_party': 'hat_party',
+    'px_torso_party': 'torso_party',
+    'px_legs_party': 'legs_party',
     'px_item_snowglobe': 'item_snowglobe',
     'px_item_fireworks': 'item_fireworks',
   };

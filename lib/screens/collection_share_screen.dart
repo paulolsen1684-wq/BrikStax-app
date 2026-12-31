@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/lego_set.dart';
 import '../providers/collection.dart';
+import '../services/constants.dart';
 import '../widgets/share/collection_card.dart';
 import '../widgets/share/share_studio.dart';
 
@@ -17,7 +18,7 @@ class CollectionShareScreen extends StatelessWidget {
     final sets = scopedSets ?? context.watch<CollectionProvider>().sets;
     return ShareStudio(
       title: scopedLabel == null ? 'Share collection' : 'Share $scopedLabel',
-      text: 'My LEGO collection, tracked with BrikStax 🧱',
+      text: 'My LEGO collection, tracked with BrikStax 🧱\n$kSiteUrl',
       fileName: 'brikstax_collection.png',
       styles: const ['Collection'],
       hasDollars: (_) => sets.any((s) => s.ebayAvg != null),

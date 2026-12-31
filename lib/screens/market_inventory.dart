@@ -23,11 +23,12 @@ import '../widgets/market.dart';
 import '../widgets/set_image.dart';
 import 'add_set.dart';
 import 'collection_share_screen.dart';
-import 'market_dashboard.dart' show MarketHeader, fmtMoney;
+import 'market_dashboard.dart' show MarketHeader;
 import 'minifig_collection_screen.dart';
 import 'scanner.dart';
 import 'set_detail.dart';
 import 'wishlist_screen.dart';
+import '../utils/money.dart';
 
 enum _Sort {
   value('Market Value ↓'),
@@ -333,7 +334,7 @@ class _MarketInventoryState extends State<MarketInventory> {
         ),
       ),
       onDismissed: (_) => col.remove(s.id),
-      child: _SetCard(set: s),
+      child: _SetCard(set: s, pricing: col.isPricing(s.id)),
     );
   }
 }
@@ -341,7 +342,8 @@ class _MarketInventoryState extends State<MarketInventory> {
 // ── Set card ──────────────────────────────────────────────────────────────────
 class _SetCard extends StatelessWidget {
   final LegoSet set;
-  const _SetCard({required this.set});
+  final bool pricing;
+  const _SetCard({required this.set, this.pricing = false});
 
   List<PricePoint> get _history =>
       set.status == 'sealed' ? set.phSealed : set.phOpen;
@@ -361,7 +363,8 @@ class _SetCard extends StatelessWidget {
     final gwp = set.purchaseSource == PurchaseSource.gwp;
     String price;
     if (set.ebayAvg == null) {
-      price = set.relevantConditionHasZeroResults
+      price = pricing ? 'Checking eBay prices…'
+          : set.relevantConditionHasZeroResults
           ? 'No recent eBay sales' : 'No eBay price yet';
     } else if (set.ebayAvgIsFallback) {
       price = 'Estimated from '

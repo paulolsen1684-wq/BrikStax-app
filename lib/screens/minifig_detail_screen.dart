@@ -15,6 +15,7 @@ import '../services/feature_flag_service.dart';
 import '../services/minifig_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_themes.dart';
+import '../utils/money.dart';
 
 class MinifigDetailScreen extends StatefulWidget {
   final String figNum;
@@ -205,7 +206,7 @@ class _State extends State<MinifigDetailScreen> {
         Text('Market value', style: BT.mono(size: 10, color: bt.tx3)),
         const SizedBox(height: 6),
         if (item.hasValue)
-          Text('\$${item.valueUsd!.toStringAsFixed(2)}',
+          Text(fmtMoney(item.valueUsd!, cents: true),
               style: BT.display(size: 22, color: bt.tx))
         else if (item.valueZeroResult)
           Text('No value found', style: BT.body(size: 14, color: bt.tx2))

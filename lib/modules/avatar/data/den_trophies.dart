@@ -5,7 +5,7 @@
 // mirror its rules (test/den_test.dart compares them).
 import 'dart:math' as math;
 import '../../../providers/collection.dart';
-import '../../../screens/market_dashboard.dart' show fmtCount, fmtMoney;
+import '../../../utils/money.dart';
 import '../widgets/base_avatar_figure.dart';
 import '../widgets/trophy_art.dart';
 import 'achievements.dart';
@@ -76,7 +76,7 @@ enum DenTrophy {
       vault => '${fmtCount(n)} of $goal sealed sets',
       collection => '${fmtCount(n)} of $goal sets',
       roi => 'Best set: ${fmtCount(n)}% of $goal%',
-      portfolio => '${fmtMoney(n.toDouble())} of ${fmtMoney(goal.toDouble())}',
+      portfolio => '${fmtUsd(n.toDouble())} of ${fmtUsd(goal.toDouble())}',
     };
   }
 
@@ -86,7 +86,7 @@ enum DenTrophy {
     return switch (this) {
       vault || collection => n == 1 ? '1 set to go' : '${fmtCount(n)} sets to go',
       roi => '${fmtCount(n)}% to go',
-      portfolio => '${fmtMoney(n.toDouble())} to go',
+      portfolio => '${fmtUsd(n.toDouble())} to go',
     };
   }
 
@@ -94,7 +94,7 @@ enum DenTrophy {
     vault => '${goals[level]} sealed sets',
     collection => '${goals[level]} sets',
     roi => 'One set at ${goals[level]}% ROI',
-    portfolio => '${fmtMoney(goals[level].toDouble())} value',
+    portfolio => '${fmtUsd(goals[level].toDouble())} value',
   };
 
   /// The animated piece first, then the achievement's own reward.

@@ -5,6 +5,7 @@ import '../models/lego_set.dart';
 import '../providers/collection.dart';
 import '../services/api.dart';
 import '../widgets/set_image.dart';
+import '../services/constants.dart';
 import '../widgets/share/set_cards.dart';
 import '../widgets/share/share_studio.dart';
 
@@ -67,7 +68,7 @@ class _MarketSetShareState extends State<MarketSetShare> {
     final s = _set;
     return ShareStudio(
       title: 'Share set',
-      text: 'My ${s.name}, tracked with BrikStax 🧱',
+      text: 'My ${s.name}, tracked with BrikStax 🧱\n${setPageUrl(s.num)}',
       fileName: 'brikstax_set.png',
       styles: [for (final v in SetCardStyle.values) v.label],
       hasDollars: (_) => s.effectivePaid != null || s.ebayAvg != null,
